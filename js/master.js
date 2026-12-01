@@ -759,7 +759,12 @@ function bukaEditMasterTerpilih() {
         row.kategori_personel || 'reguler',
         row.jabatan_khusus || '',
         row.alasan_khusus || '',
-        row.status_relawan || 'temporer'
+        row.status_relawan || 'temporer',
+        row.tgl_mulai_tugas || '',
+        row.tgl_selesai_tugas || '',
+        row.lokasi_tugas || '',
+        row.pj_proyek || '',
+        row.kategori_tugas || ''
     );
 }
 
@@ -907,7 +912,7 @@ function kategoriWilayahOtomatisMaster(organisasi, daerah, zonaAsal) {
     return 'belum_dilengkapi';
 }
 
-function bukaModalEdit(nip, nama, bidang, org, daerah = '', zonaAsal = '', ukuran = '', ukuranBawahan = '', catatanSeragam = '', kategoriPersonel = 'reguler', jabatanKhusus = '', alasanKhusus = '', statusRelawan = 'temporer') {
+function bukaModalEdit(nip, nama, bidang, org, daerah = '', zonaAsal = '', ukuran = '', ukuranBawahan = '', catatanSeragam = '', kategoriPersonel = 'reguler', jabatanKhusus = '', alasanKhusus = '', statusRelawan = 'temporer', tglMulaiTugas = '', tglSelesaiTugas = '', lokasiTugas = '', pjProyek = '', kategoriTugas = '') {
     currentEditMode = 'edit';
     currentEditNip = nip;
     document.getElementById('judulModalEdit').innerHTML = '<i class="fa-solid fa-pen-to-square mr-2"></i>Edit Data Personel';
@@ -922,6 +927,11 @@ function bukaModalEdit(nip, nama, bidang, org, daerah = '', zonaAsal = '', ukura
     document.getElementById('editDaerah').value = daerah;
     document.getElementById('editZonaAsal').value = zonaAsal || '';
     document.getElementById('editStatusRelawan').value = statusRelawan || 'temporer';
+    document.getElementById('editTglMulaiTugas').value = tglMulaiTugas || '';
+    document.getElementById('editTglSelesaiTugas').value = tglSelesaiTugas || '';
+    document.getElementById('editLokasiTugas').value = lokasiTugas || '';
+    document.getElementById('editPjProyek').value = pjProyek || '';
+    document.getElementById('editKategoriTugas').value = kategoriTugas || '';
     isiOpsiUkuranMaster('editUkuranSeragam', 'atasan', ukuran);
     isiOpsiUkuranMaster('editUkuranBawahan', 'bawahan', ukuranBawahan);
     document.getElementById('editCatatanSeragam').value = catatanSeragam;
@@ -929,6 +939,7 @@ function bukaModalEdit(nip, nama, bidang, org, daerah = '', zonaAsal = '', ukura
     document.getElementById('editJabatanKhusus').value = jabatanKhusus;
     document.getElementById('editAlasanKhusus').value = alasanKhusus;
     ubahKategoriPersonelEdit();
+    ubahStatusRelawanEdit();
     
     document.getElementById('modalEdit').classList.remove('hidden');
 }
@@ -943,12 +954,14 @@ function bukaModalTambahPersonel() {
     nipInput.readOnly = false;
     nipInput.classList.remove('cursor-not-allowed');
     nipInput.value = '';
-    ['editNama','editBidang','editOrg','editDaerah','editJabatanKhusus','editAlasanKhusus','editCatatanSeragam','editStatusRelawan'].forEach(id => { document.getElementById(id).value = ''; });
+    ['editNama','editBidang','editOrg','editDaerah','editJabatanKhusus','editAlasanKhusus','editCatatanSeragam','editTglMulaiTugas','editTglSelesaiTugas','editLokasiTugas','editPjProyek','editKategoriTugas'].forEach(id => { document.getElementById(id).value = ''; });
     document.getElementById('editZonaAsal').value = '';
     isiOpsiUkuranMaster('editUkuranSeragam', 'atasan', '');
     isiOpsiUkuranMaster('editUkuranBawahan', 'bawahan', '');
     document.getElementById('editKategoriPersonel').value = 'reguler';
+    document.getElementById('editStatusRelawan').value = 'temporer';
     ubahKategoriPersonelEdit();
+    ubahStatusRelawanEdit();
     document.getElementById('modalEdit').classList.remove('hidden');
     setTimeout(() => document.getElementById('editNama')?.focus(), 50);
 }
@@ -956,6 +969,15 @@ function bukaModalTambahPersonel() {
 function ubahKategoriPersonelEdit() {
     const khusus = document.getElementById('editKategoriPersonel')?.value === 'khusus';
     document.getElementById('editPersonelKhususFields')?.classList.toggle('hidden', !khusus);
+}
+
+function ubahStatusRelawanEdit() {
+    const tetap = document.getElementById('editStatusRelawan')?.value === 'tetap';
+    document.getElementById('editRelawanTetapFields')?.classList.toggle('hidden', !tetap);
+    ['editTglMulaiTugas', 'editLokasiTugas'].forEach(id => {
+        const field = document.getElementById(id);
+        if (field) field.required = tetap;
+    });
 }
 
 function tutupModalEdit() {
@@ -969,6 +991,11 @@ async function simpanEditMaster() {
     const daerahBaru = document.getElementById('editDaerah').value.trim();
     const zonaAsalBaru = document.getElementById('editZonaAsal').value;
     const statusRelawanBaru = document.getElementById('editStatusRelawan').value;
+    const tglMulaiTugasBaru = document.getElementById('editTglMulaiTugas').value || null;
+    const tglSelesaiTugasBaru = document.getElementById('editTglSelesaiTugas').value || null;
+    const lokasiTugasBaru = document.getElementById('editLokasiTugas').value.trim() || null;
+    const pjProyekBaru = document.getElementById('editPjProyek').value.trim() || null;
+    const kategoriTugasBaru = document.getElementById('editKategoriTugas').value.trim() || null;
     const kategoriWilayahBaru = kategoriWilayahOtomatisMaster(orgBaru, daerahBaru, zonaAsalBaru);
     const ukuranSeragamBaru = document.getElementById('editUkuranSeragam').value;
     const ukuranBawahanBaru = document.getElementById('editUkuranBawahan').value;
@@ -979,6 +1006,14 @@ async function simpanEditMaster() {
     
     if(!namaBaru) {
         showToast("Nama personel tidak boleh kosong!", "error");
+        return;
+    }
+    if (statusRelawanBaru === 'tetap' && (!tglMulaiTugasBaru || !lokasiTugasBaru)) {
+        showToast('Relawan Tetap wajib memiliki Tanggal Mulai dan Lokasi Tugas.', 'error');
+        return;
+    }
+    if (tglMulaiTugasBaru && tglSelesaiTugasBaru && tglSelesaiTugasBaru < tglMulaiTugasBaru) {
+        showToast('Tanggal selesai tidak boleh sebelum tanggal mulai.', 'error');
         return;
     }
 
@@ -995,6 +1030,11 @@ async function simpanEditMaster() {
         kategori_wilayah: kategoriWilayahBaru,
         zona_asal: zonaAsalBaru || null,
         status_relawan: statusRelawanBaru || null,
+        tgl_mulai_tugas: tglMulaiTugasBaru,
+        tgl_selesai_tugas: tglSelesaiTugasBaru,
+        lokasi_tugas: lokasiTugasBaru,
+        pj_proyek: pjProyekBaru,
+        kategori_tugas: kategoriTugasBaru,
         ukuran_seragam: ukuranSeragamBaru || null,
         ukuran_bawahan_seragam: ukuranBawahanBaru || null,
         catatan_seragam: catatanSeragamBaru || null,
@@ -1004,7 +1044,7 @@ async function simpanEditMaster() {
     };
 
     try {
-        const res = await callSupabaseRpc('simpan_personel_v3', {
+        const res = await callSupabaseRpc('simpan_personel_v4', {
             p_nip: currentEditMode === 'add' ? (document.getElementById('editNip').value.trim() || null) : currentEditNip,
             p_nama: namaBaru, p_jabatan: bidangBaru, p_asal_organisasi: orgBaru,
             p_asal_daerah: daerahBaru || null, p_kabupaten: payloadUpdate.kabupaten_normalisasi,
@@ -1013,6 +1053,11 @@ async function simpanEditMaster() {
             p_catatan_seragam: catatanSeragamBaru || null, p_kategori_personel: kategoriPersonelBaru,
             p_jabatan_khusus: payloadUpdate.jabatan_khusus, p_alasan_khusus: payloadUpdate.alasan_khusus,
             p_status_relawan: statusRelawanBaru || null,
+            p_tgl_mulai_tugas: tglMulaiTugasBaru,
+            p_tgl_selesai_tugas: tglSelesaiTugasBaru,
+            p_lokasi_tugas: lokasiTugasBaru,
+            p_pj_proyek: pjProyekBaru,
+            p_kategori_tugas: kategoriTugasBaru,
             p_buat_baru: currentEditMode === 'add'
         });
         

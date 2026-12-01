@@ -605,7 +605,7 @@ test('fase 20 menyeragamkan profil, zona, seragam, sumber frontend, dan export',
     assert.match(sql, /CREATE OR REPLACE FUNCTION public\.merge_relawan_terpadu_v3/);
     assert.match(sql, /CREATE OR REPLACE FUNCTION public\.detail_personel_v3/);
     assert.match(sql, /CREATE OR REPLACE VIEW public\.v_audit_konsistensi_personel_v3/);
-    assert.match(master, /simpan_personel_v3/);
+    assert.match(master, /simpan_personel_v4/);
     assert.match(master, /detail_personel_v3/);
     assert.match(input, /v_personel_terpadu_v3\?[^'\n]*kategori_personel=eq\.reguler/);
     assert.match(dashboard, /v_personel_terpadu_v3\?[^'\n]*kategori_personel=eq\.reguler/);
@@ -779,4 +779,47 @@ test('laporan periode custom memakai rentang tanggal, log kanonis, dan agregasi 
     const hasilLokasi = context.bangunLaporan(logs, masters, '2026-11-01', '2026-11-03', 'Lokasi B');
     assert.equal(hasilLokasi.totalSesi, 1);
     assert.equal(hasilLokasi.personelHadir, 1);
+});
+
+test('login dan proteksi sesi tidak boleh dibypass oleh kode produksi', () => {
+    const app = read('js/app.js');
+    const login = read('login.html');
+    const index = read('index.html');
+
+    assert.match(app, /if \(!isSessionAlive\(\)\)/);
+    assert.match(app, /window\.location\.replace\(['"]login\.html['"]\)/);
+    assert.match(login, /await supabaseLogin\(email, password\)/);
+    assert.doesNotMatch(app, /TEMPORARY: session check/);
+    assert.doesNotMatch(login, /TEMPORARY: bypass Supabase login/);
+
+    // Halaman prototipe masih memakai data mockup dan tidak boleh ditawarkan
+    // dari navigasi produksi sampai penyimpanan database dan RLS tersedia.
+    assert.doesNotMatch(index, /href=["'](?:klasifikasi-relawan|absen-tetap|absen-temporer|dashboard-tetap|dashboard-temporer|dashboard-gabungan|gaji-barokahan|dana-masuk)\.html/);
+});
+
+test('fase 24 menyimpan klasifikasi dan riwayat perpindahan relawan tetap dengan aman', () => {
+    const sql = read('db/fase24_relawan_tetap.sql');
+    const html = read('master.html');
+    const master = read('js/master.js');
+
+    assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.relawan_penugasan/);
+    assert.match(sql, /UNIQUE \(nip, tgl_mulai, lokasi_tugas\)/);
+    assert.match(sql, /ALTER TABLE public\.relawan_penugasan ENABLE ROW LEVEL SECURITY/);
+    assert.match(sql, /ON UPDATE CASCADE ON DELETE RESTRICT/);
+    assert.match(sql, /GRANT SELECT ON TABLE public\.relawan_penugasan TO authenticated/);
+    assert.match(sql, /lokasi_tugas = public\.akun_lokasi\(\)/);
+    assert.match(sql, /ON CONFLICT \(nip, tgl_mulai, lokasi_tugas\) DO UPDATE/);
+    assert.match(sql, /p_tgl_mulai_tugas date DEFAULT NULL/);
+    assert.match(sql, /p_lokasi_tugas text DEFAULT NULL/);
+    assert.match(sql, /CREATE OR REPLACE FUNCTION public\.simpan_personel_v4\(/);
+    assert.match(sql, /v_status text := coalesce\(nullif\(lower\(trim\(p_status_relawan\)\), ''\), 'temporer'\)/);
+    assert.doesNotMatch(sql, /nullif\(trim\(p_status_relawan\), 'temporer'\)/);
+
+    for (const id of ['editStatusRelawan', 'editTglMulaiTugas', 'editTglSelesaiTugas', 'editLokasiTugas', 'editPjProyek', 'editKategoriTugas']) {
+        assert.match(html, new RegExp(`id=["']${id}["']`));
+    }
+    assert.match(master, /function ubahStatusRelawanEdit\(/);
+    assert.match(master, /callSupabaseRpc\('simpan_personel_v4'/);
+    assert.match(master, /p_tgl_mulai_tugas: tglMulaiTugasBaru/);
+    assert.match(master, /p_lokasi_tugas: lokasiTugasBaru/);
 });

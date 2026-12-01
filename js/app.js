@@ -5,13 +5,11 @@
 // ==========================================
 // 2. PROTEKSI HALAMAN & VALIDASI TOKEN
 // ==========================================
-// TEMPORARY: session check di-agar untuk testing frontend tanpa login
-// Aktifkan kembali saat migrasi ke PostgreSQL pustaka5 selesai
 if (!window.location.pathname.includes('login.html')) {
-    // if (!isSessionAlive()) {
-    //     supabaseLogout();
-    //     window.location.replace('login.html');
-    // }
+    if (!isSessionAlive()) {
+        supabaseLogout();
+        window.location.replace('login.html');
+    }
 }
 
 // ==========================================
