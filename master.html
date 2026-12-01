@@ -150,6 +150,11 @@
                         <option value="reguler">Personel Reguler</option>
                         <option value="khusus">Personel Khusus</option>
                     </select>
+                    <select id="filterStatusRelawan" onchange="ubahFilterMaster()" class="data-control" aria-label="Filter status relawan">
+                        <option value="">Semua Status Relawan</option>
+                        <option value="tetap">Relawan Tetap</option>
+                        <option value="temporer">Relawan Temporer</option>
+                    </select>
                     <select id="sortMaster" onchange="ubahUrutanMaster()" class="data-control" aria-label="Urutkan direktori personel">
                         <option value="nama">Nama A–Z</option>
                         <option value="nama_desc">Nama Z–A</option>
@@ -192,6 +197,12 @@
                                         <button onclick="bukaExcelFilterMaster('asal_organisasi', event)" class="text-slate-400 hover:text-primary p-1 rounded transition-colors"><i class="fa-solid fa-filter text-xs"></i></button>
                                     </div>
                                 </th>
+                                <th class="px-4 py-3 text-xs uppercase tracking-wide min-w-[110px] text-center relative">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span>Status</span>
+                                        <button onclick="bukaExcelFilterMaster('status_relawan', event)" class="text-slate-400 hover:text-primary p-1 rounded transition-colors"><i class="fa-solid fa-filter text-xs"></i></button>
+                                    </div>
+                                </th>
                                 <th class="px-4 py-3 text-xs uppercase tracking-wide min-w-[150px] relative">
                                     <div class="flex items-center justify-between gap-2">
                                         <span>Bidang Utama</span>
@@ -216,7 +227,7 @@
                             </tr>
                         </thead>
                         <tbody id="tabelMasterBody" class="divide-y divide-slate-100 dark:divide-slate-700/50">
-                            <tr><td colspan="11" class="text-center p-8 text-slate-400 font-medium"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Mengambil data dari server...</td></tr>
+                            <tr><td colspan="12" class="text-center p-8 text-slate-400 font-medium"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Mengambil data dari server...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -459,6 +470,14 @@
                             <option value="zona_4">Zona 4 — Sumatera, Kalimantan</option>
                         </select>
                         <p class="text-[10px] text-slate-400 mt-1">Satu klasifikasi zona untuk seluruh sistem. Kabupaten yang dikenali akan dikoreksi otomatis oleh database; pilihan ini menjadi cadangan manual.</p>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Status Relawan</label>
+                        <select id="editStatusRelawan" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all">
+                            <option value="temporer">Temporer / Pendukung</option>
+                            <option value="tetap">Tetap (ditugaskan, receives gaji/barokahan)</option>
+                        </select>
+                        <p class="text-[10px] text-slate-400 mt-1">Relawan Tetap akan menerima gaji/barokahan di akhir periode tugas. Isi juga Lokasi Tugas dan PJ Proyek di panel absen tetap.</p>
                     </div>
                     <div>
                         <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Ukuran Atasan</label>

@@ -235,19 +235,22 @@ function terapkanFilterDanPaginasi() {
     const keyword = (document.getElementById('cariData')?.value || '').trim().toLowerCase();
     const zonaFilter = document.getElementById('filterZonaMaster')?.value || '';
     const jenisFilter = document.getElementById('filterJenisMaster')?.value || '';
+    const statusRelawanFilter = document.getElementById('filterStatusRelawan')?.value || '';
     
     // Filter Pencarian Global
     filteredData = masterData.filter(r => {
         const zona = zonaAsalEfektif(r);
         const cocokZona = !zonaFilter || (zonaFilter === 'belum' ? !zona : zona === zonaFilter);
         const cocokJenis = !jenisFilter || (r.kategori_personel || 'reguler') === jenisFilter;
+        const cocokStatusRelawan = !statusRelawanFilter || (r.status_relawan || 'temporer') === statusRelawanFilter;
         const cocokKata = !keyword || [
             r.nama, r.nip, r.asal_organisasi, r.asal_daerah, r.kabupaten_normalisasi,
             r.jabatan, r.jabatan_khusus, zona,
             LABEL_ZONA_MASTER[zona], r.ukuran_atasan_efektif, r.ukuran_bawahan_efektif,
-            r.status_seragam, r.status_proses, r.status_penguasaan
+            r.status_seragam, r.status_proses, r.status_penguasaan,
+            r.status_relawan
         ].some(value => String(value || '').toLowerCase().includes(keyword));
-        return cocokZona && cocokJenis && cocokKata;
+        return cocokZona && cocokJenis && cocokStatusRelawan && cocokKata;
     });
 
     // Filter berdasarkan pop-up Excel (Checkbox kolom aktif)
@@ -284,7 +287,7 @@ function renderTabelMaster(data) {
     currentPage = pageState.page;
 
     if (data.length === 0) {
-        tbody.innerHTML = RelawanTable.emptyRow(11, 'Data tidak ditemukan.');
+        tbody.innerHTML = RelawanTable.emptyRow(12, 'Data tidak ditemukan.');
         RelawanTable.updatePagination({
             info: 'infoPaginasi',
             prev: 'btnPrev',
@@ -323,7 +326,8 @@ function renderTabelMaster(data) {
                 <td class="px-5 py-3 font-mono text-xs text-slate-500">${nipTampil}</td>
                 <td class="px-5 py-3 font-bold text-slate-800">${namaTampil}${r.kategori_personel === 'khusus' ? `<span class="ml-2 inline-flex px-2 py-0.5 rounded-full text-[9px] font-black bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300" title="Tidak ikut ranking dan syarat kehadiran otomatis">KHUSUS</span><p class="text-[10px] text-violet-600 mt-1">${escapeHTML(r.jabatan_khusus || normalisasiJabatanMaster(r.jabatan) || 'Personel khusus')}</p>` : ''}</td>
                 <td class="px-5 py-3 text-slate-600 font-medium">${orgTampil}</td>
-                <td class="px-5 py-3 text-slate-600"><span class="bg-slate-100 px-2 py-1 rounded-md text-xs font-bold border border-slate-200">${bidangTampil}</span></td>
+                <td class="px-5 py-3 text-center"><span class="inline-flex px-2 py-1 rounded-md text-xs font-bold border border-slate-200 ${r.status_relawan === 'tetap' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-700 dark:bg-slate-700/15 dark:text-slate-300'}">${escapeHTML(r.status_relawan === 'tetap' ? 'TETAP' : 'TEMPORER')}</span></td>
+                <td class="px-5 py-3 text-slate-600 font-medium"><span class="bg-slate-100 px-2 py-1 rounded-md text-xs font-bold border border-slate-200">${bidangTampil}</span></td>
                 <td class="px-5 py-3"><span class="inline-flex px-2 py-1 rounded-full text-[10px] font-black ${zonaEfektif ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'}">${escapeHTML(labelZona)}</span><p class="text-[10px] text-slate-400 mt-1">${daerahTampil}</p></td>
                 <td class="px-5 py-3 text-center"><p class="font-black text-slate-700">${Number(r.total_hari || 0).toLocaleString('id-ID')} hari</p><p class="text-[10px] text-slate-400">${Number(r.total_sesi || 0).toLocaleString('id-ID')} sesi • ${Number(r.jumlah_proyek || 0)} proyek</p></td>
                 <td class="px-5 py-3 text-center"><p class="font-black text-indigo-600">${Number(r.persentase_hari || 0).toFixed(1)}%</p><p class="text-[10px] text-slate-400">${Number(r.persentase_sesi || 0).toFixed(1)}% sesi</p></td>
@@ -353,7 +357,7 @@ function formatTanggalMaster(value) {
 }
 
 function skorProfilMaster(row) {
-    const kolomTerisi = ['nama', 'asal_organisasi', 'jabatan', 'asal_daerah', 'kategori_wilayah', 'ukuran_seragam', 'catatan_seragam']
+    const kolomTerisi = ['nama', 'asal_organisasi', 'jabatan', 'asal_daerah', 'kategori_wilayah', 'ukuran_seragam', 'catatan_seragam', 'status_relawan']
         .filter(key => String(row?.[key] || '').trim() && row[key] !== 'belum_dilengkapi').length;
     return [
         Number(row?.persentase_hari || 0),
@@ -754,7 +758,8 @@ function bukaEditMasterTerpilih() {
         row.catatan_seragam || '',
         row.kategori_personel || 'reguler',
         row.jabatan_khusus || '',
-        row.alasan_khusus || ''
+        row.alasan_khusus || '',
+        row.status_relawan || 'temporer'
     );
 }
 
@@ -794,6 +799,7 @@ function resetKontrolMaster() {
         cariData: '',
         filterZonaMaster: '',
         filterJenisMaster: '',
+        filterStatusRelawan: '',
         sortMaster: 'nama',
         limitData: '50'
     };
@@ -901,7 +907,7 @@ function kategoriWilayahOtomatisMaster(organisasi, daerah, zonaAsal) {
     return 'belum_dilengkapi';
 }
 
-function bukaModalEdit(nip, nama, bidang, org, daerah = '', zonaAsal = '', ukuran = '', ukuranBawahan = '', catatanSeragam = '', kategoriPersonel = 'reguler', jabatanKhusus = '', alasanKhusus = '') {
+function bukaModalEdit(nip, nama, bidang, org, daerah = '', zonaAsal = '', ukuran = '', ukuranBawahan = '', catatanSeragam = '', kategoriPersonel = 'reguler', jabatanKhusus = '', alasanKhusus = '', statusRelawan = 'temporer') {
     currentEditMode = 'edit';
     currentEditNip = nip;
     document.getElementById('judulModalEdit').innerHTML = '<i class="fa-solid fa-pen-to-square mr-2"></i>Edit Data Personel';
@@ -915,6 +921,7 @@ function bukaModalEdit(nip, nama, bidang, org, daerah = '', zonaAsal = '', ukura
     document.getElementById('editOrg').value = org;
     document.getElementById('editDaerah').value = daerah;
     document.getElementById('editZonaAsal').value = zonaAsal || '';
+    document.getElementById('editStatusRelawan').value = statusRelawan || 'temporer';
     isiOpsiUkuranMaster('editUkuranSeragam', 'atasan', ukuran);
     isiOpsiUkuranMaster('editUkuranBawahan', 'bawahan', ukuranBawahan);
     document.getElementById('editCatatanSeragam').value = catatanSeragam;
@@ -936,7 +943,7 @@ function bukaModalTambahPersonel() {
     nipInput.readOnly = false;
     nipInput.classList.remove('cursor-not-allowed');
     nipInput.value = '';
-    ['editNama','editBidang','editOrg','editDaerah','editJabatanKhusus','editAlasanKhusus','editCatatanSeragam'].forEach(id => { document.getElementById(id).value = ''; });
+    ['editNama','editBidang','editOrg','editDaerah','editJabatanKhusus','editAlasanKhusus','editCatatanSeragam','editStatusRelawan'].forEach(id => { document.getElementById(id).value = ''; });
     document.getElementById('editZonaAsal').value = '';
     isiOpsiUkuranMaster('editUkuranSeragam', 'atasan', '');
     isiOpsiUkuranMaster('editUkuranBawahan', 'bawahan', '');
@@ -961,6 +968,7 @@ async function simpanEditMaster() {
     const orgBaru = rapikanOrganisasiMaster(document.getElementById('editOrg').value);
     const daerahBaru = document.getElementById('editDaerah').value.trim();
     const zonaAsalBaru = document.getElementById('editZonaAsal').value;
+    const statusRelawanBaru = document.getElementById('editStatusRelawan').value;
     const kategoriWilayahBaru = kategoriWilayahOtomatisMaster(orgBaru, daerahBaru, zonaAsalBaru);
     const ukuranSeragamBaru = document.getElementById('editUkuranSeragam').value;
     const ukuranBawahanBaru = document.getElementById('editUkuranBawahan').value;
@@ -986,6 +994,7 @@ async function simpanEditMaster() {
         kabupaten_normalisasi: normalisasiKunciMaster(daerahBaru) || kabupatenMaster({ asal_organisasi: orgBaru }) || null,
         kategori_wilayah: kategoriWilayahBaru,
         zona_asal: zonaAsalBaru || null,
+        status_relawan: statusRelawanBaru || null,
         ukuran_seragam: ukuranSeragamBaru || null,
         ukuran_bawahan_seragam: ukuranBawahanBaru || null,
         catatan_seragam: catatanSeragamBaru || null,
@@ -1003,6 +1012,7 @@ async function simpanEditMaster() {
             p_ukuran_atasan: ukuranSeragamBaru || null, p_ukuran_bawahan: ukuranBawahanBaru || null,
             p_catatan_seragam: catatanSeragamBaru || null, p_kategori_personel: kategoriPersonelBaru,
             p_jabatan_khusus: payloadUpdate.jabatan_khusus, p_alasan_khusus: payloadUpdate.alasan_khusus,
+            p_status_relawan: statusRelawanBaru || null,
             p_buat_baru: currentEditMode === 'add'
         });
         

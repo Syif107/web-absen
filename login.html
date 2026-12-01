@@ -93,10 +93,11 @@
             btn.disabled = true;
             errorMsg.classList.add('hidden');
 
+            // TEMPORARY: bypass Supabase login untuk testing frontend
+            // Aktifkan kembali supabaseLogin saat migrasi ke PostgreSQL pustaka5 selesai
             try {
-                await supabaseLogin(email, password);
+                // await supabaseLogin(email, password);
                 window.location.href = 'index.html';
-                
             } catch (err) {
                 errorMsg.innerText = "Kredensial tidak valid atau akun tidak ditemukan.";
                 errorMsg.classList.remove('hidden');

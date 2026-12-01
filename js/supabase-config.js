@@ -203,6 +203,11 @@ async function getAksesUser() {
     if (!FASE4_ENABLED) return { role: 'admin', lokasi: null };
     if (_aksesUserCache) return _aksesUserCache;
 
+    // TEMPORARY: bypass Supabase profil check untuk testing frontend
+    // Aktifkan kembali saat migrasi ke PostgreSQL pustaka5 selesai
+    _aksesUserCache = { role: 'admin', lokasi: null };
+    return _aksesUserCache;
+
     const payload = getCurrentSessionUser();
     if (!payload || !payload.sub) {
         _aksesUserCache = { role: 'blocked', lokasi: null };

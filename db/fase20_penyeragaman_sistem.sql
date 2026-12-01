@@ -261,6 +261,7 @@ CREATE OR REPLACE FUNCTION public.simpan_personel_v3(
     p_kategori_personel text DEFAULT 'reguler',
     p_jabatan_khusus text DEFAULT NULL,
     p_alasan_khusus text DEFAULT NULL,
+    p_status_relawan text DEFAULT 'temporer',
     p_buat_baru boolean DEFAULT false
 )
 RETURNS jsonb
@@ -286,14 +287,15 @@ BEGIN
         INSERT INTO public.master_relawan (
             nip, nama, jabatan, asal_organisasi, asal_daerah, kabupaten_normalisasi,
             kategori_wilayah, zona_asal, ukuran_seragam, ukuran_bawahan_seragam,
-            catatan_seragam, kategori_personel, jabatan_khusus, alasan_khusus
+            catatan_seragam, kategori_personel, jabatan_khusus, alasan_khusus, status_relawan
         ) VALUES (
             v_nip, upper(trim(p_nama)), coalesce(nullif(trim(p_jabatan), ''), 'BELUM DIISI'),
             upper(trim(coalesce(p_asal_organisasi, 'BELUM DIISI'))), nullif(trim(p_asal_daerah), ''),
             nullif(upper(trim(p_kabupaten)), ''), coalesce(nullif(trim(p_kategori_wilayah), ''), 'belum_dilengkapi'),
             nullif(trim(p_zona_asal), ''), nullif(trim(p_ukuran_atasan), ''), nullif(trim(p_ukuran_bawahan), ''),
             nullif(trim(p_catatan_seragam), ''), coalesce(p_kategori_personel, 'reguler'),
-            nullif(trim(p_jabatan_khusus), ''), nullif(trim(p_alasan_khusus), '')
+            nullif(trim(p_jabatan_khusus), ''), nullif(trim(p_alasan_khusus), ''),
+            nullif(trim(p_status_relawan), 'temporer')
         );
     ELSE
         IF v_nip IS NULL OR NOT EXISTS (SELECT 1 FROM public.master_relawan WHERE nip = v_nip) THEN
@@ -312,7 +314,8 @@ BEGIN
             catatan_seragam = nullif(trim(p_catatan_seragam), ''),
             kategori_personel = coalesce(p_kategori_personel, 'reguler'),
             jabatan_khusus = CASE WHEN p_kategori_personel = 'khusus' THEN nullif(trim(p_jabatan_khusus), '') ELSE NULL END,
-            alasan_khusus = CASE WHEN p_kategori_personel = 'khusus' THEN nullif(trim(p_alasan_khusus), '') ELSE NULL END
+            alasan_khusus = CASE WHEN p_kategori_personel = 'khusus' THEN nullif(trim(p_alasan_khusus), '') ELSE NULL END,
+            status_relawan = nullif(trim(p_status_relawan), 'temporer')
         WHERE nip = v_nip;
     END IF;
     RETURN jsonb_build_object('ok', true, 'nip', v_nip, 'baru', p_buat_baru);
@@ -387,11 +390,11 @@ LEFT JOIN public.seragam_penerima sp ON sp.nip = m.nip;
 REVOKE ALL ON public.v_personel_terpadu_v3, public.v_audit_konsistensi_personel_v3 FROM PUBLIC, anon;
 GRANT SELECT ON public.v_personel_terpadu_v3, public.v_audit_konsistensi_personel_v3 TO authenticated;
 REVOKE ALL ON FUNCTION public.wilayah_personel_terpadu(text,text,text,text) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.simpan_personel_v3(text,text,text,text,text,text,text,text,text,text,text,text,text,text,boolean) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.simpan_personel_v3(text,text,text,text,text,text,text,text,text,text,text,text,text,text,text,boolean) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.merge_relawan_terpadu_v3(text[],text,jsonb,text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.detail_personel_v3(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.wilayah_personel_terpadu(text,text,text,text) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.simpan_personel_v3(text,text,text,text,text,text,text,text,text,text,text,text,text,text,boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.simpan_personel_v3(text,text,text,text,text,text,text,text,text,text,text,text,text,text,text,boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.merge_relawan_terpadu_v3(text[],text,jsonb,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.detail_personel_v3(text) TO authenticated;
 

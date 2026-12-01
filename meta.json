@@ -1,0 +1,6 @@
+{
+  "nama": "Web Absen (RelawanSync)",
+  "ikon": "calendar",
+  "warna": "#818cf8",
+  "keterangan": "Absensi relawan lapangan: input, riwayat, kalender, laporan, master data, peringkat, seragam (statis, backend Supabase)"
+}
