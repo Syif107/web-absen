@@ -295,7 +295,7 @@ BEGIN
             nullif(trim(p_zona_asal), ''), nullif(trim(p_ukuran_atasan), ''), nullif(trim(p_ukuran_bawahan), ''),
             nullif(trim(p_catatan_seragam), ''), coalesce(p_kategori_personel, 'reguler'),
             nullif(trim(p_jabatan_khusus), ''), nullif(trim(p_alasan_khusus), ''),
-            nullif(trim(p_status_relawan), 'temporer')
+            coalesce(nullif(lower(trim(p_status_relawan)), ''), 'temporer')
         );
     ELSE
         IF v_nip IS NULL OR NOT EXISTS (SELECT 1 FROM public.master_relawan WHERE nip = v_nip) THEN
@@ -315,7 +315,7 @@ BEGIN
             kategori_personel = coalesce(p_kategori_personel, 'reguler'),
             jabatan_khusus = CASE WHEN p_kategori_personel = 'khusus' THEN nullif(trim(p_jabatan_khusus), '') ELSE NULL END,
             alasan_khusus = CASE WHEN p_kategori_personel = 'khusus' THEN nullif(trim(p_alasan_khusus), '') ELSE NULL END,
-            status_relawan = nullif(trim(p_status_relawan), 'temporer')
+            status_relawan = coalesce(nullif(lower(trim(p_status_relawan)), ''), 'temporer')
         WHERE nip = v_nip;
     END IF;
     RETURN jsonb_build_object('ok', true, 'nip', v_nip, 'baru', p_buat_baru);

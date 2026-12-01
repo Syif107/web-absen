@@ -20,7 +20,6 @@ LANGKAH 1: SALIN FILE SQL KE SERVER PUSTAKA5
 Dari komputer Anda (bukan server), salin kedua file SQL ini ke pustaka5:
 
   scp db/fase24_relawan_tetap.sql user@pustaka5:~/
-  scp db/fase20_penyeragaman_sistem.sql user@pustaka5:~/
 
 Atau jika Anda sudah berada di server, pastikan keduanya ada di direktori home.
 
@@ -37,16 +36,13 @@ Contoh menggunakan psql (sesuaikan host, port, user, database dengan milik Anda)
   # Fase 24: Tambahkan kolom status_relawan dan terkait
   psql -h <host-pustaka5> -p 5432 -U postgres -d postgres -f ~/fase24_relawan_tetap.sql
 
-  # Fase 20 (update): Update RPC simpan_personel_v3 agar mendukung status_relawan
-  psql -h <host-pustaka5> -p 5432 -U postgres -d postgres -f ~/fase20_penyeragaman_sistem.sql
-
 Jika menggunakan Docker Compose di pustaka5, Anda bisa jalankan lewat container:
 
-  docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec postgres \
-    psql -U postgres -d postgres -f /tmp/fase24_relawan_tetap.sql
+  sudo docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec -T db \
+    psql -v ON_ERROR_STOP=1 -U postgres -d postgres < ~/fase24_relawan_tetap.sql
 
-  docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec postgres \
-    psql -U postgres -d postgres -f /tmp/fase20_penyeragaman_sistem.sql
+Jangan menjalankan ulang Fase 20. Fase 24 sudah memuat RPC tambahan yang diperlukan
+tanpa menimpa view, fungsi, policy, dan pembatasan akses dari fase yang lebih baru.
 
 --------------------------------------------------------------------------------
 LANGKAH 4: VERIFIKASI KOLOM BARU SUDAH ADA
