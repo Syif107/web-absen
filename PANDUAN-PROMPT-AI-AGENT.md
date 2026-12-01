@@ -117,6 +117,11 @@ rencana staging melalui Tailscale dengan database terpisah, tetapi jangan
 melakukan perubahan server sampai saya menyetujuinya.
 ```
 
+Catatan akses: perangkat Anda sudah pernah diundang ke tailnet yang sama dengan
+Pustaka5. AI Agent tetap harus memeriksa `tailscale status` dan izin akses pada
+setiap sesi karena koneksi, hostname, IP, atau ACL dapat berubah. Jangan membuka
+SSH maupun database Pustaka5 langsung ke internet.
+
 ## 6. Meminta Revisi Setelah Preview
 
 ```text

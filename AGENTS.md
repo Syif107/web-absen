@@ -12,6 +12,15 @@ mengedit, menguji, melakukan commit, push, deploy, atau mengubah database.
 - Database produksi adalah PostgreSQL mandiri di Pustaka5, bukan Supabase cloud.
 - Pustaka5 melakukan auto-deploy frontend dari `main` sekitar setiap dua menit.
 - Push atau merge ke `main` dapat langsung mengubah website utama.
+- Perangkat pengguna sudah pernah diundang ke tailnet yang sama dengan
+  Pustaka5. Namun status koneksi dan izin Tailscale dapat berubah, sehingga AI
+  wajib memeriksanya pada setiap sesi sebelum mengandalkan jalur tersebut.
+- Saat perlu mengakses Pustaka5, periksa `tailscale status`, identitas perangkat,
+  dan konektivitas ke hostname/MagicDNS Pustaka5 terlebih dahulu. Jangan
+  mengandalkan IP Tailscale lama tanpa verifikasi.
+- Jika koneksi Tailscale aktif dan ACL mengizinkan, utamakan jalur privat
+  Tailscale. Gunakan Cloudflare SSH yang sudah disiapkan sebagai jalur cadangan;
+  jangan membuka port SSH atau database ke internet.
 - Staging privat belum boleh dianggap tersedia sebelum keberadaannya benar-benar
   diperiksa. Jangan mengarang alamat staging atau mengklaim staging aktif.
 
