@@ -237,22 +237,39 @@ async function getAksesUser() {
  */
 async function supabaseFetchAll(endpoint, pageSize = 1000) {
     const allRows = [];
-    let offset = 0;
     const separator = endpoint.includes('?') ? '&' : '?';
+    const urlHalaman = (offset) => `${endpoint}${separator}limit=${pageSize}&offset=${offset}`;
+    const batasHalaman = 1000;
+    let offset = 0;
+    let halaman = 0;
 
-    for (let page = 0; page < 1000; page++) {
-        const pageEndpoint = `${endpoint}${separator}limit=${pageSize}&offset=${offset}`;
-        const result = await supabaseFetch(pageEndpoint, 'GET');
-        if (result.status !== 'success') return result;
-        if (!Array.isArray(result.data)) {
-            return { status: 'error', message: 'Format respons daftar dari database tidak valid.' };
+    while (halaman < batasHalaman) {
+        // Dua halaman pertama berurutan: mayoritas panggilan hanya butuh 1-2
+        // halaman. Setelah itu ambil 4 halaman sekaligus supaya periode besar
+        // (mis. statistik 12 bulan) tidak menunggu 10 kali round-trip berderet.
+        const pararel = halaman < 2 ? 1 : 4;
+        const permintaan = [];
+        for (let i = 0; i < pararel; i++) {
+            permintaan.push(supabaseFetch(urlHalaman(offset + i * pageSize), 'GET'));
+        }
+        const hasil = await Promise.all(permintaan);
+        let selesai = false;
+
+        for (const result of hasil) {
+            if (result.status !== 'success') return result;
+            if (!Array.isArray(result.data)) {
+                return { status: 'error', message: 'Format respons daftar dari database tidak valid.' };
+            }
+            allRows.push(...result.data);
+            halaman++;
+            if (result.data.length < pageSize) {
+                selesai = true;
+                break;
+            }
         }
 
-        allRows.push(...result.data);
-        if (result.data.length < pageSize) {
-            return { status: 'success', data: allRows };
-        }
-        offset += pageSize;
+        if (selesai) return { status: 'success', data: allRows };
+        offset += pararel * pageSize;
     }
 
     return { status: 'error', message: 'Pengambilan data dihentikan karena melewati batas keamanan 1.000 halaman.' };

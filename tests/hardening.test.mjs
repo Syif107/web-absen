@@ -900,6 +900,19 @@ test('master data: pemilih 3 kartu dulu, data muncul setelah dipilih', () => {
     assert.match(master, /function perbaruiKartuTipeRelawan\(/);
 });
 
+test('permintaan per halaman dibatasi: stok terjadwal dan pagination', () => {
+    const app = read('js/app.js');
+    const cfg = read('js/supabase-config.js');
+
+    // RPC stok tidak lagi dipanggil di setiap navigasi.
+    assert.match(app, /mutasi_stok_terakhir/);
+    assert.match(app, /10 \* 60 \* 1000/);
+
+    // Pagination besar diambil bergelombang, bukan satu per satu.
+    assert.match(cfg, /const pararel = halaman < 2 \? 1 : 4/);
+    assert.match(cfg, /Promise\.all\(permintaan\)/);
+});
+
 test('kalender, riwayat, dan statistik memuat data per periode', () => {
     const kalender = read('js/kalender.js');
     const riwayat = read('js/riwayat.js');

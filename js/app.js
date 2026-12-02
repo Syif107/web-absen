@@ -178,12 +178,26 @@ async function applyAccessUi() {
 
     }
 
-    // Transaksi stok yang dijadwalkan harus diproses saat admin membuka menu
-    // mana pun, bukan hanya ketika halaman Kontrol Seragam dibuka.
+    // Transaksi stok yang dijadwalkan diproses maksimal sekali per 10 menit per
+    // browser. Memanggilnya di setiap navigasi menambah satu request REST penuh
+    // pada setiap halaman, termasuk halaman yang tidak berhubungan dengan stok.
     if (akses.role === 'admin' && typeof callSupabaseRpc === 'function') {
-        callSupabaseRpc('proses_mutasi_stok_terjadwal', {}).catch(error => {
-            console.warn('Proses stok terjadwal belum dapat dijalankan:', error);
-        });
+        let bolehMutasi = true;
+        try {
+            const terakhir = Number(localStorage.getItem('mutasi_stok_terakhir') || 0);
+            bolehMutasi = Date.now() - terakhir > 10 * 60 * 1000;
+        } catch (e) {
+            bolehMutasi = true;
+        }
+        if (bolehMutasi) {
+            callSupabaseRpc('proses_mutasi_stok_terjadwal', {})
+                .then(() => {
+                    try { localStorage.setItem('mutasi_stok_terakhir', String(Date.now())); } catch (e) { /* abaikan */ }
+                })
+                .catch(error => {
+                    console.warn('Proses stok terjadwal belum dapat dijalankan:', error);
+                });
+        }
     }
 }
 
