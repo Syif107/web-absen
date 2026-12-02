@@ -874,3 +874,20 @@ test('fase 26 menyambungkan form master ke identitas dan riwayat penugasan', () 
     assert.match(absen, /v_penugasan_relawan_tetap\?select=/);
     assert.match(absen, /tgl_mulai=lte\./);
 });
+
+test('master data menampilkan tiga kartu pilihan tipe relawan', () => {
+    const html = read('master.html');
+    const master = read('js/master.js');
+
+    for (const id of ['kartuTipeSemua', 'kartuTipeTetap', 'kartuTipeTemporer']) {
+        assert.match(html, new RegExp(`id="${id}"`));
+    }
+    assert.match(html, /filterTipeRelawan\('semua'\)/);
+    assert.match(html, /filterTipeRelawan\('tetap'\)/);
+    assert.match(html, /filterTipeRelawan\('temporer'\)/);
+
+    assert.match(master, /function filterTipeRelawan\(/);
+    assert.match(master, /function perbaruiKartuTipeRelawan\(/);
+    assert.match(master, /perbaruiKartuTipeRelawan\(\);/);
+    assert.match(master, /filterStatusRelawan/);
+});

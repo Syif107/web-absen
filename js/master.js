@@ -315,6 +315,7 @@ function terapkanFilterDanPaginasi() {
     }
 
     renderTabelMaster(filteredData);
+    perbaruiKartuTipeRelawan();
 }
 
 // 5. Fungsi Pindah Halaman (Next / Prev)
@@ -914,6 +915,38 @@ function filterMasterZona(zona) {
     currentPage = 1;
     terapkanFilterDanPaginasi();
     showToast(zona ? `Menampilkan ${LABEL_ZONA_MASTER[zona] || zona}.` : 'Menampilkan seluruh zona.', 'info');
+}
+
+// 3 kartu pilihan tipe relawan di atas direktori.
+function filterTipeRelawan(tipe) {
+    const select = document.getElementById('filterStatusRelawan');
+    const nilai = (tipe === 'tetap' || tipe === 'temporer') ? tipe : '';
+    if (select) select.value = nilai;
+    currentPage = 1;
+    terapkanFilterDanPaginasi();
+    if (nilai === 'tetap') showToast('Menampilkan Relawan Tetap.', 'info');
+    else if (nilai === 'temporer') showToast('Menampilkan Relawan Temporer.', 'info');
+    else showToast('Menampilkan seluruh relawan.', 'info');
+}
+
+function perbaruiKartuTipeRelawan() {
+    const nilai = document.getElementById('filterStatusRelawan')?.value || '';
+    const aktif = nilai || 'semua';
+    ['semua', 'tetap', 'temporer'].forEach(tipe => {
+        const kartu = document.getElementById(`kartuTipe${tipe.charAt(0).toUpperCase()}${tipe.slice(1)}`);
+        if (kartu) kartu.setAttribute('aria-pressed', String(aktif === tipe));
+    });
+
+    const jumlah = tipe => masterData.filter(row => (row.status_relawan || 'temporer') === tipe).length;
+    const values = {
+        ringkasanRelawanSemua: masterData.length,
+        ringkasanRelawanTetap: jumlah('tetap'),
+        ringkasanRelawanTemporer: jumlah('temporer')
+    };
+    Object.entries(values).forEach(([id, value]) => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = Number(value).toLocaleString('id-ID');
+    });
 }
 
 async function bukaHapusPermanen(nips) {

@@ -652,3 +652,9 @@ html[data-user-role="blocked"] .admin-only {
         color: #334155 !important;
     }
 }
+
+/* Kartu pilihan tipe relawan (Master Data) */
+.tipe-relawan-card { transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+.tipe-relawan-card:hover { transform: translateY(-1px); }
+.tipe-relawan-card[aria-pressed="true"] { border-color: #6366f1; box-shadow: 0 0 0 2px rgba(99, 102, 241, .35); }
+.dark .tipe-relawan-card[aria-pressed="true"] { border-color: #818cf8; box-shadow: 0 0 0 2px rgba(129, 140, 248, .35); }

@@ -115,6 +115,48 @@
         </header>
 
         <div class="flex-1 overflow-auto p-4 lg:p-6 custom-scroll">
+            <!-- PILIHAN DATA RELAWAN: 3 kartu -->
+            <div class="max-w-[1400px] mx-auto grid grid-cols-1 lg:grid-cols-3 gap-3 mb-4" role="group" aria-label="Pilih data relawan">
+                <button type="button" id="kartuTipeSemua" onclick="filterTipeRelawan('semua')" aria-pressed="true" class="tipe-relawan-card text-left bg-white dark:bg-slate-800 rounded-2xl p-4 border border-indigo-200 dark:border-indigo-500/30 shadow-sm">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 flex items-center justify-center shrink-0"><i class="fa-solid fa-users"></i></span>
+                            <div class="min-w-0">
+                                <p class="text-[10px] font-black uppercase tracking-wide text-indigo-600 dark:text-indigo-300">Semua</p>
+                                <p class="font-black text-slate-800 dark:text-slate-100 leading-tight truncate">Seluruh Relawan</p>
+                            </div>
+                        </div>
+                        <span id="ringkasanRelawanSemua" class="text-xl font-black text-slate-800 dark:text-slate-100">0</span>
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-2">Tampilkan data tetap dan temporer</p>
+                </button>
+                <button type="button" id="kartuTipeTetap" onclick="filterTipeRelawan('tetap')" aria-pressed="false" class="tipe-relawan-card text-left bg-white dark:bg-slate-800 rounded-2xl p-4 border border-emerald-200 dark:border-emerald-500/30 shadow-sm">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0"><i class="fa-solid fa-user-check"></i></span>
+                            <div class="min-w-0">
+                                <p class="text-[10px] font-black uppercase tracking-wide text-emerald-600 dark:text-emerald-300">Tetap</p>
+                                <p class="font-black text-slate-800 dark:text-slate-100 leading-tight truncate">Relawan Tetap</p>
+                            </div>
+                        </div>
+                        <span id="ringkasanRelawanTetap" class="text-xl font-black text-slate-800 dark:text-slate-100">0</span>
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-2">Ditugaskan pada proyek</p>
+                </button>
+                <button type="button" id="kartuTipeTemporer" onclick="filterTipeRelawan('temporer')" aria-pressed="false" class="tipe-relawan-card text-left bg-white dark:bg-slate-800 rounded-2xl p-4 border border-amber-200 dark:border-amber-500/30 shadow-sm">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-500/15 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0"><i class="fa-solid fa-user-clock"></i></span>
+                            <div class="min-w-0">
+                                <p class="text-[10px] font-black uppercase tracking-wide text-amber-600 dark:text-amber-300">Temporer</p>
+                                <p class="font-black text-slate-800 dark:text-slate-100 leading-tight truncate">Relawan Temporer</p>
+                            </div>
+                        </div>
+                        <span id="ringkasanRelawanTemporer" class="text-xl font-black text-slate-800 dark:text-slate-100">0</span>
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-2">Pendukung / bantuan</p>
+                </button>
+            </div>
             <div class="max-w-[1400px] mx-auto grid grid-cols-2 md:grid-cols-6 gap-3 mb-4">
                 <div onclick="filterMasterZona('')" class="cursor-pointer bg-white dark:bg-slate-800 rounded-2xl p-4 border border-indigo-200 dark:border-indigo-500/30 shadow-sm hover:border-indigo-400 transition-colors" title="Klik untuk menampilkan seluruh zona"><p class="text-[10px] font-black uppercase text-indigo-600">Global</p><p id="ringkasanMasterGlobal" class="text-2xl font-black mt-1">0</p><p class="text-[10px] text-slate-400">seluruh personel</p></div>
                 <div onclick="filterMasterZona('zona_1')" class="cursor-pointer bg-white dark:bg-slate-800 rounded-2xl p-4 border border-blue-200 dark:border-blue-500/30 shadow-sm hover:border-blue-400 transition-colors" title="Klik untuk menyaring Zona 1"><p class="text-[10px] font-black uppercase text-blue-600">Zona 1</p><p id="ringkasanMasterZona1" class="text-2xl font-black mt-1">0</p><p class="text-[10px] text-slate-400">Jawa Timur, Bali</p></div>
