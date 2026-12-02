@@ -917,16 +917,20 @@ function filterMasterZona(zona) {
     showToast(zona ? `Menampilkan ${LABEL_ZONA_MASTER[zona] || zona}.` : 'Menampilkan seluruh zona.', 'info');
 }
 
-// 3 kartu pilihan tipe relawan di atas direktori.
+// Tampilan pemilih: 3 kartu, data disembunyikan sampai salah satu dipilih.
+function tampilkanPilihanMaster() {
+    document.getElementById('masterPilihTampilan')?.classList.remove('hidden');
+    document.getElementById('masterDataArea')?.classList.add('hidden');
+}
+
 function filterTipeRelawan(tipe) {
     const select = document.getElementById('filterStatusRelawan');
     const nilai = (tipe === 'tetap' || tipe === 'temporer') ? tipe : '';
     if (select) select.value = nilai;
+    document.getElementById('masterPilihTampilan')?.classList.add('hidden');
+    document.getElementById('masterDataArea')?.classList.remove('hidden');
     currentPage = 1;
     terapkanFilterDanPaginasi();
-    if (nilai === 'tetap') showToast('Menampilkan Relawan Tetap.', 'info');
-    else if (nilai === 'temporer') showToast('Menampilkan Relawan Temporer.', 'info');
-    else showToast('Menampilkan seluruh relawan.', 'info');
 }
 
 function perbaruiKartuTipeRelawan() {
@@ -947,6 +951,10 @@ function perbaruiKartuTipeRelawan() {
         const element = document.getElementById(id);
         if (element) element.textContent = Number(value).toLocaleString('id-ID');
     });
+
+    const label = { '': 'Seluruh Relawan', tetap: 'Data Relawan Tetap', temporer: 'Data Relawan Temporer' }[nilai] || 'Seluruh Relawan';
+    const labelAktif = document.getElementById('labelDataAktif');
+    if (labelAktif) labelAktif.textContent = label;
 }
 
 async function bukaHapusPermanen(nips) {
@@ -1044,16 +1052,8 @@ function bukaModalEdit(nip, nama, bidang, org, daerah = '', zonaAsal = '', ukura
     document.getElementById('editOrg').value = org;
     document.getElementById('editDaerah').value = daerah;
     document.getElementById('editZonaAsal').value = zonaAsal || '';
-    // M3: Gunakan 3 kartu tipe relawan baru rather than setting status select default
-    // Pilih card sesuai status yang dikirim (atau default ke 'tetap' jika kosong)
-    if (statusRelawan === 'tetap') {
-        pilihTipeRelawan('tetap');
-    } else if (statusRelawan === 'temporer') {
-        pilihTipeRelawan('temporer');
-    } else {
-        // Default: tampilkan card "Seluruh Relawan" dan clear status
-        pilihTipeRelawan('seluruh');
-    }
+    // M3: pilih kartu tipe relawan sesuai status yang tersimpan.
+    pilihTipeRelawan(statusRelawan === 'tetap' ? 'tetap' : 'temporer');
     document.getElementById('editTglMulaiTugas').value = tglMulaiTugas || '';
     document.getElementById('editTglSelesaiTugas').value = tglSelesaiTugas || '';
     document.getElementById('editLokasiTugas').value = lokasiTugas || '';
@@ -1067,8 +1067,7 @@ function bukaModalEdit(nip, nama, bidang, org, daerah = '', zonaAsal = '', ukura
     document.getElementById('editJabatanKhusus').value = jabatanKhusus;
     document.getElementById('editAlasanKhusus').value = alasanKhusus;
     ubahKategoriPersonelEdit();
-    // ubahStatusRelawanEdit();  // Dihapus karena digantikan oleh pilihTipeRelawan di atas
-    
+
     document.getElementById('modalEdit').classList.remove('hidden');
 }
 
@@ -1167,7 +1166,7 @@ function bukaModalTambahPersonel() {
     document.getElementById('editKategoriPersonel').value = 'reguler';
     document.getElementById('editStatusRelawan').value = 'temporer';
     ubahKategoriPersonelEdit();
-    ubahStatusRelawanEdit();
+    pilihTipeRelawan('temporer');
     document.getElementById('modalEdit').classList.remove('hidden');
     setTimeout(() => document.getElementById('editNama')?.focus(), 50);
 }
@@ -1177,36 +1176,22 @@ function ubahKategoriPersonelEdit() {
     document.getElementById('editPersonelKhususFields')?.classList.toggle('hidden', !khusus);
 }
 
-function ubahStatusRelawanEdit() {
-    const tetap = document.getElementById('editStatusRelawan')?.value === 'tetap';
-    document.getElementById('editRelawanTetapFields')?.classList.toggle('hidden', !tetap);
-    ['editTglMulaiTugas', 'editLokasiTugas'].forEach(id => {
-        const field = document.getElementById(id);
-        if (field) field.required = tetap;
-    });
-}
-
 
 function pilihTipeRelawan(tipe) {
-    // Set the status select value
+    // Tipe relawan hanya dua: tetap atau temporer.
+    const nilai = tipe === 'tetap' ? 'tetap' : 'temporer';
     const statusSelect = document.getElementById('editStatusRelawan');
-    if (tipe === 'tetap') {
-        statusSelect.value = 'tetap';
-    } else if (tipe === 'temporer') {
-        statusSelect.value = 'temporer';
-    } else {
-        // 'seluruh' - clear selection
-        statusSelect.value = '';
-    }
-    statusSelect.dispatchEvent(new Event('change'));
-    
-    // Hide all type-specific fields first
-    document.getElementById('editRelawanTetapFields')?.classList.add('hidden');
-    // Show appropriate fields based on type
-    if (tipe === 'tetap') {
-        document.getElementById('editRelawanTetapFields')?.classList.remove('hidden');
-    }
-    // For 'temporer' and 'seluruh', the existing fields below will show/hide via CSS/logic
+    if (statusSelect) statusSelect.value = nilai;
+
+    document.querySelectorAll('#relawanTabs [data-tipe-relawan]').forEach(kartu => {
+        kartu.setAttribute('aria-pressed', String(kartu.dataset.tipeRelawan === nilai));
+    });
+
+    document.getElementById('editRelawanTetapFields')?.classList.toggle('hidden', nilai !== 'tetap');
+    ['editTglMulaiTugas', 'editLokasiTugas'].forEach(id => {
+        const field = document.getElementById(id);
+        if (field) field.required = nilai === 'tetap';
+    });
 }
 function tutupModalEdit() {
     document.getElementById('modalEdit').classList.add('hidden');

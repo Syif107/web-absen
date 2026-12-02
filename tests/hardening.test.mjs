@@ -818,7 +818,8 @@ test('fase 24 menyimpan klasifikasi dan riwayat perpindahan relawan tetap dengan
     for (const id of ['editStatusRelawan', 'editTglMulaiTugas', 'editTglSelesaiTugas', 'editLokasiTugas', 'editPjProyek', 'editKategoriTugas']) {
         assert.match(html, new RegExp(`id=["']${id}["']`));
     }
-    assert.match(master, /function ubahStatusRelawanEdit\(/);
+    assert.match(master, /function pilihTipeRelawan\(/);
+    assert.match(master, /editRelawanTetapFields/);
     assert.match(master, /callSupabaseRpc\('simpan_personel_v4'/);
     assert.match(master, /p_tgl_mulai_tugas: tglMulaiTugasBaru/);
     assert.match(master, /p_lokasi_tugas: lokasiTugasBaru/);
@@ -875,19 +876,26 @@ test('fase 26 menyambungkan form master ke identitas dan riwayat penugasan', () 
     assert.match(absen, /tgl_mulai=lte\./);
 });
 
-test('master data menampilkan tiga kartu pilihan tipe relawan', () => {
+test('master data: pemilih 3 kartu dulu, data muncul setelah dipilih', () => {
     const html = read('master.html');
     const master = read('js/master.js');
 
+    assert.match(html, /id="masterPilihTampilan"/);
+    assert.match(html, /id="masterDataArea" class="hidden"/);
     for (const id of ['kartuTipeSemua', 'kartuTipeTetap', 'kartuTipeTemporer']) {
         assert.match(html, new RegExp(`id="${id}"`));
     }
     assert.match(html, /filterTipeRelawan\('semua'\)/);
     assert.match(html, /filterTipeRelawan\('tetap'\)/);
     assert.match(html, /filterTipeRelawan\('temporer'\)/);
-
+    assert.match(master, /function tampilkanPilihanMaster\(/);
     assert.match(master, /function filterTipeRelawan\(/);
+
+    // Tipe relawan di form hanya dua: tetap dan temporer (tanpa "seluruh").
+    assert.match(html, /data-tipe-relawan="tetap"/);
+    assert.match(html, /data-tipe-relawan="temporer"/);
+    assert.doesNotMatch(html, /data-tipe-relawan="seluruh"/);
+    assert.doesNotMatch(master, /pilihTipeRelawan\('seluruh'\)/);
+    assert.match(master, /kartu\.setAttribute\('aria-pressed'/);
     assert.match(master, /function perbaruiKartuTipeRelawan\(/);
-    assert.match(master, /perbaruiKartuTipeRelawan\(\);/);
-    assert.match(master, /filterStatusRelawan/);
 });
