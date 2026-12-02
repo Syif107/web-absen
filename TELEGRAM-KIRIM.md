@@ -22,8 +22,6 @@ Salin teks di bawah ini dan kirim ke chat bot Telegram Anda:
   ✅ Panel Absensi Relawan Tetap (PJ Proyek)
   ✅ Panel Absensi Relawan Temporer
   ✅ Dashboard Tetap, Temporer, dan Gabungan
-  ✅ Gaji & Barokahan
-  ✅ Dana Masuk (siap sinkron bot Telegram)
   ✅ Filter dan pencarian status relawan di Master Data
 
   ⏳ Belum diuji di database (belum ada akses SSH ke pustaka5)

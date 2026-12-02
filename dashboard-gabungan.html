@@ -39,12 +39,6 @@
             <a href="master.html" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl font-medium transition-colors text-left">
                 <i class="fa-solid fa-database w-6 text-center nav-icon"></i><span class="sidebar-text">Master Data</span>
             </a>
-            <a href="gaji-barokahan.html" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl font-medium transition-colors text-left">
-                <i class="fa-solid fa-money-bill-wave w-6 text-center nav-icon"></i><span class="sidebar-text">Gaji / Barokahan</span>
-            </a>
-            <a href="dana-masuk.html" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl font-medium transition-colors text-left">
-                <i class="fa-solid fa-wallet w-6 text-center nav-icon"></i><span class="sidebar-text">Dana Masuk</span>
-            </a>
             <a href="panduan.html" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl font-medium transition-colors text-left">
                 <i class="fa-solid fa-book-open w-6 text-center nav-icon"></i><span class="sidebar-text">Panduan</span>
             </a>
@@ -63,7 +57,7 @@
     </aside>
 
     <main class="flex-1 flex flex-col h-[100dvh] overflow-hidden relative bg-slate-100/50 dark:bg-slate-900">
-        <div class="bg-indigo-900/5 dark:bg-indigo-500/5 border-b border-indigo-100/60 dark:border-indigo-500/10 py-1 px-4 text-center shrink-0">
+        <div class="bg-indigo-900/5 dark:bg-indigo-900/5 border-b border-indigo-100/60 dark:border-indigo-100/60 py-1 px-4 text-center shrink-0">
             <span class="text-[9px] font-black text-indigo-700 dark:text-indigo-400 tracking-[0.25em] uppercase">Atas Berkat Rochmat Alloh Yang Maha Kuasa</span>
         </div>
         <header class="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700/50 flex items-center justify-between px-4 lg:px-6 shadow-sm shrink-0 z-10">
@@ -102,7 +96,7 @@
                         <div class="flex items-center justify-between">
                             <div>
                                 <p class="text-xs font-bold text-slate-400 uppercase tracking-wide">Relawan Tetap</p>
-                                <p class="text-2xl font-bold text-emerald-600 dark:text-emerald-400" id="statTetapGabungan">0</p>
+                                <p class="text-2xl font-bold text-emerald-600 dark:text-emerald-600 dark:text-emerald-400" id="statTetapGabungan">0</p>
                             </div>
                             <div class="w-12 h-12 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg flex items-center justify-center text-emerald-600 dark:text-emerald-400">
                                 <i class="fa-solid fa-user-tie text-xl"></i>
@@ -126,7 +120,7 @@
                                 <p class="text-xs font-bold text-slate-400 uppercase tracking-wide">Hadir Hari Ini</p>
                                 <p class="text-2xl font-bold text-emerald-600 dark:text-emerald-400" id="statHadirGabungan">0</p>
                             </div>
-                            <div class="w-12 h-12 bg-emerald-100 dark:bg-emerald-900/30 rounded-lg flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+                            <div class="w-12 h-12 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg flex items-center justify-center text-emerald-600 dark:text-indigo-400">
                                 <i class="fa-solid fa-check text-xl"></i>
                             </div>
                         </div>
@@ -181,8 +175,6 @@
         <a href="dashboard-tetap.html" class="mobile-nav-item"><i class="fa-solid fa-user-tie"></i><span>Tetap</span></a>
         <a href="dashboard-temporer.html" class="mobile-nav-item"><i class="fa-solid fa-user-plus"></i><span>Temporer</span></a>
         <a href="dashboard-gabungan.html" class="mobile-nav-item active"><i class="fa-solid fa-layer-group"></i><span>Gabungan</span></a>
-        <a href="gaji-barokahan.html" class="mobile-nav-item"><i class="fa-solid fa-money-bill-wave"></i><span>Gaji</span></a>
-        <a href="dana-masuk.html" class="mobile-nav-item"><i class="fa-solid fa-wallet"></i><span>Dana</span></a>
     </nav>
 
     <script src="js/supabase-config.js?v=41"></script>
@@ -191,7 +183,10 @@
     <script src="js/absen-tetap.js"></script>
     <script src="js/absen-temporer.js"></script>
     <script>
-    function segarkanDashboardGabungan() {
+    // Inisialisasi dashboard gabungan menggunakan data dari database
+    async function segarkanDashboardGabungan() {
+        await muatDataAbsenTetap();
+        await muatDataAbsenTemporer();
         hitungStatistikGabungan();
         renderChartProporsiGabungan();
         renderChartKehadiranGabungan();
@@ -200,11 +195,17 @@
     }
 
     function hitungStatistikGabungan() {
-        const totalTetap = relawanTetap.length;
-        const totalTemporer = relawanTemporer.length;
+        const totalTetap = stateTetap.relawan.length;
+        const totalTemporer = stateTemporer.relawan.length;
         const today = new Date().toISOString().split('T')[0];
-        const hadirTetap = absenTetap.filter(a => a.tanggal === today && a.status === 'hadir').length;
-        const hadirTemporer = absenTemporer.filter(a => a.tanggal === today && a.status === 'hadir').length;
+
+        // Hitir hadir untuk tetap (hanya yg status='tetap' di master)
+        const hadirTetap = stateTetap.absen.size > 0
+            ? Array.from(stateTetap.absen.values()).filter(a => a.tanggal === today && a.status === 'hadir').length
+            : 0;
+        const hadirTemporer = stateTemporer.absen.size > 0
+            ? Array.from(stateTemporer.absen.values()).filter(a => a.tanggal === today && a.status === 'hadir').length
+            : 0;
 
         document.getElementById('statTotalGabungan').textContent = totalTetap + totalTemporer;
         document.getElementById('statTetapGabungan').textContent = totalTetap;
@@ -215,8 +216,9 @@
     function renderChartProporsiGabungan() {
         const ctx = document.getElementById('chartProporsiGabungan');
         if (!ctx) return;
-        const tetap = relawanTetap.length;
-        const temporer = relawanTemporer.length;
+
+        const tetap = stateTetap.relawan.length;
+        const temporer = stateTemporer.relawan.length;
 
         new Chart(ctx.getContext('2d'), {
             type: 'doughnut',
@@ -240,9 +242,15 @@
     function renderChartKehadiranGabungan() {
         const ctx = document.getElementById('chartKehadiranGabungan');
         if (!ctx) return;
+
         const today = new Date().toISOString().split('T')[0];
-        const hadirTetap = absenTetap.filter(a => a.tanggal === today && a.status === 'hadir').length;
-        const hadirTemporer = absenTemporer.filter(a => a.tanggal === today && a.status === 'hadir').length;
+
+        const hadirTetap = stateTetap.absen.size > 0
+            ? Array.from(stateTetap.absen.values()).filter(a => a.tanggal === today && a.status === 'hadir').length
+            : 0;
+        const hadirTemporer = stateTemporer.absen.size > 0
+            ? Array.from(stateTemporer.absen.values()).filter(a => a.tanggal === today && a.status === 'hadir').length
+            : 0;
 
         new Chart(ctx.getContext('2d'), {
             type: 'bar',
@@ -258,7 +266,7 @@
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
+                plugins: { display: false },
                 scales: { y: { beginAtZero: true, ticks: { stepSize: 1, font: { size: 11 }, color: '#64748b' } } }
             }
         });
@@ -266,23 +274,57 @@
 
     function renderTabelRingkasanProyek() {
         const tbody = document.getElementById('tabelRingkasanProyek');
-        const projek = [...new Set([...absenTetap.map(a => a.proyek), ...absenTemporer.map(a => '-')])];
-        if (projek.length === 0) {
+        if (!tbody) return;
+
+        // Kumpulkan daftar proyek dari kedua jenis absen
+        const semuaProyek = new Set();
+        stateTetap.penugasan.forEach(p => {
+            const label = p.lokasi_tugas || 'Tanpa proyek';
+            semuaProyek.add(label);
+        });
+        // Tambah proyek dari data temporer berdasarkan nip
+        stateTemporer.relawan.forEach(p => {
+            const absenSama = Array.from(stateTetap.absen.values()).filter(a => a.nip === p.nip);
+            if (absenSama.length > 0 && absenSama[0].lokasi_tugas) {
+                semuaProyek.add(absenSama[0].lokasi_tugas);
+            }
+        });
+
+        if (semuaProyek.size === 0) {
             tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-slate-400">Belum ada data.</td></tr>';
             return;
         }
+
         const today = new Date().toISOString().split('T')[0];
-        tbody.innerHTML = projek.map(p => {
-            const tetapHadir = absenTetap.filter(a => a.proyek === p && a.tanggal === today && a.status === 'hadir').length;
-            const temporerHadir = absenTemporer.filter(a => a.tanggal === today && a.status === 'hadir').length;
-            const totalJam = absenTetap.filter(a => a.proyek === p && a.tanggal === today && a.jamMasuk !== '-').reduce((sum, a) => {
-                const [jm, jk] = [a.jamMasuk, a.jamKeluar].map(t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; });
-                return sum + (jk - jm);
-            }, 0);
+        tbody.innerHTML = Array.from(semuaProyek).map(p => {
+            // Hitung data untuk proyek ini
+            const tetapDaftar = stateTetap.penugasan.filter(a => a.lokasi_tugas === p);
+            const tetapHadir = stateTetap.absen.size > 0
+                ? Array.from(stateTetap.absen.values()).filter(a => 
+                    a.tanggal === today && 
+                    a.status === 'hadir' &&
+                    a.lokasi_tugas === p
+                ).length
+                : 0;
+            
+            const temporerHadir = stateTemporer.absen.size > 0
+                ? Array.from(stateTemporer.absen.values()).filter(a => a.tanggal === today && a.status === 'hadir').length
+                : 0;
+
+            // Total jam kerja untuk proyek ini (hanya dari data tetap)
+            const totalJam = stateTetap.absen.size > 0
+                ? Array.from(stateTetap.absen.values()).filter(a => a.tanggal === today && a.lokasi_tugas === p && a.jamMasuk !== '-').reduce((sum, a) => {
+                    const [jm, mm] = String(a.jamMasuk).split(':').map(Number);
+                    const [jk, mk] = String(a.jamKeluar).split(':').map(Number);
+                    if (!Number.isFinite(jm) || !Number.isFinite(jk)) return sum;
+                    return sum + (jk - jm);
+                }, 0)
+                : 0;
+
             return `<tr>
                 <td class="px-6 py-3 text-slate-800 dark:text-slate-100 font-medium">${escapeHtml(p)}</td>
-                <td class="px-6 py-3 text-center text-slate-600 dark:text-slate-300">${absenTetap.filter(a => a.proyek === p).length}</td>
-                <td class="px-6 py-3 text-center text-slate-600 dark:text-slate-300">${absenTemporer.length}</td>
+                <td class="px-6 py-3 text-center text-slate-600 dark:text-slate-300">${tetapDaftar.length}</td>
+                <td class="px-6 py-3 text-center text-slate-600 dark:text-slate-300">${stateTemporer.relawan.length}</td>
                 <td class="px-6 py-3 text-center text-slate-600 dark:text-slate-300">${tetapHadir + temporerHadir}</td>
                 <td class="px-6 py-3 text-center text-slate-600 dark:text-slate-300">${Math.floor(totalJam / 60)} jam</td>
             </tr>`;
@@ -292,6 +334,4 @@
     document.addEventListener('DOMContentLoaded', () => {
         segarkanDashboardGabungan();
     });
-    </script>
-</body>
-</html>
+</script>

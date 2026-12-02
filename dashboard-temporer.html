@@ -178,61 +178,86 @@
     <script src="js/app.js?v=41"></script>
     <script src="js/absen-temporer.js"></script>
     <script>
-    // Inisialisasi dashboard temporer menggunakan data dari absen-temporer.js
-    function segarkanDashboardTemporer() {
-        hitungStatistikTemporer();
-        renderChartKehadiranTemporer();
-        renderTabelKehadiranTerkini();
-        showToast('Dashboard direfresh', 'info');
-    }
-
-    function renderChartKehadiranTemporer() {
-        const ctx = document.getElementById('chartKehadiranTemporer');
-        if (!ctx) return;
-        const hadir = absenTemporer.filter(a => a.status === 'hadir').length;
-        const izin = absenTemporer.filter(a => a.status === 'izin').length;
-        const alpha = absenTemporer.filter(a => a.status === 'alpha').length;
-
-        new Chart(ctx.getContext('2d'), {
-            type: 'doughnut',
-            data: {
-                labels: ['Hadir', 'Izin', 'Alpha'],
-                datasets: [{
-                    data: [hadir, izin, alpha],
-                    backgroundColor: ['#f59e0b', '#ef4444', '#64748b'],
-                    borderWidth: 0
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { position: 'bottom', labels: { font: { size: 12 }, color: '#64748b' } } },
-                cutout: '70%'
-            }
-        });
-    }
-
-    function renderTabelKehadiranTerkini() {
-        const tbody = document.getElementById('tabelKehadiranTerkini');
-        const sorted = [...absenTemporer].sort((a, b) => new Date(b.tanggal) - new Date(a.tanggal)).slice(0, 5);
-        if (sorted.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-8 text-center text-slate-400">Belum ada data.</td></tr>';
-            return;
+        // Inisialisasi dashboard temporer menggunakan data dari database
+        async function segarkanDashboardTemporer() {
+            await muatDataAbsenTemporer();
+            hitungStatistikTemporer();
+            segarkanTabelAbsenTemporer();
+            renderChartDistribusiTemporer();
+            showToast('Dashboard direfresh', 'info');
         }
-        tbody.innerHTML = sorted.map(a => {
-            const statusClass = a.status === 'hadir' ? 'bg-emerald-100 text-emerald-700' : a.status === 'izin' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700';
-            return `<tr>
-                <td class="px-6 py-3 text-slate-800 dark:text-slate-100 font-medium">${escapeHtml(a.nama)}</td>
-                <td class="px-6 py-3 text-center text-slate-600 dark:text-slate-300">${a.tanggal}</td>
-                <td class="px-6 py-3 text-center"><span class="inline-flex px-2 py-1 rounded-md text-xs font-bold border border-slate-200 ${statusClass}">${a.status.toUpperCase()}</span></td>
-                <td class="px-6 py-3 text-slate-600 dark:text-slate-300 text-sm">${escapeHtml(a.keterangan || '-')}</td>
-            </tr>`;
-        }).join('');
-    }
 
-    document.addEventListener('DOMContentLoaded', () => {
-        segarkanDashboardTemporer();
-    });
+        function segarkanTabelAbsenTemporer() {
+            const tbody = document.getElementById('tabelKehadiranTerkini');
+            if (!tbody) return;
+
+            if (stateTemporer.absen.size === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-8 text-center text-slate-400">Belum ada data absensi.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = Array.from(stateTemporer.absen.values()).sort((a, b) => new Date(b.tanggal) - new Date(a.tanggal)).map(row => {
+                const status = row.status || 'hadir';
+                const statusClass = status === 'hadir' ? 'bg-emerald-100 text-emerald-700' : status === 'izin' ? 'bg-amber-100 text-amber-700' : status === 'sakit' ? 'bg-rose-100 text-rose-700' : status === 'alpha' ? 'bg-violet-100 text-violet-700' : 'bg-slate-500';
+                return `<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors">
+                    <td class="px-6 py-3 text-slate-600 dark:text-slate-300 font-medium">${row.nip}</td>
+                    <td class="px-6 py-3 text-slate-800 dark:text-slate-100 font-medium">${escapeHtml(row.nama)}</td>
+                    <td class="px-6 py-3 text-center text-slate-600 dark:text-slate-300">${row.tanggal}</td>
+                    <td class="px-6 py-3 text-center"><span class="inline-flex px-2 py-1 rounded-md text-xs font-bold border border-slate-200 ${statusClass}">${status.toUpperCase()}</span></td>
+                    <td class="px-6 py-3 text-slate-600 dark:text-slate-300 text-sm">${row.catatan || '-'}</td>
+                </tr>`;
+            }).join('');
+        }
+
+        function hitungStatistikTemporer() {
+            const today = new Date().toISOString().split('T')[0];
+            const daftar = stateTemporer.relawan.map(p => {
+                const kunci = kunciAbsen(p.nip, today, SESI_TETAP);
+                const nilai = stateTemporer.absen.has(kunci) ? { status: stateTemporer.absen.get(kunci).status || 'hadir' } : { status: 'hadir' };
+                return nilai;
+            });
+
+            const hadir = daftar.filter(a => a.status === 'hadir').length;
+            const tidakHadir = daftar.filter(a => a.status !== 'hadir').length;
+
+            document.getElementById('statTotalTemporer').textContent = stateTemporer.relawan.length;
+            document.getElementById('statHadirTemporer').textContent = hadir;
+            document.getElementById('statTotalKehadiran').textContent = stateTemporer.absen.size;
+            document.getElementById('statHariAktif').textContent = new Set(daftar.map(a => a.tanggal || today)).size;
+        }
+
+        function renderChartDistribusiTemporer() {
+            const ctx = document.getElementById('chartKehadiranTemporer');
+            if (!ctx) return;
+
+            const distribusi = { hadir: 0, izin: 0, sakit: 0, alpha: 0 };
+            stateTemporer.absen.forEach(row => {
+                const s = row.status || 'hadir';
+                if (s in distribusi) distribusi[s]++;
+            });
+
+            new Chart(ctx.getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Hadir', 'Izin', 'Sakit', 'Alpha'],
+                    datasets: [{
+                        data: [distribusi.hadir, distribusi.izin, distribusi.sakit, distribusi.alpha],
+                        backgroundColor: ['#10b981', '#f59e0b', '#ef4444', '#a855f7'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { font: { size: 12 }, color: '#64748b' } } },
+                    cutout: '70%'
+                }
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            segarkanDashboardTemporer();
+        });
     </script>
 </body>
 </html>

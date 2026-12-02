@@ -1,0 +1,321 @@
+-- =========================================================
+-- FASE 25 — Relawan Tetap: identitas lengkap, kategori, absensi
+-- =========================================================
+-- Cakupan : ide poin 1, 5, 6, 8 (lihat RENCANA-PEMBAHARUAN.md)
+-- Sifat   : aditif. Tidak menghapus kolom, tidak menimpa data lama.
+-- Status  : DRAFT — belum dijalankan di produksi.
+--
+-- KEPUTUSAN YANG MASIH MENUNGGU PERSETUJUAN PEMILIK PROYEK:
+--   1. Daftar field identitas (bagian A). Hapus baris yang tidak dipakai.
+--   2. Daftar kategori relawan (bagian B, tabel kategori_relawan).
+--   3. Daftar status absensi (bagian C, CHECK pada kolom status).
+--   4. Apakah absensi memakai sesi Pagi/Siang atau satu absen per hari.
+--   5. Perlakuan absen di luar lokasi tugas (lihat kolom di_luar_lokasi).
+--
+-- Prasyarat: Fase 24 sudah dijalankan (kolom status_relawan,
+-- tabel relawan_penugasan, fungsi akun_role()/akun_lokasi()).
+-- =========================================================
+
+BEGIN;
+
+-- ---------------------------------------------------------
+-- A. IDENTITAS RELAWAN
+-- ---------------------------------------------------------
+-- Kolom asal/zona sudah ada dari fase sebelumnya (zona_asal, asal_daerah,
+-- asal_organisasi, kabupaten_normalisasi, jabatan) sehingga tidak diduplikasi
+-- di sini. Yang ditambahkan hanya identitas yang belum ada.
+
+ALTER TABLE public.master_relawan ADD COLUMN IF NOT EXISTS nik text;
+ALTER TABLE public.master_relawan ADD COLUMN IF NOT EXISTS alamat text;
+ALTER TABLE public.master_relawan ADD COLUMN IF NOT EXISTS no_hp text;
+ALTER TABLE public.master_relawan ADD COLUMN IF NOT EXISTS tgl_lahir date;
+ALTER TABLE public.master_relawan ADD COLUMN IF NOT EXISTS jenis_kelamin text;
+ALTER TABLE public.master_relawan ADD COLUMN IF NOT EXISTS pendidikan text;
+ALTER TABLE public.master_relawan ADD COLUMN IF NOT EXISTS keterampilan text;
+ALTER TABLE public.master_relawan ADD COLUMN IF NOT EXISTS catatan_identitas text;
+
+-- Jenis kelamin dibatasi supaya tidak ada isian bebas (L/P/-).
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'master_relawan_jenis_kelamin_check'
+          AND conrelid = 'public.master_relawan'::regclass
+    ) THEN
+        ALTER TABLE public.master_relawan
+            ADD CONSTRAINT master_relawan_jenis_kelamin_check
+            CHECK (jenis_kelamin IS NULL OR jenis_kelamin IN ('L', 'P'));
+    END IF;
+END $$;
+
+-- NIK harus unik bila diisi, tetapi boleh kosong untuk data lama.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_master_relawan_nik_unik
+    ON public.master_relawan (nik)
+    WHERE nik IS NOT NULL AND btrim(nik) <> '';
+
+-- Catatan: tanggal lahir sengaja tidak memakai constraint "masa depan",
+-- karena data lama belum tentu bersih. Pemeriksaan dilakukan di sisi form.
+
+-- ---------------------------------------------------------
+-- B. KATEGORI RELAWAN TETAP (tabel referensi)
+-- ---------------------------------------------------------
+-- Fase 24 memakai CHECK constraint dengan daftar tetap. Diubah menjadi tabel
+-- supaya kategori baru bisa ditambah tanpa migrasi baru.
+
+CREATE TABLE IF NOT EXISTS public.kategori_relawan (
+    kode        text PRIMARY KEY,
+    label       text NOT NULL,
+    urutan      integer NOT NULL DEFAULT 100,
+    aktif       boolean NOT NULL DEFAULT true,
+    keterangan  text
+);
+
+INSERT INTO public.kategori_relawan (kode, label, urutan, keterangan) VALUES
+    ('penugasan',   'Ditugaskan DPD/Zona',        10, 'Dipilih dan ditugaskan oleh DPD/Zona'),
+    ('rajin',       'Rajin datang tanpa tugas',   20, 'Hadir berulang tanpa penugasan resmi'),
+    ('usulan',      'Usulan',                     30, 'Diusulkan pihak lain'),
+    ('google_form', 'Mengisi Google Form',        40, 'Mendaftar melalui formulir'),
+    ('lainnya',     'Lainnya',                    90, 'Perlu keterangan tambahan')
+ON CONFLICT (kode) DO NOTHING;
+
+-- Nilai kategori_tugas yang sudah ada dipertahankan. Constraint ditambah
+-- dengan NOT VALID agar tidak gagal bila ada nilai lama di luar daftar;
+-- validasi dijalankan terpisah setelah data dibersihkan.
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'master_relawan_kategori_tugas_fkey'
+          AND conrelid = 'public.master_relawan'::regclass
+    ) THEN
+        ALTER TABLE public.master_relawan
+            ADD CONSTRAINT master_relawan_kategori_tugas_fkey
+            FOREIGN KEY (kategori_tugas)
+            REFERENCES public.kategori_relawan (kode)
+            ON UPDATE CASCADE
+            NOT VALID;
+    END IF;
+END $$;
+
+-- ---------------------------------------------------------
+-- C. ABSENSI RELAWAN TETAP
+-- ---------------------------------------------------------
+-- Tabel baru, terpisah dari log_absensi (yang dipakai absensi umum).
+-- Satu baris = satu relawan, satu tanggal, satu sesi.
+
+CREATE TABLE IF NOT EXISTS public.absen_relawan_tetap (
+    id             bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    nip            text NOT NULL
+                   REFERENCES public.master_relawan (nip)
+                   ON UPDATE CASCADE ON DELETE RESTRICT,
+    tanggal        date NOT NULL,
+    sesi           text NOT NULL DEFAULT 'Pagi',
+    status         text NOT NULL,
+    jam_masuk      time,
+    jam_keluar     time,
+    lokasi_tugas   text NOT NULL,
+    penugasan_id   bigint
+                   REFERENCES public.relawan_penugasan (id)
+                   ON UPDATE CASCADE ON DELETE SET NULL,
+    di_luar_lokasi boolean NOT NULL DEFAULT false,
+    catatan        text,
+    dicatat_oleh   uuid DEFAULT auth.uid(),
+    dibuat_pada    timestamptz NOT NULL DEFAULT now(),
+    diperbarui_pada timestamptz NOT NULL DEFAULT now(),
+
+    CONSTRAINT absen_tetap_unik UNIQUE (nip, tanggal, sesi),
+    CONSTRAINT absen_tetap_sesi_check CHECK (sesi IN ('Pagi', 'Siang')),
+    -- Status menunggu keputusan pemilik proyek (poin 3 pada daftar keputusan).
+    CONSTRAINT absen_tetap_status_check
+        CHECK (status IN ('hadir', 'izin', 'sakit', 'alpha', 'dinas_luar', 'setengah_hari')),
+    CONSTRAINT absen_tetap_jam_check
+        CHECK (jam_keluar IS NULL OR jam_masuk IS NULL OR jam_keluar >= jam_masuk)
+);
+
+CREATE INDEX IF NOT EXISTS idx_absen_tetap_tanggal_lokasi
+    ON public.absen_relawan_tetap (tanggal, lokasi_tugas);
+CREATE INDEX IF NOT EXISTS idx_absen_tetap_nip_tanggal
+    ON public.absen_relawan_tetap (nip, tanggal DESC);
+
+DROP TRIGGER IF EXISTS trg_absen_tetap_updated_at ON public.absen_relawan_tetap;
+CREATE TRIGGER trg_absen_tetap_updated_at
+    BEFORE UPDATE ON public.absen_relawan_tetap
+    FOR EACH ROW EXECUTE FUNCTION public.set_updated_at_fase6();
+
+-- ---------------------------------------------------------
+-- D. KEAMANAN (RLS)
+-- ---------------------------------------------------------
+ALTER TABLE public.absen_relawan_tetap ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.kategori_relawan ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS absen_tetap_baca ON public.absen_relawan_tetap;
+CREATE POLICY absen_tetap_baca
+ON public.absen_relawan_tetap FOR SELECT TO authenticated
+USING (
+    public.akun_role() = 'admin'
+    OR (public.akun_role() = 'koordinator' AND lokasi_tugas = public.akun_lokasi())
+);
+
+-- PJ (koordinator) hanya boleh mencatat di lokasi tugasnya sendiri.
+-- Pencatatan relawan di luar lokasi tugas = wewenang admin
+-- (menunggu keputusan poin 5).
+DROP POLICY IF EXISTS absen_tetap_tulis ON public.absen_relawan_tetap;
+CREATE POLICY absen_tetap_tulis
+ON public.absen_relawan_tetap FOR INSERT TO authenticated
+WITH CHECK (
+    public.akun_role() = 'admin'
+    OR (public.akun_role() = 'koordinator' AND lokasi_tugas = public.akun_lokasi())
+);
+
+DROP POLICY IF EXISTS absen_tetap_ubah ON public.absen_relawan_tetap;
+CREATE POLICY absen_tetap_ubah
+ON public.absen_relawan_tetap FOR UPDATE TO authenticated
+USING (
+    public.akun_role() = 'admin'
+    OR (public.akun_role() = 'koordinator' AND lokasi_tugas = public.akun_lokasi())
+)
+WITH CHECK (
+    public.akun_role() = 'admin'
+    OR (public.akun_role() = 'koordinator' AND lokasi_tugas = public.akun_lokasi())
+);
+
+DROP POLICY IF EXISTS absen_tetap_hapus ON public.absen_relawan_tetap;
+CREATE POLICY absen_tetap_hapus
+ON public.absen_relawan_tetap FOR DELETE TO authenticated
+USING (public.akun_role() = 'admin');
+
+DROP POLICY IF EXISTS kategori_baca ON public.kategori_relawan;
+CREATE POLICY kategori_baca
+ON public.kategori_relawan FOR SELECT TO authenticated
+USING (true);
+
+DROP POLICY IF EXISTS kategori_tulis ON public.kategori_relawan;
+CREATE POLICY kategori_tulis
+ON public.kategori_relawan FOR ALL TO authenticated
+USING (public.akun_role() = 'admin')
+WITH CHECK (public.akun_role() = 'admin');
+
+REVOKE ALL ON TABLE public.absen_relawan_tetap FROM PUBLIC, anon;
+REVOKE ALL ON TABLE public.kategori_relawan FROM PUBLIC, anon;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.absen_relawan_tetap TO authenticated;
+GRANT SELECT ON TABLE public.kategori_relawan TO authenticated;
+GRANT USAGE ON SEQUENCE public.absen_relawan_tetap_id_seq TO authenticated;
+
+-- ---------------------------------------------------------
+-- E. VIEW BANTU
+-- ---------------------------------------------------------
+
+-- Daftar penugasan relawan tetap (dipakai halaman absen untuk mengisi nama
+-- otomatis sesuai lokasi dan tanggal).
+CREATE OR REPLACE VIEW public.v_penugasan_relawan_tetap
+WITH (security_invoker = true)
+AS
+SELECT rp.id                AS penugasan_id,
+       rp.nip,
+       mr.nama,
+       mr.status_relawan,
+       rp.lokasi_tugas,
+       rp.pj_proyek,
+       rp.kategori_tugas,
+       rp.sumber_penetapan,
+       rp.tgl_mulai,
+       rp.tgl_selesai,
+       rp.catatan
+FROM public.relawan_penugasan rp
+JOIN public.master_relawan mr ON mr.nip = rp.nip
+WHERE mr.status_relawan = 'tetap';
+
+-- Gabungan penugasan + absensi: dipakai untuk rekap harian dan rekap periode
+-- (dasar perhitungan gaji/barokahan pada tahap berikutnya).
+CREATE OR REPLACE VIEW public.v_absen_relawan_tetap_harian
+WITH (security_invoker = true)
+AS
+SELECT a.id,
+       a.nip,
+       mr.nama,
+       a.tanggal,
+       a.sesi,
+       a.status,
+       a.jam_masuk,
+       a.jam_keluar,
+       a.lokasi_tugas,
+       a.di_luar_lokasi,
+       a.catatan,
+       a.penugasan_id,
+       rp.tgl_mulai,
+       rp.tgl_selesai,
+       (rp.id IS NOT NULL) AS dalam_periode_tugas
+FROM public.absen_relawan_tetap a
+JOIN public.master_relawan mr ON mr.nip = a.nip
+LEFT JOIN public.relawan_penugasan rp ON rp.id = a.penugasan_id;
+
+-- ---------------------------------------------------------
+-- F. FUNGSI SIMPAN (dipakai halaman absen-tetap)
+-- ---------------------------------------------------------
+-- SECURITY INVOKER: RLS tetap berlaku. Pemeriksaan peran dilakukan lebih dulu
+-- agar pesan galat jelas, bukan sekadar "permission denied".
+
+CREATE OR REPLACE FUNCTION public.simpan_absen_tetap(p_rows jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+    v_role   text := public.akun_role();
+    v_lokasi text := public.akun_lokasi();
+    v_jumlah integer := 0;
+BEGIN
+    IF v_role NOT IN ('admin', 'koordinator') THEN
+        RAISE EXCEPTION 'Akun ini tidak berwenang mencatat absensi relawan tetap.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF p_rows IS NULL OR jsonb_typeof(p_rows) <> 'array' OR jsonb_array_length(p_rows) = 0 THEN
+        RAISE EXCEPTION 'Data absensi kosong.' USING ERRCODE = '22023';
+    END IF;
+
+    INSERT INTO public.absen_relawan_tetap AS t
+        (nip, tanggal, sesi, status, jam_masuk, jam_keluar,
+         lokasi_tugas, penugasan_id, catatan)
+    SELECT x.nip,
+           x.tanggal,
+           coalesce(nullif(x.sesi, ''), 'Pagi'),
+           x.status,
+           nullif(x.jam_masuk, '')::time,
+           nullif(x.jam_keluar, '')::time,
+           x.lokasi_tugas,
+           x.penugasan_id,
+           x.catatan
+    FROM jsonb_to_recordset(p_rows) AS x(
+        nip text, tanggal date, sesi text, status text,
+        jam_masuk text, jam_keluar text,
+        lokasi_tugas text, penugasan_id bigint, catatan text
+    )
+    ON CONFLICT ON CONSTRAINT absen_tetap_unik DO UPDATE
+        SET status          = excluded.status,
+            jam_masuk       = excluded.jam_masuk,
+            jam_keluar      = excluded.jam_keluar,
+            catatan         = excluded.catatan,
+            penugasan_id    = coalesce(excluded.penugasan_id, t.penugasan_id),
+            diperbarui_pada = now();
+
+    GET DIAGNOSTICS v_jumlah = ROW_COUNT;
+
+    RETURN jsonb_build_object('ok', true, 'jumlah', v_jumlah);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.simpan_absen_tetap(jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.simpan_absen_tetap(jsonb) TO authenticated;
+
+COMMIT;
+
+-- ---------------------------------------------------------
+-- G. PEMERIKSAAN SETELAH MIGRASI (jalankan manual, read-only)
+-- ---------------------------------------------------------
+-- SELECT count(*) FROM public.kategori_relawan;
+-- SELECT column_name, data_type FROM information_schema.columns
+--   WHERE table_schema='public' AND table_name='absen_relawan_tetap' ORDER BY ordinal_position;
+-- SELECT * FROM public.v_penugasan_relawan_tetap LIMIT 5;
+-- SELECT * FROM public.v_absen_relawan_tetap_harian LIMIT 5;
+-- SELECT policyname, cmd FROM pg_policies WHERE tablename='absen_relawan_tetap';

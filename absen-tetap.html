@@ -79,12 +79,10 @@
                 </div>
             </div>
             <div class="flex items-center gap-2">
-                <select id="filterProyekTetap" onchange="segarkanTabelAbsenTetap()" class="data-control bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all">
+                <select id="filterProyekTetap" onchange="muatDataAbsenTetap()" class="data-control bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all">
                     <option value="">Semua Proyek</option>
-                    <option value="Proyek A">Proyek A</option>
-                    <option value="Proyek B">Proyek B</option>
-                    <option value="Proyek C">Proyek C</option>
                 </select>
+                <input type="date" id="filterTanggalTetap" onchange="muatDataAbsenTetap()" class="data-control bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all">
                 <button onclick="segarkanTabelAbsenTetap()" class="text-sm bg-white dark:bg-slate-800 text-primary hover:bg-indigo-50 dark:hover:bg-indigo-500/10 px-4 py-2 rounded-lg font-bold transition-colors border border-indigo-100 dark:border-indigo-500/20 flex items-center gap-2 shadow-sm">
                     <i class="fa-solid fa-rotate"></i> <span class="hidden sm:inline">Segarkan</span>
                 </button>
@@ -169,7 +167,7 @@
                     <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wide mb-4 flex items-center gap-2">
                         <i class="fa-solid fa-plus text-indigo-600"></i> Input Absen Harian Baru
                     </h3>
-                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div class="grid grid-cols-1 md:grid-cols-6 gap-4">
                         <div>
                             <label class="text-xs font-bold text-slate-400 uppercase tracking-wide block mb-1">Relawan</label>
                             <select id="pilihRelawanTetap" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all">
@@ -185,14 +183,31 @@
                             <select id="statusAbsenTetap" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all">
                                 <option value="hadir">Hadir</option>
                                 <option value="izin">Izin</option>
+                                <option value="sakit">Sakit</option>
                                 <option value="alpha">Alpha</option>
+                                <option value="dinas_luar">Dinas Luar</option>
+                                <option value="setengah_hari">Setengah Hari</option>
                             </select>
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-slate-400 uppercase tracking-wide block mb-1">Jam Masuk</label>
+                            <input type="time" id="jamMasukTetap" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all">
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-slate-400 uppercase tracking-wide block mb-1">Jam Keluar</label>
+                            <input type="time" id="jamKeluarTetap" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all">
                         </div>
                         <div class="flex items-end">
                             <button onclick="simpanAbsenTetap()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg font-bold transition-colors shadow-sm">
                                 Simpan
                             </button>
                         </div>
+                    </div>
+                    <div class="mt-4 flex flex-wrap gap-2">
+                        <button onclick="simpanSemuaAbsenTetap()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-bold text-sm transition-colors shadow-sm flex items-center gap-2">
+                            <i class="fa-solid fa-floppy-disk"></i> Simpan Semua Perubahan
+                        </button>
+                        <span class="text-xs text-slate-400 self-center" id="infoSimpanTetap"></span>
                     </div>
                 </div>
             </div>
