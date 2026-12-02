@@ -899,3 +899,21 @@ test('master data: pemilih 3 kartu dulu, data muncul setelah dipilih', () => {
     assert.match(master, /kartu\.setAttribute\('aria-pressed'/);
     assert.match(master, /function perbaruiKartuTipeRelawan\(/);
 });
+
+test('dashboard mengambil absensi per bulan, bukan seluruh riwayat', () => {
+    const dashboard = read('js/dashboard.js');
+    const html = read('index.html');
+
+    // Filter tanggal di server + kolom seperlunya.
+    assert.match(dashboard, /tanggal=gte\.\$\{kunci\}-01/);
+    assert.match(dashboard, /select=tanggal,sesi,lokasi,nip,nama,bidang,organisasi/);
+    assert.doesNotMatch(dashboard, /v_log_absensi_operasional\?select=\*&terhubung=eq\.true&order=id\.desc/);
+
+    // Cache per bulan dan pemuatan saat periode diganti.
+    assert.match(dashboard, /logBulanCache/);
+    assert.match(dashboard, /function ubahPeriodeDashboard\(/);
+    assert.match(html, /onchange="ubahPeriodeDashboard\(\)"/);
+
+    // Master hanya menarik kolom yang dipakai dashboard.
+    assert.match(dashboard, /v_personel_terpadu_v3\?select=nip,nama,jabatan,asal_organisasi,kategori_personel,zona_asal/);
+});

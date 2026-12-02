@@ -8,7 +8,13 @@ let chartLokasiInst = null;
 
 let globalMasterData = [];
 let globalLogData = [];
+let globalTodayLogs = [];
 let logsThisMonth = []; 
+
+// Cache per bulan + status pemuatan, supaya dashboard tidak mengunduh seluruh riwayat.
+const logBulanCache = new Map();
+let logVisibilitasCache = null;
+let tanggalTerbaruCache = null;
 
 let currentTodayStr = "";
 let selectedYear = "";
@@ -50,7 +56,56 @@ function resetFilterDashboard() {
     const now = new Date();
     document.getElementById('filterBulan').value = String(now.getMonth() + 1).padStart(2, '0');
     document.getElementById('filterTahun').value = now.getFullYear();
-    terapkanFilterDashboard();
+    ubahPeriodeDashboard();
+}
+
+// Kunci bulan "YYYY-MM" dan tanggal akhir bulan untuk filter server.
+function kunciBulanDashboard(tahun, bulan) {
+    return `${tahun}-${String(bulan).padStart(2, '0')}`;
+}
+
+function akhirBulanDashboard(kunci) {
+    const [tahun, bulan] = kunci.split('-').map(Number);
+    // Date.UTC mencegah pergeseran tanggal karena zona waktu lokal.
+    return new Date(Date.UTC(tahun, bulan, 0)).toISOString().slice(0, 10);
+}
+
+// Ambil log satu bulan saja (kolom seperlunya), simpan di cache memori.
+async function muatLogBulanDashboard(kunci) {
+    if (logBulanCache.has(kunci)) return logBulanCache.get(kunci);
+    const url = await terapkanFilterLokasi(
+        'v_log_absensi_operasional?select=tanggal,sesi,lokasi,nip,nama,bidang,organisasi' +
+        `&terhubung=eq.true&tanggal=gte.${kunci}-01&tanggal=lte.${akhirBulanDashboard(kunci)}` +
+        '&order=tanggal.asc'
+    );
+    const res = await supabaseFetchAll(url);
+    if (res.status !== 'success') throw new Error(res.message || 'Gagal memuat data absensi.');
+    const rows = Array.isArray(res.data) ? res.data : [];
+    logBulanCache.set(kunci, rows);
+    return rows;
+}
+
+// Koordinator hanya boleh melihat personel yang pernah tercatat di lokasinya.
+// Cukup kolom nip; hanya dijalankan untuk peran koordinator.
+async function muatNipVisibilitasDashboard(akses) {
+    if (!akses || akses.role !== 'koordinator') return [];
+    if (logVisibilitasCache) return logVisibilitasCache;
+    const res = await supabaseFetchAll(await terapkanFilterLokasi('v_log_absensi_operasional?select=nip&terhubung=eq.true'));
+    logVisibilitasCache = (res.status === 'success' && Array.isArray(res.data)) ? res.data : [];
+    return logVisibilitasCache;
+}
+
+// Tanggal absensi terbaru, untuk pindah periode bila bulan berjalan masih kosong.
+async function ambilTanggalTerbaruDashboard() {
+    if (tanggalTerbaruCache) return tanggalTerbaruCache;
+    const res = await supabaseFetch(
+        await terapkanFilterLokasi('v_log_absensi_operasional?select=tanggal&terhubung=eq.true&order=tanggal.desc&limit=1'),
+        'GET'
+    );
+    if (res.status === 'success' && Array.isArray(res.data) && res.data.length) {
+        tanggalTerbaruCache = String(res.data[0].tanggal).slice(0, 10);
+    }
+    return tanggalTerbaruCache;
 }
 
 async function loadDashboardData() {
@@ -58,24 +113,50 @@ async function loadDashboardData() {
     overlay.classList.remove('hidden');
 
     try {
-        const [masterRes, logRes] = await Promise.all([
-            supabaseFetchAll('v_personel_terpadu_v3?select=*&kategori_personel=eq.reguler&order=nip.asc'),
-            supabaseFetchAll(await terapkanFilterLokasi('v_log_absensi_operasional?select=*&terhubung=eq.true&order=id.desc'))
+        const sekarang = new Date();
+        const bulanIni = kunciBulanDashboard(sekarang.getFullYear(), sekarang.getMonth() + 1);
+        const bulanAktif = kunciBulanDashboard(document.getElementById('filterTahun').value, document.getElementById('filterBulan').value);
+
+        const [masterRes, logBulanIni] = await Promise.all([
+            supabaseFetchAll('v_personel_terpadu_v3?select=nip,nama,jabatan,asal_organisasi,kategori_personel,zona_asal&kategori_personel=eq.reguler&order=nip.asc'),
+            muatLogBulanDashboard(bulanIni)
         ]);
 
-        if (masterRes.status === "success" && logRes.status === "success") {
-            const akses = await getAksesUser();
-            globalMasterData = batasiPersonelKeLogTerlihat(masterRes.data, logRes.data, akses);
-            const nipReguler = new Set(globalMasterData.map(row => row.nip).filter(Boolean));
-            globalLogData = (logRes.data || []).filter(row => nipReguler.has(row.nip));
-            pilihPeriodeTerbaruJikaKosong();
-            terapkanFilterDashboard();
-            cekNotifikasiReminder();
-        } else {
-            showToast("Gagal menarik data", "error");
+        if (masterRes.status !== "success") {
+            showToast(masterRes.message || "Gagal menarik data personel", "error");
+            return;
         }
+
+        const akses = await getAksesUser();
+        const logVisibilitas = await muatNipVisibilitasDashboard(akses);
+        globalMasterData = batasiPersonelKeLogTerlihat(masterRes.data, logVisibilitas, akses);
+        const nipReguler = new Set(globalMasterData.map(row => row.nip).filter(Boolean));
+
+        globalTodayLogs = logBulanIni.filter(row => row.tanggal === currentTodayStr && nipReguler.has(row.nip));
+
+        let logTerpilih = bulanAktif === bulanIni ? logBulanIni : await muatLogBulanDashboard(bulanAktif);
+
+        // Bulan aktif masih kosong: buka bulan terakhir yang benar-benar punya absensi.
+        if (!logTerpilih.some(row => nipReguler.has(row.nip))) {
+            const tanggalTerbaru = await ambilTanggalTerbaruDashboard();
+            const bulanTerbaru = String(tanggalTerbaru || '').slice(0, 7);
+            if (/^\d{4}-\d{2}$/.test(bulanTerbaru) && bulanTerbaru !== bulanAktif) {
+                const [tahun, bulan] = bulanTerbaru.split('-');
+                const tahunSelect = document.getElementById('filterTahun');
+                if (![...tahunSelect.options].some(option => option.value === tahun)) {
+                    tahunSelect.insertAdjacentHTML('beforeend', `<option value="${escapeAttribute(tahun)}">${escapeHTML(tahun)}</option>`);
+                }
+                tahunSelect.value = tahun;
+                document.getElementById('filterBulan').value = bulan;
+                logTerpilih = await muatLogBulanDashboard(bulanTerbaru);
+            }
+        }
+
+        globalLogData = logTerpilih.filter(row => nipReguler.has(row.nip));
+        terapkanFilterDashboard();
+        cekNotifikasiReminder();
     } catch (error) {
-        showToast("Terjadi kesalahan jaringan", "error");
+        showToast(error.message || "Terjadi kesalahan jaringan", "error");
     } finally {
         overlay.classList.add('hidden');
     }
@@ -85,7 +166,7 @@ async function loadDashboardData() {
 // NOTIFIKASI REMINDER - Cek absensi hari ini
 // ==========================================
 function cekNotifikasiReminder() {
-    const logsToday = globalLogData.filter(r => r.tanggal === currentTodayStr);
+    const logsToday = globalTodayLogs;
     const now = new Date();
     const jam = now.getHours();
     
@@ -106,6 +187,30 @@ function cekNotifikasiReminder() {
     }
 }
 
+async function ubahPeriodeDashboard() {
+    const kunci = kunciBulanDashboard(document.getElementById('filterTahun').value, document.getElementById('filterBulan').value);
+
+    if (!logBulanCache.has(kunci)) {
+        const overlay = document.getElementById('loadingOverlay');
+        overlay?.classList.remove('hidden');
+        try {
+            await muatLogBulanDashboard(kunci);
+        } catch (error) {
+            // Kembalikan pilihan ke periode yang sedang tampil supaya tidak mismatch.
+            if (selectedYear) document.getElementById('filterTahun').value = selectedYear;
+            if (selectedMonth) document.getElementById('filterBulan').value = selectedMonth;
+            showToast(error.message || 'Gagal memuat periode ini.', 'error');
+            return;
+        } finally {
+            overlay?.classList.add('hidden');
+        }
+    }
+
+    const nipReguler = new Set(globalMasterData.map(row => row.nip).filter(Boolean));
+    globalLogData = (logBulanCache.get(kunci) || []).filter(row => nipReguler.has(row.nip));
+    terapkanFilterDashboard();
+}
+
 function terapkanFilterDashboard() {
     selectedMonth = document.getElementById('filterBulan').value;
     selectedYear = document.getElementById('filterTahun').value;
@@ -115,7 +220,7 @@ function terapkanFilterDashboard() {
     document.getElementById('headerDateText').innerText = `DATA UPDATE TERAKHIR: ${currentTodayStr} | TAMPILAN: ${namaBulan.toUpperCase()} ${selectedYear}`;
 
     logsThisMonth = globalLogData.filter(r => r.tanggal && r.tanggal.startsWith(filterPrefix));
-    const logsToday = globalLogData.filter(r => r.tanggal === currentTodayStr);
+    const logsToday = globalTodayLogs;
 
     const uniqueDaysThisMonth = new Set(logsThisMonth.map(r => r.tanggal)).size;
     const avgDaily = uniqueDaysThisMonth > 0 ? Math.round(logsThisMonth.length / uniqueDaysThisMonth) : 0;
@@ -412,7 +517,7 @@ function bukaModalRincian(tipe, judul, sub, parameter = null) {
         ];
     } else {
         if (tipe === 'hari_ini') {
-            dataSumber = globalLogData.filter(r => r.tanggal === currentTodayStr);
+            dataSumber = globalTodayLogs;
         } else if (tipe === 'bulan_ini') {
             dataSumber = globalLogData.filter(r => r.tanggal && r.tanggal.startsWith(filterPrefix));
         } else if (tipe === 'tanggal') {
@@ -634,18 +739,3 @@ function kirimRekapViaWa() {
     window.open(url, '_blank');
 }
 
-// Bila bulan berjalan belum memiliki data, buka bulan terakhir yang benar-benar
-// berisi absensi. KPI "hari ini" tetap memakai tanggal hari ini.
-function pilihPeriodeTerbaruJikaKosong() {
-    const bulanAktif = `${document.getElementById('filterTahun').value}-${document.getElementById('filterBulan').value}`;
-    if (globalLogData.some(row => String(row.tanggal || '').startsWith(bulanAktif))) return;
-    const tanggalTerbaru = globalLogData.map(row => String(row.tanggal || '').slice(0, 10)).filter(Boolean).sort().pop();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggalTerbaru || '')) return;
-    const [tahun, bulan] = tanggalTerbaru.split('-');
-    const tahunSelect = document.getElementById('filterTahun');
-    if (![...tahunSelect.options].some(option => option.value === tahun)) {
-        tahunSelect.insertAdjacentHTML('beforeend', `<option value="${escapeAttribute(tahun)}">${escapeHTML(tahun)}</option>`);
-    }
-    tahunSelect.value = tahun;
-    document.getElementById('filterBulan').value = bulan;
-}
