@@ -109,12 +109,13 @@ Sebelum menyatakan pekerjaan selesai:
   digunakan, apakah sudah dipush, apakah sudah dibuat PR, dan apakah sudah
   masuk produksi.
 
-## 7. Fitur yang Masih Rancangan
+## 7. Batas Fitur
 
-- Gaji/barokahan, dana masuk, Telegram/OCR, dan aturan finansial lain tidak boleh
-  diaktifkan sebagai fitur produksi sebelum aturan bisnis disetujui pengguna.
-- Halaman mockup tidak boleh dipresentasikan sebagai data nyata.
+- Dana masuk, gaji/barokahan, dan bot Telegram **bukan bagian web-absen**. Semuanya
+  dikelola di aplikasi terpisah `~/apps/database-relawan-dpd`. Jangan membuat halaman,
+  menu, skrip, migrasi, atau tautan untuk fitur itu di repo ini.
 - Jangan membuat keputusan nominal, formula, atau hak akses finansial sendiri.
+- Halaman mockup tidak boleh dipresentasikan sebagai data nyata.
 
 ## 8. Arti Perintah Singkat Pengguna
 

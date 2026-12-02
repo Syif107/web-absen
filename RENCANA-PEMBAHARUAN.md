@@ -22,11 +22,10 @@ Dokumen ini menerjemahkan 9 poin tersebut menjadi tahapan kerja yang berurutan.
 | 2 | Absen relawan tetap jadi nyata | 6, 8 | Tahap 1 |
 | 3 | Absen relawan temporer jadi nyata | 7 | Tahap 1 |
 | 4 | Split / merge 3 dashboard | 3, 4 | Tahap 2 & 3 |
-| 5 | Dana masuk + bot Telegram | 9 (bagian dana) | Tahap 1 |
-| 6 | Gaji & barokahan | 9 (bagian gaji) | Tahap 2, 3, 5 |
+| 5 | Dana masuk + bot Telegram | — | **di luar cakupan** — aplikasi `~/apps/database-relawan-dpd` |
+| 6 | Gaji & barokahan | — | **di luar cakupan** — aplikasi `~/apps/database-relawan-dpd` |
 
-Alur: `0 → 1 → 2 → 3 → 4`, sedangkan `5` bisa berjalan paralel setelah Tahap 1,
-dan `6` menunggu 2, 3, dan 5 selesai.
+Alur: `0 → 1 → 2 → 3 → 4`. Tahap 5–6 dipindahkan ke aplikasi database-relawan-dpd.
 
 ---
 
@@ -42,7 +41,7 @@ dan `6` menunggu 2, 3, dan 5 selesai.
 | 6 | Panel relawan tetap (absen per PJ/lokasi) | Tahap 2 |
 | 7 | Panel relawan temporer (rekap kertas → digital) | Tahap 3 |
 | 8 | Sistem absen relawan tetap (periode tugas, kinerja, gaji) | Tahap 2 (data), Tahap 6 (gaji) |
-| 9 | Dana pemasukan & catatan gaji/barokahan | Tahap 5 dan Tahap 6 |
+| 9 | Dana pemasukan & catatan gaji/barokahan | di luar cakupan — aplikasi `~/apps/database-relawan-dpd` |
 
 ---
 
@@ -54,8 +53,7 @@ Sudah ada dan **berfungsi** (tersambung database produksi):
 
 Sudah ada tetapi **masih mockup** (data palsu, tidak menyimpan ke database):
 `absen-tetap.html`, `absen-temporer.html`, `dashboard-tetap.html`,
-`dashboard-temporer.html`, `dashboard-gabungan.html`, `dana-masuk.html`,
-`gaji-barokahan.html`.
+`dashboard-temporer.html`, `dashboard-gabungan.html`.
 
 Sudah ada di database sebagai rancangan: `db/fase24_relawan_tetap.sql`
 (kolom `status_relawan`, `tgl_mulai_tugas`, `lokasi_tugas`, `pj_proyek`,
@@ -205,49 +203,11 @@ yang ditugaskan di lokasinya pada tanggal itu, lalu mencatat kehadiran.
 
 ---
 
-## Tahap 5 — Dana masuk + bot Telegram (ide 9, bagian dana)
+## Tahap 5–6 — Di luar cakupan web-absen
 
-**Tujuan:** pencatatan dana masuk dari DPD bisa lewat web, dan nanti lewat bot Telegram.
-
-**Pekerjaan**
-1. Struktur data dana masuk: tanggal, asal DPD, zona, nominal, metode, bukti transfer, keterangan, sumber input (web/bot).
-2. Ganti mockup `dana-masuk.html` dengan data nyata, termasuk rekap dan filter.
-3. Aturan format pesan Telegram yang baku (DPD, zona, nominal, tanggal, bukti).
-4. Bot Telegram: token disimpan di environment server, **tidak** di repo.
-5. Pembacaan gambar bukti transfer (OCR) sebagai tahap lanjutan, dengan strategi hemat kuota
-   dan selalu ada tombol konfirmasi manusia sebelum data disimpan.
-
-**Hasil**
-- Pencatatan dana masuk manual berfungsi penuh.
-- Bot Telegram menerima format pesan dan menyimpan ke database setelah dikonfirmasi.
-
-**Keputusan yang harus disepakati dulu**
-- Format pesan Telegram yang final.
-- Siapa yang berwenang mengoreksi data dana.
-- Apakah OCR langsung menyimpan atau hanya mengisi formulir untuk dikonfirmasi.
-
-**Catatan aturan:** fitur finansial tidak boleh diaktifkan sebagai fitur produksi
-sebelum aturan bisnisnya disetujui pemilik proyek (`AGENTS.md` bagian 7).
-
----
-
-## Tahap 6 — Gaji & barokahan (ide 9, bagian gaji)
-
-**Tujuan:** rekap absen berubah menjadi daftar penerima barokahan yang bisa dicatat dan dipertanggungjawabkan.
-
-**Pekerjaan**
-1. Rekap absen per minggu/bulan dari data nyata (tetap dan temporer).
-2. Alur persetujuan: usulan → konfirmasi atasan → catat pengeluaran.
-3. Ganti mockup `gaji-barokahan.html` dengan data nyata.
-4. Riwayat pembayaran tidak boleh diubah diam-diam; koreksi lewat catatan baru.
-
-**Hasil**
-- Rekap penerima dan pencatatan pengeluaran berfungsi.
-- Jejak persetujuan tercatat.
-
-**Keputusan yang harus disepakati dulu**
-- Formula nominal, periode, dan siapa yang berhak menyetujui.
-  **AI tidak menentukan nominal atau formula sendiri.**
+Dana masuk, bot Telegram, gaji, dan barokahan **bukan bagian web-absen**. Semua itu
+dikelola di aplikasi terpisah `~/apps/database-relawan-dpd`; halaman, menu, dan skrip
+terkait sudah dihapus dari repo ini. Jangan menambahkannya kembali di sini.
 
 ---
 

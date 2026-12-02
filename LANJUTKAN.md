@@ -67,7 +67,8 @@ Dua tempat ini belum tersambung → halaman absen selalu kosong walau master sud
 - **M3. Tampilan** — kolom lokasi tugas, periode, PJ di tabel master.
 - **M4. Uji end-to-end** — ubah 1 relawan jadi tetap + lokasi + periode → buka Absen Tetap → nama muncul → catat absen → cek tersimpan → (data uji dihapus bila dipakai).
 
-Sesudah M4 baru lanjut: Tahap 3 (absen temporer) → Tahap 4 (split 3 dashboard) → Tahap 5–6 (dana & gaji).
+Sesudah M4 baru lanjut: Tahap 3 (absen temporer) → Tahap 4 (split 3 dashboard).
+Dana masuk, gaji, dan barokahan **bukan** bagian web-absen — semuanya di aplikasi terpisah `~/apps/database-relawan-dpd`.
 
 ---
 

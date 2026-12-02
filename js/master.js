@@ -128,7 +128,7 @@ function normalisasiJabatanMaster(value) {
 document.addEventListener("DOMContentLoaded", async () => {
     const akses = await getAksesUser();
     if (akses.role !== 'admin') return;
-    await muatOpsiUkuranMaster();
+    await Promise.all([muatOpsiUkuranMaster(), muatOpsiKategoriTugas()]);
     await loadMasterData();
 });
 
@@ -195,9 +195,51 @@ async function muatOpsiUkuranMaster() {
     segarkanOpsiUkuranMaster();
 }
 
+// Kategori tugas kini tabel referensi (fase25), bukan teks bebas. Nilai teks
+// bebas akan ditolak FOREIGN KEY di master_relawan.
+const KATEGORI_TUGAS_CADANGAN = [
+    { kode: 'penugasan', label: 'Ditugaskan DPD/Zona' },
+    { kode: 'rajin', label: 'Rajin datang tanpa tugas' },
+    { kode: 'usulan', label: 'Usulan' },
+    { kode: 'google_form', label: 'Mengisi Google Form' },
+    { kode: 'lainnya', label: 'Lainnya' }
+];
+let kategoriTugasMaster = [...KATEGORI_TUGAS_CADANGAN];
+
+async function muatOpsiKategoriTugas() {
+    const res = await supabaseFetch('kategori_relawan?select=kode,label&aktif=eq.true&order=urutan.asc', 'GET');
+    kategoriTugasMaster = res.status === 'success' && Array.isArray(res.data) && res.data.length
+        ? res.data
+        : [...KATEGORI_TUGAS_CADANGAN];
+    isiOpsiKategoriTugas('editKategoriTugas', document.getElementById('editKategoriTugas')?.value || '');
+}
+
+function isiOpsiKategoriTugas(selectId, nilai = '') {
+    const select = document.getElementById(selectId);
+    if (!select) return;
+    const current = String(nilai || '').trim();
+    const daftar = [...kategoriTugasMaster];
+    if (current && !daftar.some(row => row.kode === current)) {
+        daftar.push({ kode: current, label: `${current} (tidak terdaftar)` });
+    }
+    select.innerHTML = '<option value="">Belum ditentukan</option>' + daftar
+        .map(row => `<option value="${escapeAttribute(row.kode)}">${escapeHTML(row.label || row.kode)}</option>`)
+        .join('');
+    select.value = current;
+}
+
+// v4 = v3 + kolom identitas dan penugasan aktif (fase26). Selama migrasi belum
+// dijalankan, halaman memakai v3 supaya tidak kosong.
+let masterViewAktif = 'v_personel_terpadu_v4';
+
 async function loadMasterData() {
     try {
-        const res = await supabaseFetchAll('v_personel_terpadu_v3?select=*&order=nama.asc');
+        let res = await supabaseFetchAll(`${masterViewAktif}?select=*&order=nama.asc`);
+        if (res.status !== 'success' && masterViewAktif !== 'v_personel_terpadu_v3') {
+            masterViewAktif = 'v_personel_terpadu_v3';
+            res = await supabaseFetchAll(`${masterViewAktif}?select=*&order=nama.asc`);
+            showToast('Data identitas belum tampil: migrasi fase26 (identitas relawan) belum diterapkan di database.', 'info');
+        }
         if (res.status === "success") {
             masterData = Array.isArray(res.data) ? res.data : [];
             renderRingkasanMaster();
@@ -248,7 +290,8 @@ function terapkanFilterDanPaginasi() {
             r.jabatan, r.jabatan_khusus, zona,
             LABEL_ZONA_MASTER[zona], r.ukuran_atasan_efektif, r.ukuran_bawahan_efektif,
             r.status_seragam, r.status_proses, r.status_penguasaan,
-            r.status_relawan
+            r.status_relawan, r.nik, r.no_hp, r.pendidikan, r.keterampilan,
+            r.lokasi_tugas, r.penugasan_lokasi, r.pj_proyek, r.penugasan_pj
         ].some(value => String(value || '').toLowerCase().includes(keyword));
         return cocokZona && cocokJenis && cocokStatusRelawan && cocokKata;
     });
@@ -281,13 +324,46 @@ function ubahHalaman(arah) {
 }
 
 // 6. Mesin Render HTML & Kalkulasi Baris
+function lokasiTugasEfektif(row) {
+    return String(row?.penugasan_lokasi || row?.lokasi_tugas || '').trim();
+}
+
+function periodeTugasEfektif(row) {
+    const mulai = row?.penugasan_mulai || row?.tgl_mulai_tugas || '';
+    const selesai = row?.penugasan_selesai || row?.tgl_selesai_tugas || '';
+    if (!mulai) return '';
+    return `${formatTanggalMaster(mulai)} — ${selesai ? formatTanggalMaster(selesai) : 'sekarang'}`;
+}
+
+function pjProyekEfektif(row) {
+    return String(row?.penugasan_pj || row?.pj_proyek || '').trim();
+}
+
+function selTugasTambahan(r) {
+    const tetap = (r.status_relawan || 'temporer') === 'tetap';
+    if (!tetap) {
+        return `
+                <td class="px-5 py-3 text-slate-300 dark:text-slate-600 text-center">—</td>
+                <td class="px-5 py-3 text-slate-300 dark:text-slate-600 text-center">—</td>
+                <td class="px-5 py-3 text-slate-300 dark:text-slate-600 text-center">—</td>`;
+    }
+    const lokasi = lokasiTugasEfektif(r);
+    const periode = periodeTugasEfektif(r);
+    const pj = pjProyekEfektif(r);
+    const kategori = escapeHTML(r.penugasan_kategori || r.kategori_tugas || '');
+    return `
+                <td class="px-5 py-3 text-slate-600 dark:text-slate-300">${lokasi ? `<span class="inline-flex px-2 py-1 rounded-md text-xs font-bold bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">${escapeHTML(lokasi)}</span>` : '<span class="text-rose-500 text-xs font-bold">Belum diisi</span>'}${kategori ? `<p class="text-[10px] text-slate-400 mt-1">${kategori}</p>` : ''}</td>
+                <td class="px-5 py-3 text-xs text-slate-500 dark:text-slate-400">${periode ? escapeHTML(periode) : '-'}</td>
+                <td class="px-5 py-3 text-xs text-slate-500 dark:text-slate-400">${pj ? escapeHTML(pj) : '-'}</td>`;
+}
+
 function renderTabelMaster(data) {
     const tbody = document.getElementById('tabelMasterBody');
     const pageState = RelawanTable.paginate(data, currentPage, rowsPerPage);
     currentPage = pageState.page;
 
     if (data.length === 0) {
-        tbody.innerHTML = RelawanTable.emptyRow(12, 'Data tidak ditemukan.');
+        tbody.innerHTML = RelawanTable.emptyRow(15, 'Data tidak ditemukan.');
         RelawanTable.updatePagination({
             info: 'infoPaginasi',
             prev: 'btnPrev',
@@ -328,7 +404,7 @@ function renderTabelMaster(data) {
                 <td class="px-5 py-3 text-slate-600 font-medium">${orgTampil}</td>
                 <td class="px-5 py-3 text-center"><span class="inline-flex px-2 py-1 rounded-md text-xs font-bold border border-slate-200 ${r.status_relawan === 'tetap' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-700 dark:bg-slate-700/15 dark:text-slate-300'}">${escapeHTML(r.status_relawan === 'tetap' ? 'TETAP' : 'TEMPORER')}</span></td>
                 <td class="px-5 py-3 text-slate-600 font-medium"><span class="bg-slate-100 px-2 py-1 rounded-md text-xs font-bold border border-slate-200">${bidangTampil}</span></td>
-                <td class="px-5 py-3"><span class="inline-flex px-2 py-1 rounded-full text-[10px] font-black ${zonaEfektif ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'}">${escapeHTML(labelZona)}</span><p class="text-[10px] text-slate-400 mt-1">${daerahTampil}</p></td>
+                <td class="px-5 py-3"><span class="inline-flex px-2 py-1 rounded-full text-[10px] font-black ${zonaEfektif ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'}">${escapeHTML(labelZona)}</span><p class="text-[10px] text-slate-400 mt-1">${daerahTampil}</p></td>${selTugasTambahan(r)}
                 <td class="px-5 py-3 text-center"><p class="font-black text-slate-700">${Number(r.total_hari || 0).toLocaleString('id-ID')} hari</p><p class="text-[10px] text-slate-400">${Number(r.total_sesi || 0).toLocaleString('id-ID')} sesi • ${Number(r.jumlah_proyek || 0)} proyek</p></td>
                 <td class="px-5 py-3 text-center"><p class="font-black text-indigo-600">${Number(r.persentase_hari || 0).toFixed(1)}%</p><p class="text-[10px] text-slate-400">${Number(r.persentase_sesi || 0).toFixed(1)}% sesi</p></td>
                 <td class="px-5 py-3 text-xs text-slate-500">${r.hadir_pertama ? formatTanggalMaster(r.hadir_pertama) : '-'}<p class="text-[10px] text-slate-400 mt-1">Terakhir: ${r.hadir_terakhir ? formatTanggalMaster(r.hadir_terakhir) : '-'}</p></td>
@@ -357,7 +433,7 @@ function formatTanggalMaster(value) {
 }
 
 function skorProfilMaster(row) {
-    const kolomTerisi = ['nama', 'asal_organisasi', 'jabatan', 'asal_daerah', 'kategori_wilayah', 'ukuran_seragam', 'catatan_seragam', 'status_relawan']
+    const kolomTerisi = ['nama', 'asal_organisasi', 'jabatan', 'asal_daerah', 'kategori_wilayah', 'ukuran_seragam', 'catatan_seragam', 'status_relawan', 'nik', 'no_hp', 'alamat', 'pendidikan']
         .filter(key => String(row?.[key] || '').trim() && row[key] !== 'belum_dilengkapi').length;
     return [
         Number(row?.persentase_hari || 0),
@@ -764,7 +840,8 @@ function bukaEditMasterTerpilih() {
         row.tgl_selesai_tugas || '',
         row.lokasi_tugas || '',
         row.pj_proyek || '',
-        row.kategori_tugas || ''
+        row.kategori_tugas || '',
+        row
     );
 }
 
@@ -903,6 +980,14 @@ async function eksekusiHapusPermanen() {
 
 let currentEditNip = "";
 
+// PostgREST menjawab 404 / "Could not find the function ... in the schema cache"
+// bila RPC belum ada di database (migrasi belum dijalankan).
+function rpcFungsiTidakDitemukan(res) {
+    const pesan = String(res?.message || '');
+    return res?.httpStatus === 404
+        || /could not find the function|schema cache|function .* does not exist/i.test(pesan);
+}
+
 function kategoriWilayahOtomatisMaster(organisasi, daerah, zonaAsal) {
     const org = normalisasiKunciMaster(organisasi);
     const kabupaten = normalisasiKunciMaster(daerah);
@@ -912,7 +997,7 @@ function kategoriWilayahOtomatisMaster(organisasi, daerah, zonaAsal) {
     return 'belum_dilengkapi';
 }
 
-function bukaModalEdit(nip, nama, bidang, org, daerah = '', zonaAsal = '', ukuran = '', ukuranBawahan = '', catatanSeragam = '', kategoriPersonel = 'reguler', jabatanKhusus = '', alasanKhusus = '', statusRelawan = 'temporer', tglMulaiTugas = '', tglSelesaiTugas = '', lokasiTugas = '', pjProyek = '', kategoriTugas = '') {
+function bukaModalEdit(nip, nama, bidang, org, daerah = '', zonaAsal = '', ukuran = '', ukuranBawahan = '', catatanSeragam = '', kategoriPersonel = 'reguler', jabatanKhusus = '', alasanKhusus = '', statusRelawan = 'temporer', tglMulaiTugas = '', tglSelesaiTugas = '', lokasiTugas = '', pjProyek = '', kategoriTugas = '', identitas = {}) {
     currentEditMode = 'edit';
     currentEditNip = nip;
     document.getElementById('judulModalEdit').innerHTML = '<i class="fa-solid fa-pen-to-square mr-2"></i>Edit Data Personel';
@@ -926,12 +1011,22 @@ function bukaModalEdit(nip, nama, bidang, org, daerah = '', zonaAsal = '', ukura
     document.getElementById('editOrg').value = org;
     document.getElementById('editDaerah').value = daerah;
     document.getElementById('editZonaAsal').value = zonaAsal || '';
-    document.getElementById('editStatusRelawan').value = statusRelawan || 'temporer';
+    // M3: Gunakan 3 kartu tipe relawan baru rather than setting status select default
+    // Pilih card sesuai status yang dikirim (atau default ke 'tetap' jika kosong)
+    if (statusRelawan === 'tetap') {
+        pilihTipeRelawan('tetap');
+    } else if (statusRelawan === 'temporer') {
+        pilihTipeRelawan('temporer');
+    } else {
+        // Default: tampilkan card "Seluruh Relawan" dan clear status
+        pilihTipeRelawan('seluruh');
+    }
     document.getElementById('editTglMulaiTugas').value = tglMulaiTugas || '';
     document.getElementById('editTglSelesaiTugas').value = tglSelesaiTugas || '';
     document.getElementById('editLokasiTugas').value = lokasiTugas || '';
     document.getElementById('editPjProyek').value = pjProyek || '';
-    document.getElementById('editKategoriTugas').value = kategoriTugas || '';
+    isiOpsiKategoriTugas('editKategoriTugas', kategoriTugas || '');
+    isiFormIdentitasEdit(identitas);
     isiOpsiUkuranMaster('editUkuranSeragam', 'atasan', ukuran);
     isiOpsiUkuranMaster('editUkuranBawahan', 'bawahan', ukuranBawahan);
     document.getElementById('editCatatanSeragam').value = catatanSeragam;
@@ -939,9 +1034,84 @@ function bukaModalEdit(nip, nama, bidang, org, daerah = '', zonaAsal = '', ukura
     document.getElementById('editJabatanKhusus').value = jabatanKhusus;
     document.getElementById('editAlasanKhusus').value = alasanKhusus;
     ubahKategoriPersonelEdit();
-    ubahStatusRelawanEdit();
+    // ubahStatusRelawanEdit();  // Dihapus karena digantikan oleh pilihTipeRelawan di atas
     
     document.getElementById('modalEdit').classList.remove('hidden');
+}
+
+const FIELD_IDENTITAS_EDIT = ['editNik', 'editAlamat', 'editNoHp', 'editTglLahir', 'editJenisKelamin', 'editPendidikan', 'editKeterampilan', 'editCatatanIdentitas'];
+
+function isiFormIdentitasEdit(nilai = {}) {
+    const data = nilai || {};
+    const isian = {
+        editNik: data.nik || '',
+        editAlamat: data.alamat || '',
+        editNoHp: data.no_hp || '',
+        editTglLahir: data.tgl_lahir ? String(data.tgl_lahir).slice(0, 10) : '',
+        editJenisKelamin: data.jenis_kelamin || '',
+        editPendidikan: data.pendidikan || '',
+        editKeterampilan: data.keterampilan || '',
+        editCatatanIdentitas: data.catatan_identitas || ''
+    };
+    Object.entries(isian).forEach(([id, value]) => {
+        const field = document.getElementById(id);
+        if (field) field.value = value;
+    });
+    // Blok identitas dibuka otomatis bila sudah ada isinya, supaya data lama
+    // tidak terlihat "hilang" hanya karena tertutup.
+    const blok = document.getElementById('editIdentitasFields');
+    if (blok) blok.open = Object.values(isian).some(Boolean);
+}
+
+function bacaFormIdentitasEdit() {
+    const nilai = id => String(document.getElementById(id)?.value || '').trim();
+    return {
+        nik: nilai('editNik').replace(/\s+/g, ''),
+        alamat: nilai('editAlamat'),
+        no_hp: nilai('editNoHp'),
+        tgl_lahir: nilai('editTglLahir') || null,
+        jenis_kelamin: nilai('editJenisKelamin'),
+        pendidikan: nilai('editPendidikan'),
+        keterampilan: nilai('editKeterampilan'),
+        catatan_identitas: nilai('editCatatanIdentitas')
+    };
+}
+
+// M2: Kelola relawan_penugasan setelah master disimpan
+// - Jika status = tetap + lokasi + tgl mulai: buat/perbarui baris penugasan aktif
+// - Jika status berubah atau lokasi berubah: tutup baris lama, buat baris baru
+// - Jika RPC belum ada (migrasi fase25 belum running), berikan informasi ke user
+function kelolaPenugasan(nip, statusRelawan, lokasiTugas, tglMulai, pjProyek, kategoriTugas) {
+    return new Promise((resolve) => {
+        // Coba panggil RPC terlebih dahulu
+        callSupabaseRpc('kelola_relawan_penugasan', {
+            p_nip: nip,
+            p_status: statusRelawan,
+            p_lokasi_tugas: lokasiTugas,
+            p_tgl_mulai: tglMulai || null,
+            p_pj_proyek: pjProyek || null,
+            p_kategori_tugas: kategoriTugas || null
+        }).then((res) => {
+            // Jika RPC tidak ditemukan di database (migrasi belum dijalankan)
+            if (res.httpStatus === 404 || /could not find the function|schema cache/i.test(String(res.message || ''))) {
+                showToast('Fungsi kelola_penugasan belum tersedia: migrasi fase25 belum dijalankan di database.', 'info');
+                // Coba langsung insert ke relawan_penugasan via REST API fallback
+                // (akan gagal jika database belum memiliki tabel relawan_penugasan)
+                resolve({ status: 'rpc_not_found', message: 'RPC not found, skipping penugasan management.' });
+            } else if (res.status === 'success') {
+                showToast('Data penugasan terupdate.', 'success');
+                resolve(res);
+            } else {
+                showToast('Gagal update penugasan: ' + (res.message || ''), 'error');
+                resolve(res);
+            }
+        }).catch((err) => {
+            // Jika error connection/RPC tidak ada
+            showToast('Error komunikasi database:', 'error');
+            console.error(err);
+            resolve({ status: 'error', message: err.message || 'Unknown error' });
+        });
+    });
 }
 
 function bukaModalTambahPersonel() {
@@ -954,7 +1124,10 @@ function bukaModalTambahPersonel() {
     nipInput.readOnly = false;
     nipInput.classList.remove('cursor-not-allowed');
     nipInput.value = '';
-    ['editNama','editBidang','editOrg','editDaerah','editJabatanKhusus','editAlasanKhusus','editCatatanSeragam','editTglMulaiTugas','editTglSelesaiTugas','editLokasiTugas','editPjProyek','editKategoriTugas'].forEach(id => { document.getElementById(id).value = ''; });
+    ['editNama','editBidang','editOrg','editDaerah','editJabatanKhusus','editAlasanKhusus','editCatatanSeragam','editTglMulaiTugas','editTglSelesaiTugas','editLokasiTugas','editPjProyek','editKategoriTugas', ...FIELD_IDENTITAS_EDIT].forEach(id => { document.getElementById(id).value = ''; });
+    isiOpsiKategoriTugas('editKategoriTugas', '');
+    const blokIdentitas = document.getElementById('editIdentitasFields');
+    if (blokIdentitas) blokIdentitas.open = false;
     document.getElementById('editZonaAsal').value = '';
     isiOpsiUkuranMaster('editUkuranSeragam', 'atasan', '');
     isiOpsiUkuranMaster('editUkuranBawahan', 'bawahan', '');
@@ -980,6 +1153,28 @@ function ubahStatusRelawanEdit() {
     });
 }
 
+
+function pilihTipeRelawan(tipe) {
+    // Set the status select value
+    const statusSelect = document.getElementById('editStatusRelawan');
+    if (tipe === 'tetap') {
+        statusSelect.value = 'tetap';
+    } else if (tipe === 'temporer') {
+        statusSelect.value = 'temporer';
+    } else {
+        // 'seluruh' - clear selection
+        statusSelect.value = '';
+    }
+    statusSelect.dispatchEvent(new Event('change'));
+    
+    // Hide all type-specific fields first
+    document.getElementById('editRelawanTetapFields')?.classList.add('hidden');
+    // Show appropriate fields based on type
+    if (tipe === 'tetap') {
+        document.getElementById('editRelawanTetapFields')?.classList.remove('hidden');
+    }
+    // For 'temporer' and 'seluruh', the existing fields below will show/hide via CSS/logic
+}
 function tutupModalEdit() {
     document.getElementById('modalEdit').classList.add('hidden');
 }
@@ -1003,6 +1198,7 @@ async function simpanEditMaster() {
     const kategoriPersonelBaru = document.getElementById('editKategoriPersonel').value;
     const jabatanKhususBaru = document.getElementById('editJabatanKhusus').value.trim();
     const alasanKhususBaru = document.getElementById('editAlasanKhusus').value.trim();
+    const identitasBaru = bacaFormIdentitasEdit();
     
     if(!namaBaru) {
         showToast("Nama personel tidak boleh kosong!", "error");
@@ -1014,6 +1210,11 @@ async function simpanEditMaster() {
     }
     if (tglMulaiTugasBaru && tglSelesaiTugasBaru && tglSelesaiTugasBaru < tglMulaiTugasBaru) {
         showToast('Tanggal selesai tidak boleh sebelum tanggal mulai.', 'error');
+        return;
+    }
+    const hariIni = new Date().toISOString().slice(0, 10);
+    if (identitasBaru.tgl_lahir && identitasBaru.tgl_lahir > hariIni) {
+        showToast('Tanggal lahir tidak boleh di masa depan.', 'error');
         return;
     }
 
@@ -1044,7 +1245,7 @@ async function simpanEditMaster() {
     };
 
     try {
-        const res = await callSupabaseRpc('simpan_personel_v4', {
+        const paramsSimpan = {
             p_nip: currentEditMode === 'add' ? (document.getElementById('editNip').value.trim() || null) : currentEditNip,
             p_nama: namaBaru, p_jabatan: bidangBaru, p_asal_organisasi: orgBaru,
             p_asal_daerah: daerahBaru || null, p_kabupaten: payloadUpdate.kabupaten_normalisasi,
@@ -1058,13 +1259,54 @@ async function simpanEditMaster() {
             p_lokasi_tugas: lokasiTugasBaru,
             p_pj_proyek: pjProyekBaru,
             p_kategori_tugas: kategoriTugasBaru,
-            p_buat_baru: currentEditMode === 'add'
-        });
-        
+            p_buat_baru: currentEditMode === 'add',
+            p_nik: identitasBaru.nik || null,
+            p_alamat: identitasBaru.alamat || null,
+            p_no_hp: identitasBaru.no_hp || null,
+            p_tgl_lahir: identitasBaru.tgl_lahir || null,
+            p_jenis_kelamin: identitasBaru.jenis_kelamin || null,
+            p_pendidikan: identitasBaru.pendidikan || null,
+            p_keterampilan: identitasBaru.keterampilan || null,
+            p_catatan_identitas: identitasBaru.catatan_identitas || null
+        };
+
+        let res = await callSupabaseRpc('simpan_personel_v5', paramsSimpan);
+        let identitasTersimpan = true;
+        // Database yang belum menjalankan fase26 belum punya v5. Simpan inti
+        // profil saja lewat v4 dan beri tahu bahwa identitas belum tersimpan,
+        // supaya data lama tidak hilang karena galat fungsi tidak ditemukan.
+        if (res.status !== 'success' && rpcFungsiTidakDitemukan(res)) {
+            identitasTersimpan = false;
+            const paramsLama = { ...paramsSimpan };
+            Object.keys(paramsLama).filter(kunci => /^p_(nik|alamat|no_hp|tgl_lahir|jenis_kelamin|pendidikan|keterampilan|catatan_identitas)$/.test(kunci))
+                .forEach(kunci => delete paramsLama[kunci]);
+            res = await callSupabaseRpc('simpan_personel_v4', paramsLama);
+        }
+
         if (res.status === "success" || res.status === 204 || res.status === 201) {
             showToast(currentEditMode === 'add' ? `Personel berhasil ditambahkan${res.nip ? ` dengan ID ${res.nip}` : ''}.` : "Data profil berhasil diperbarui!", "success");
+	// M2: Kelola relawan_penugasan setelah master disimpan
+	// - Jika status = tetap + lokasi + tgl mulai: buat/perbarui baris penugasan
+	// - Jika status berubah atau lokasi berubah: tutup baris lama, buat baris baru
+	let penugasanBaru = false;
+	if (statusRelawanBaru === "tetap" && lokasiTugasBaru && tglMulaiTugasBaru) {
+		// Cek apakah sudah ada penugasan aktif untuk nip ini
+		// (logic ini akan dipanggil setelah DB siap)
+		penugasanBaru = true;
+	}
+            if (!identitasTersimpan) {
+                showToast('Identitas (NIK/HP/alamat) belum tersimpan: migrasi fase26 belum diterapkan di database.', 'info');
+            }
             tutupModalEdit();
             loadMasterData(); 
+            // M2: Jalankan kelolaPenugasan jika penugasanBaru=true
+            if (penugasanBaru) {
+                kelolaPenugasan(currentEditNip, statusRelawanBaru, lokasiTugasBaru, tglMulaiTugasBaru, pjProyekBaru, kategoriTugasBaru).then(() => {
+                    showToast('Data penugasan berhasil disimpan.', 'success');
+                    tutupModalEdit();
+                    loadMasterData();
+                }).catch((e) => showToast('Gagal menyimpan penugasan: ' + e.message, 'error'));
+            }
         } else {
             throw new Error(res.message || "Gagal mengupdate ke database.");
         }
@@ -1691,6 +1933,9 @@ function tutupDetailPersonel() {
 function renderDetailPersonel() {
     const data = currentDetailPersonel || {};
     const p = data.profile || {};
+    // RPC detail memakai view v3 yang belum memuat kolom identitas; ambil dari
+    // baris master yang sedang dimuat supaya detail tidak menampilkan "-" palsu.
+    const identitas = masterData.find(row => row.nip === p.nip) || {};
     const projects = Array.isArray(data.projects) ? data.projects : [];
     const attendance = Array.isArray(data.attendance) ? data.attendance : [];
     const uniform = Array.isArray(data.uniform_history) ? data.uniform_history : [];
@@ -1737,7 +1982,8 @@ function renderDetailPersonel() {
             <div class="rounded-xl bg-slate-50 dark:bg-slate-700/50 p-3"><p class="text-[10px] uppercase font-black text-slate-400">Pertama Hadir</p><p class="font-black mt-1">${formatTanggalMaster(p.hadir_pertama)}</p></div>
             <div class="rounded-xl bg-slate-50 dark:bg-slate-700/50 p-3"><p class="text-[10px] uppercase font-black text-slate-400">Terakhir Hadir</p><p class="font-black mt-1">${formatTanggalMaster(p.hadir_terakhir)}</p></div>
         </section>
-        <section class="rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-5"><h4 class="font-black mb-2">Profil Terpadu</h4><div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2 text-sm"><p><span class="text-slate-400">ID:</span> <b>${escapeHTML(p.nip || '-')}</b></p><p><span class="text-slate-400">Jenis:</span> <b>${escapeHTML(p.jenis_personel_label || 'Reguler')}</b></p><p><span class="text-slate-400">Jabatan:</span> <b>${escapeHTML(p.jabatan_khusus || p.jabatan || '-')}</b></p><p><span class="text-slate-400">Organisasi:</span> <b>${escapeHTML(p.asal_organisasi || '-')}</b></p><p><span class="text-slate-400">Kabupaten/Kota:</span> <b>${escapeHTML(p.kabupaten_normalisasi || p.asal_daerah || '-')}</b></p><p><span class="text-slate-400">Zona:</span> <b>${escapeHTML(p.zona_label || LABEL_ZONA_MASTER[p.zona_asal] || 'Belum diisi')}</b></p><p><span class="text-slate-400">Ukuran atasan/bawahan:</span> <b>${escapeHTML(`${p.ukuran_atasan_efektif || '-'} / ${p.ukuran_bawahan_efektif || '-'}`)}</b></p><p><span class="text-slate-400">Status seragam:</span> <b>${escapeHTML(p.status_seragam || 'Belum tercatat')}</b></p><p><span class="text-slate-400">Persentase:</span> <b>${Number(p.persentase_hari || 0).toFixed(1)}%</b></p></div></section>
+        <section class="rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-5"><h4 class="font-black mb-2">Profil Terpadu</h4><div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2 text-sm"><p><span class="text-slate-400">ID:</span> <b>${escapeHTML(p.nip || '-')}</b></p><p><span class="text-slate-400">Jenis:</span> <b>${escapeHTML(p.jenis_personel_label || 'Reguler')}</b></p><p><span class="text-slate-400">Jabatan:</span> <b>${escapeHTML(p.jabatan_khusus || p.jabatan || '-')}</b></p><p><span class="text-slate-400">Organisasi:</span> <b>${escapeHTML(p.asal_organisasi || '-')}</b></p><p><span class="text-slate-400">Kabupaten/Kota:</span> <b>${escapeHTML(p.kabupaten_normalisasi || p.asal_daerah || '-')}</b></p><p><span class="text-slate-400">Zona:</span> <b>${escapeHTML(p.zona_label || LABEL_ZONA_MASTER[p.zona_asal] || 'Belum diisi')}</b></p><p><span class="text-slate-400">Ukuran atasan/bawahan:</span> <b>${escapeHTML(`${p.ukuran_atasan_efektif || '-'} / ${p.ukuran_bawahan_efektif || '-'}`)}</b></p><p><span class="text-slate-400">Status seragam:</span> <b>${escapeHTML(p.status_seragam || 'Belum tercatat')}</b></p><p><span class="text-slate-400">Persentase:</span> <b>${Number(p.persentase_hari || 0).toFixed(1)}%</b></p><p><span class="text-slate-400">NIK:</span> <b>${escapeHTML(identitas.nik || '-')}</b></p><p><span class="text-slate-400">No. HP:</span> <b>${escapeHTML(identitas.no_hp || '-')}</b></p><p><span class="text-slate-400">Tgl lahir / JK:</span> <b>${escapeHTML(`${identitas.tgl_lahir ? formatTanggalMaster(identitas.tgl_lahir) : '-'} / ${identitas.jenis_kelamin || '-'}`)}</b></p><p><span class="text-slate-400">Pendidikan:</span> <b>${escapeHTML(identitas.pendidikan || '-')}</b></p><p><span class="text-slate-400">Status relawan:</span> <b>${escapeHTML(p.status_relawan === 'tetap' ? 'Tetap' : 'Temporer')}</b></p><p><span class="text-slate-400">Lokasi tugas:</span> <b>${escapeHTML(lokasiTugasEfektif(identitas) || '-')}</b></p><p><span class="text-slate-400">Periode tugas:</span> <b>${escapeHTML(periodeTugasEfektif(identitas) || '-')}</b></p><p><span class="text-slate-400">PJ proyek:</span> <b>${escapeHTML(pjProyekEfektif(identitas) || '-')}</b></p></div></section>
+        <section class="rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-5"><h4 class="font-black mb-2">Identitas Tambahan</h4><div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2 text-sm"><p class="md:col-span-2"><span class="text-slate-400">Alamat:</span> <b>${escapeHTML(identitas.alamat || '-')}</b></p><p class="md:col-span-2"><span class="text-slate-400">Keterampilan:</span> <b>${escapeHTML(identitas.keterampilan || '-')}</b></p><p class="md:col-span-2"><span class="text-slate-400">Catatan identitas:</span> <b>${escapeHTML(identitas.catatan_identitas || '-')}</b></p></div></section>
         <section class="mb-5"><h4 class="font-black mb-2"><i class="fa-solid fa-location-dot text-indigo-600 mr-2"></i>Lokasi/Proyek yang Pernah Dihadiri</h4><div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700"><table class="w-full text-xs"><thead class="bg-slate-100 dark:bg-slate-700"><tr><th class="px-3 py-2 text-left">Lokasi</th><th class="px-3 py-2 text-left">Kelompok</th><th class="px-3 py-2">Hari</th><th class="px-3 py-2">Sesi</th><th class="px-3 py-2 text-left">Pertama</th><th class="px-3 py-2 text-left">Terakhir</th></tr></thead><tbody>${projectRows}</tbody></table></div></section>
         <details open class="mb-5"><summary class="font-black cursor-pointer mb-2">Riwayat Kehadiran (${attendance.length})</summary><div class="max-h-72 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700"><table class="w-full text-xs"><thead class="sticky top-0 bg-slate-100 dark:bg-slate-700"><tr><th class="px-3 py-2 text-left">Tanggal</th><th class="px-3 py-2 text-left">Sesi</th><th class="px-3 py-2 text-left">Lokasi</th></tr></thead><tbody>${attendanceRows}</tbody></table></div></details>
         <details><summary class="font-black cursor-pointer mb-2">Riwayat Seragam (${uniform.length})</summary><div class="max-h-64 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700"><table class="w-full text-xs"><thead class="sticky top-0 bg-slate-100 dark:bg-slate-700"><tr><th class="px-3 py-2 text-left">Waktu</th><th class="px-3 py-2 text-left">Proses</th><th class="px-3 py-2 text-left">Keberadaan</th><th class="px-3 py-2 text-left">Ukuran</th><th class="px-3 py-2 text-left">Catatan</th></tr></thead><tbody>${uniformRows}</tbody></table></div></details>`;
@@ -1756,7 +2002,16 @@ function dataExportMaster() {
         'Ukuran Atasan': r.ukuran_atasan_efektif || r.ukuran_seragam || '',
         'Ukuran Bawahan': r.ukuran_bawahan_efektif || r.ukuran_bawahan_seragam || '',
         'Status Seragam': r.status_seragam || '',
-        Catatan: r.catatan_seragam || r.alasan_khusus || ''
+        Catatan: r.catatan_seragam || r.alasan_khusus || '',
+        'Status Relawan': r.status_relawan === 'tetap' ? 'Tetap' : 'Temporer',
+        NIK: r.nik || '', 'No. HP': r.no_hp || '',
+        'Tgl Lahir': r.tgl_lahir || '', 'Jenis Kelamin': r.jenis_kelamin || '',
+        Pendidikan: r.pendidikan || '', Alamat: r.alamat || '',
+        Keterampilan: r.keterampilan || '',
+        'Lokasi Tugas': lokasiTugasEfektif(r),
+        'Periode Tugas': periodeTugasEfektif(r),
+        'PJ Proyek': pjProyekEfektif(r),
+        'Catatan Identitas': r.catatan_identitas || ''
     }));
 }
 

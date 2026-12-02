@@ -823,3 +823,54 @@ test('fase 24 menyimpan klasifikasi dan riwayat perpindahan relawan tetap dengan
     assert.match(master, /p_tgl_mulai_tugas: tglMulaiTugasBaru/);
     assert.match(master, /p_lokasi_tugas: lokasiTugasBaru/);
 });
+
+test('fase 26 menyambungkan form master ke identitas dan riwayat penugasan', () => {
+    const sql = read('db/fase26_master_identitas_relawan.sql');
+    const html = read('master.html');
+    const master = read('js/master.js');
+    const absen = read('js/absen-tetap.js');
+
+    // Migrasi: RPC v5 membawa 8 kolom identitas dan view v4 membuka identitas
+    // serta penugasan aktif; riwayat penugasan tetap ditutup, tidak ditimpa.
+    assert.match(sql, /CREATE OR REPLACE FUNCTION public\.simpan_personel_v5\(/);
+    for (const param of ['p_nik text', 'p_alamat text', 'p_no_hp text', 'p_tgl_lahir date', 'p_jenis_kelamin text', 'p_pendidikan text', 'p_keterampilan text', 'p_catatan_identitas text']) {
+        assert.match(sql, new RegExp(param.replace(/[()]/g, '\\$&')));
+    }
+    assert.match(sql, /CREATE OR REPLACE VIEW public\.v_personel_terpadu_v4/);
+    assert.match(sql, /LEFT JOIN LATERAL/);
+    assert.match(sql, /SET tgl_selesai = p_tgl_mulai_tugas - 1/);
+    assert.match(sql, /ON CONFLICT \(nip, tgl_mulai, lokasi_tugas\) DO UPDATE/);
+    assert.match(sql, /NIK % sudah dipakai personel lain/);
+    assert.match(sql, /Kategori tugas .* tidak terdaftar di kategori_relawan/);
+    assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.simpan_personel_v5\(/);
+    assert.match(sql, /GRANT SELECT ON public\.v_personel_terpadu_v4 TO authenticated/);
+
+    // Form: 8 field identitas + kategori tugas menjadi select referensi.
+    for (const id of ['editNik', 'editAlamat', 'editNoHp', 'editTglLahir', 'editJenisKelamin', 'editPendidikan', 'editKeterampilan', 'editCatatanIdentitas']) {
+        assert.match(html, new RegExp(`id=["']${id}["']`));
+    }
+    assert.match(html, /<select id="editKategoriTugas"/);
+    assert.doesNotMatch(html, /<input id="editKategoriTugas"/);
+
+    // Tabel: 3 kolom baru (lokasi, periode, PJ) -> colspan 15.
+    assert.match(html, /colspan="15"/);
+    assert.match(master, /RelawanTable\.emptyRow\(15,/);
+    assert.match(master, /function lokasiTugasEfektif\(/);
+    assert.match(master, /function periodeTugasEfektif\(/);
+    assert.match(master, /function pjProyekEfektif\(/);
+
+    // Simpan: v5 dulu, turun ke v4 bila migrasi belum ada; daftar dibaca dari v4
+    // dengan fallback v3 supaya halaman tidak kosong.
+    assert.match(master, /callSupabaseRpc\('simpan_personel_v5'/);
+    assert.match(master, /rpcFungsiTidakDitemukan\(res\)/);
+    assert.match(master, /callSupabaseRpc\('simpan_personel_v4', paramsLama\)/);
+    assert.match(master, /masterViewAktif = 'v_personel_terpadu_v4'/);
+    assert.match(master, /v_personel_terpadu_v3/);
+    assert.match(master, /p_nik: identitasBaru\.nik \|\| null/);
+    assert.match(master, /function bacaFormIdentitasEdit\(/);
+    assert.match(master, /function isiFormIdentitasEdit\(/);
+
+    // Halaman absen tetap membaca riwayat penugasan, bukan kolom master saja.
+    assert.match(absen, /v_penugasan_relawan_tetap\?select=/);
+    assert.match(absen, /tgl_mulai=lte\./);
+});

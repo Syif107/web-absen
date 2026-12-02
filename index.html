@@ -370,5 +370,79 @@
     <script src="js/app.js?v=41"></script>
     <script src="js/table-core.js"></script>
     <script src="js/dashboard.js?v=41"></script>
-</body>
+
+<!-- Popover Notifikasi -->
+<div id="notifPopover" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-sm" style="display: none;">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-md mx-4 py-8 px-6 transform translate-y-0 transition-all duration-300 ease-out border border-slate-200 dark:border-slate-600">
+        <div class="flex items-end justify-between">
+            <div>
+                <h3 class="text-xl font-bold text-slate-800 dark:text-slate-100 mb-2">Perhatian</h3>
+                <p class="text-sm text-slate-600 dark:text-slate-300 mb-4">Sistem Sedang Diperbarui</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400" id="countdown">Sistem Sedang Diperbarui, Mohon Tunggu 00:00 lalu Dashboard Akan Muncul</p>
+            </div>
+            <button id="closeNotif" class="rounded-lg p-2 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 hover:text-indigo-300 absolute top-2 right-2">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div class="mt-6 text-center">
+            <p class="text-sm text-slate-500 dark:text-slate-400">Sistem Baru Sudah Aktif</p>
+            <p class="text-xs text-slate-400 dark:text-slate-300 mt-1">Berikut perubahan terbaru:</p>
+            <ul class="list-disc list-inside text-xs text-slate-500 dark:text-slate-400 space-y-1">
+                <li>Dashboard 3 wajah (Tetap, Temporer, Gabungan) terintegrasi</li>
+                <li>Fase 26: Master Data Relawan Tetap (M1-M3)</li>
+                <li>Timer Session 4 Jam (dari 15 Menit)</li>
+                <li>Field NOMOR KTA OPSHID ditambahkan ke Master Data</li>
+            </ul>
+        </div>
+    </div>
+</div>
+<script>
+    // Countdown timer for notification display (until Dec 5, 2026)
+    const expiryDate = new Date('2026-12-05T23:59:59').getTime();
+    const notifPopover = document.getElementById('notifPopover');
+    const closeNotif = document.getElementById('closeNotif');
+    const countdownEl = document.getElementById('countdown');
+    
+    function updateCountdown() {
+        const now = new Date().getTime();
+        const distance = expiryDate - now;
+        
+        if (distance > 0) {
+            const days = Math.floor(distance / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+            
+            if (days > 0) {
+                countdownEl.innerHTML = `${days} hari ${hours} jam`;
+            } else if (hours > 0) {
+                countdownEl.innerHTML = `${hours} jam ${minutes} menit`;
+            } else {
+                countdownEl.innerHTML = `${minutes} menit`;
+            }
+        } else {
+            // Hide the popup after expiry
+            notifPopover.style.display = 'none';
+            clearInterval(countdownInterval);
+        }
+    }
+    
+    const countdownInterval = setInterval(updateCountdown, 1000);
+    
+    // Show the popup after page load
+    setTimeout(() => {
+        notifPopover.style.display = 'flex';
+    }, 500);
+    
+    // Close button functionality
+    closeNotif.addEventListener('click', () => {
+        notifPopover.style.display = 'none';
+    });
+    
+    // Close when clicking outside
+    notifPopover.addEventListener('click', (e) => {
+        if (e.target === notifPopover) {
+            notifPopover.style.display = 'none';
+        }
+    });
+</script></body>
 </html>
