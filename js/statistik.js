@@ -34,7 +34,7 @@ function inisialisasiFilterBulanRekap() {
         'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
     const now = new Date();
 
-    let html = '<option value="">Semua Periode</option>';
+    let html = '<option value="">12 Bulan Terakhir</option>';
     for (let i = 0; i < 12; i++) {
         const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
         const prefix = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -59,14 +59,30 @@ function applyDarkModeChartDefaults() {
 // 1. LOAD DATA DARI SUPABASE
 // ==========================================
 
+// Statistik dibatasi 12 bulan terakhir agar payload tidak tumbuh mengikuti
+// seluruh riwayat absensi. Agregat semua waktu menunggu RPC khusus.
+function rentangDuaBelasBulanStatistik() {
+    const [tahun, bulan] = tanggalLokalHariIni().split('-').map(Number);
+    return {
+        mulai: new Date(Date.UTC(tahun, bulan - 12, 1)).toISOString().slice(0, 10),
+        selesai: new Date(Date.UTC(tahun, bulan, 0)).toISOString().slice(0, 10)
+    };
+}
+
 async function loadStatistikData() {
     const overlay = document.getElementById('loadingOverlay');
     overlay.classList.remove('hidden');
 
     try {
+        const rentang = rentangDuaBelasBulanStatistik();
+        const logUrl = await terapkanFilterLokasi(
+            'v_log_absensi_operasional?select=tanggal,sesi,nip,nama,organisasi' +
+            `&terhubung=eq.true&tanggal=gte.${rentang.mulai}&tanggal=lte.${rentang.selesai}` +
+            '&order=tanggal.asc'
+        );
         const [masterRes, logRes] = await Promise.all([
-            supabaseFetchAll('v_personel_terpadu_v3?select=*&kategori_personel=eq.reguler&order=nip.asc'),
-            supabaseFetchAll(await terapkanFilterLokasi('v_log_absensi_operasional?select=*&terhubung=eq.true&order=id.desc'))
+            supabaseFetchAll('v_personel_terpadu_v3?select=nip,nama,jabatan,asal_organisasi,zona_asal,zona_label,kategori_personel&kategori_personel=eq.reguler&order=nip.asc'),
+            supabaseFetchAll(logUrl)
         ]);
 
         if (masterRes.status === "success" && logRes.status === "success") {

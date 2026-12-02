@@ -6,6 +6,7 @@ let allLogData = [];
 let currentYear = new Date().getFullYear();
 let currentMonth = new Date().getMonth();
 let selectedLocationFilter = 'Semua';
+const kalenderBulanCache = new Map();
 
 const MONTH_NAMES_ID = [
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -16,68 +17,113 @@ document.addEventListener("DOMContentLoaded", () => {
     loadKalenderData();
 });
 
+function kunciBulanKalender(tahun, bulan) {
+    return `${tahun}-${String(bulan + 1).padStart(2, '0')}`;
+}
+
+function akhirBulanKalender(kunci) {
+    const [tahun, bulan] = kunci.split('-').map(Number);
+    return new Date(Date.UTC(tahun, bulan, 0)).toISOString().slice(0, 10);
+}
+
+async function ambilLogBulanKalender(kunci) {
+    if (kalenderBulanCache.has(kunci)) return kalenderBulanCache.get(kunci);
+    const url = await terapkanFilterLokasi(
+        'v_log_absensi_operasional?select=tanggal,sesi,lokasi,nama,organisasi' +
+        `&terhubung=eq.true&tanggal=gte.${kunci}-01&tanggal=lte.${akhirBulanKalender(kunci)}` +
+        '&order=tanggal.asc'
+    );
+    const res = await supabaseFetchAll(url);
+    if (res.status !== 'success') throw new Error(res.message || 'Gagal memuat data kalender.');
+    const rows = res.data || [];
+    kalenderBulanCache.set(kunci, rows);
+    return rows;
+}
+
+async function tampilkanBulanKalender() {
+    allLogData = await ambilLogBulanKalender(kunciBulanKalender(currentYear, currentMonth));
+    populateLocationFilter();
+    renderKalender();
+}
+
 async function loadKalenderData() {
     const loading = document.getElementById('loadingOverlay');
     loading.classList.remove('hidden');
 
     try {
-        const res = await supabaseFetchAll(await terapkanFilterLokasi('v_log_absensi_operasional?select=*&terhubung=eq.true&order=tanggal.asc,id.asc'));
-        if (res.status === "success") {
-            allLogData = res.data;
-            pilihBulanKalenderTerbaruJikaKosong();
-            populateLocationFilter();
-            renderKalender();
-        } else {
-            showToast("Gagal memuat data kalender.", "error");
+        let rows = await ambilLogBulanKalender(kunciBulanKalender(currentYear, currentMonth));
+        if (!rows.length) {
+            const probe = await supabaseFetchAll(await terapkanFilterLokasi(
+                'v_log_absensi_operasional?select=tanggal&terhubung=eq.true&order=tanggal.desc&limit=1'
+            ));
+            const terbaru = probe.status === 'success' ? String(probe.data?.[0]?.tanggal || '').slice(0, 7) : '';
+            if (/^\d{4}-\d{2}$/.test(terbaru) && terbaru !== kunciBulanKalender(currentYear, currentMonth)) {
+                currentYear = Number(terbaru.slice(0, 4));
+                currentMonth = Number(terbaru.slice(5, 7)) - 1;
+                rows = await ambilLogBulanKalender(terbaru);
+            }
         }
+        allLogData = rows;
+        populateLocationFilter();
+        renderKalender();
     } catch (err) {
-        showToast("Terjadi kesalahan jaringan.", "error");
+        showToast(err.message || "Terjadi kesalahan jaringan.", "error");
     } finally {
         loading.classList.add('hidden');
     }
 }
 
-function pilihBulanKalenderTerbaruJikaKosong() {
-    const prefix = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
-    if (allLogData.some(row => String(row.tanggal || '').startsWith(prefix))) return;
-    const latest = allLogData.map(row => String(row.tanggal || '').slice(0, 10)).filter(Boolean).sort().pop();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(latest || '')) return;
-    currentYear = Number(latest.slice(0, 4));
-    currentMonth = Number(latest.slice(5, 7)) - 1;
+async function gantiBulanKalender(delta) {
+    currentMonth += delta;
+    if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+    if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+
+    const loading = document.getElementById('loadingOverlay');
+    loading.classList.remove('hidden');
+    try {
+        await tampilkanBulanKalender();
+    } catch (err) {
+        showToast(err.message || 'Gagal memuat bulan tersebut.', 'error');
+    } finally {
+        loading.classList.add('hidden');
+    }
 }
 
 // ==========================================
 // POPULATE LOCATION FILTER
 // ==========================================
 function populateLocationFilter() {
-    const locations = [...new Set(allLogData.map(d => d.lokasi).filter(Boolean))].sort();
+    const semua = [];
+    kalenderBulanCache.forEach(rows => rows.forEach(d => { if (d.lokasi) semua.push(d.lokasi); }));
+    allLogData.forEach(d => { if (d.lokasi) semua.push(d.lokasi); });
+    const locations = [...new Set(semua)].sort();
+
     const select = document.getElementById('filterLokasi');
-    select.innerHTML = '<option value="Semua">Semua Lokasi</option>';
-    locations.forEach(loc => {
-        select.innerHTML += `<option value="${escapeAttribute(loc)}">${escapeHTML(loc)}</option>`;
-    });
+    const opsiLama = Array.from(select.options).slice(1).map(opt => opt.value);
+    if (opsiLama.length === locations.length && opsiLama.every((v, i) => v === locations[i])) return;
+
+    const nilaiLama = select.value;
+    select.innerHTML = '<option value="Semua">Semua Lokasi</option>' +
+        locations.map(loc => `<option value="${escapeAttribute(loc)}">${escapeHTML(loc)}</option>`).join('');
+    select.value = locations.includes(nilaiLama) ? nilaiLama : 'Semua';
 }
 
 // ==========================================
 // NAVIGASI BULAN
 // ==========================================
 function prevMonth() {
-    currentMonth--;
-    if (currentMonth < 0) { currentMonth = 11; currentYear--; }
-    renderKalender();
+    return gantiBulanKalender(-1);
 }
 
 function nextMonth() {
-    currentMonth++;
-    if (currentMonth > 11) { currentMonth = 0; currentYear++; }
-    renderKalender();
+    return gantiBulanKalender(1);
 }
 
 function goToToday() {
     const today = new Date();
     currentYear = today.getFullYear();
     currentMonth = today.getMonth();
-    renderKalender();
+    return gantiBulanKalender(0);
 }
 
 // ==========================================

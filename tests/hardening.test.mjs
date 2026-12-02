@@ -900,6 +900,28 @@ test('master data: pemilih 3 kartu dulu, data muncul setelah dipilih', () => {
     assert.match(master, /function perbaruiKartuTipeRelawan\(/);
 });
 
+test('kalender, riwayat, dan statistik memuat data per periode', () => {
+    const kalender = read('js/kalender.js');
+    const riwayat = read('js/riwayat.js');
+    const statistik = read('js/statistik.js');
+
+    // Kalender: satu bulan per request, cache per bulan, kolom seperlunya.
+    assert.match(kalender, /kalenderBulanCache/);
+    assert.match(kalender, /tanggal=gte\.\$\{kunci\}-01/);
+    assert.doesNotMatch(kalender, /select=\*&terhubung=eq\.true&order=tanggal\.asc,id\.asc/);
+
+    // Riwayat: periode ditentukan filter dan dimuat dengan rentang tanggal + cache.
+    assert.match(riwayat, /riwayatPeriodeCache/);
+    assert.match(riwayat, /function periodeRiwayatDariFilter\(/);
+    assert.match(riwayat, /tanggal=gte\.\$\{periode\.mulai\}&tanggal=lte\.\$\{periode\.selesai\}/);
+    assert.doesNotMatch(riwayat, /select=\*&order=id\.desc/);
+
+    // Statistik: dibatasi 12 bulan terakhir sampai ada RPC agregat.
+    assert.match(statistik, /rentangDuaBelasBulanStatistik/);
+    assert.match(statistik, /12 Bulan Terakhir/);
+    assert.doesNotMatch(statistik, /v_log_absensi_operasional\?select=\*&terhubung=eq\.true&order=id\.desc/);
+});
+
 test('dashboard mengambil absensi per bulan, bukan seluruh riwayat', () => {
     const dashboard = read('js/dashboard.js');
     const html = read('index.html');

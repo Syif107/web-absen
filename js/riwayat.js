@@ -19,13 +19,27 @@ document.addEventListener("DOMContentLoaded", async () => {
     muatIdentitasLaporan();
     loadRiwayatData();
 
-    // Event listener untuk filter tanggal
-    document.getElementById('filterTanggal').addEventListener('change', () => {
-        jalankanFilterDanSortRiwayat();
+    // Filter tanggal spesifik: bulan/tahun dikosongkan agar tidak saling bertabrakan.
+    document.getElementById('filterTanggal').addEventListener('change', (event) => {
+        if (event.target.value) {
+            document.getElementById('filterBulan').value = '';
+            document.getElementById('filterTahun').value = '';
+        }
+        terapkanFilterRiwayat();
     });
 
-    // Event listener untuk filter bulan, tahun, lokasi, organisasi
-    ['filterBulan', 'filterTahun', 'filterLokasi', 'filterOrganisasi'].forEach(id => {
+    // Filter bulan/tahun memuat periode dari server; tanggal spesifik dikosongkan.
+    ['filterBulan', 'filterTahun'].forEach(id => {
+        document.getElementById(id).addEventListener('change', () => {
+            if (document.getElementById('filterBulan').value || document.getElementById('filterTahun').value) {
+                document.getElementById('filterTanggal').value = '';
+            }
+            terapkanFilterRiwayat();
+        });
+    });
+
+    // Filter ini bekerja pada data periode yang sudah dimuat.
+    ['filterLokasi', 'filterOrganisasi'].forEach(id => {
         document.getElementById(id).addEventListener('change', () => {
             jalankanFilterDanSortRiwayat();
         });
@@ -223,52 +237,38 @@ async function simpanKehadiranHistoris() {
 // POPULATE FILTER DROPDOWNS
 // ==========================================
 function populateFilterDropdowns() {
-    // Populate tahun dari data yang ada
+    // Tahun: daftar tetap 6 tahun terakhir. Data tetap dimuat per periode.
     const tahunSelect = document.getElementById('filterTahun');
-    tahunSelect.innerHTML = '<option value="">Semua Tahun</option>';
-    const tahunSet = new Set();
-    riwayatData.forEach(r => {
-        if (r.tanggal) {
-            tahunSet.add(r.tanggal.split('-')[0]);
-        }
-    });
-    const tahunList = Array.from(tahunSet).sort().reverse();
-    tahunList.forEach(t => {
-        const opt = document.createElement('option');
-        opt.value = t;
-        opt.textContent = t;
-        tahunSelect.appendChild(opt);
-    });
+    const tahunTerpilih = tahunSelect.value;
+    const tahunSekarang = new Date().getFullYear();
+    tahunSelect.innerHTML = '<option value="">Semua Tahun</option>' +
+        Array.from({ length: 6 }, (_, i) => tahunSekarang - i)
+            .map(t => `<option value="${t}">${t}</option>`).join('');
+    tahunSelect.value = tahunTerpilih;
 
     // Populate lokasi
     const lokasiSelect = document.getElementById('filterLokasi');
-    lokasiSelect.innerHTML = '<option value="">Semua Lokasi</option>';
+    const lokasiTerpilih = lokasiSelect.value;
     const lokasiSet = new Set();
     riwayatData.forEach(r => {
         if (r.lokasi) lokasiSet.add(r.lokasi);
     });
     const lokasiList = Array.from(lokasiSet).sort();
-    lokasiList.forEach(l => {
-        const opt = document.createElement('option');
-        opt.value = l;
-        opt.textContent = l;
-        lokasiSelect.appendChild(opt);
-    });
+    lokasiSelect.innerHTML = '<option value="">Semua Lokasi</option>' +
+        lokasiList.map(l => `<option value="${escapeAttribute(l)}">${escapeHTML(l)}</option>`).join('');
+    lokasiSelect.value = lokasiList.includes(lokasiTerpilih) ? lokasiTerpilih : '';
 
     // Populate organisasi
     const orgSelect = document.getElementById('filterOrganisasi');
-    orgSelect.innerHTML = '<option value="">Semua Organisasi</option>';
+    const orgTerpilih = orgSelect.value;
     const orgSet = new Set();
     riwayatData.forEach(r => {
         if (r.organisasi) orgSet.add(r.organisasi);
     });
     const orgList = Array.from(orgSet).sort();
-    orgList.forEach(o => {
-        const opt = document.createElement('option');
-        opt.value = o;
-        opt.textContent = o;
-        orgSelect.appendChild(opt);
-    });
+    orgSelect.innerHTML = '<option value="">Semua Organisasi</option>' +
+        orgList.map(o => `<option value="${escapeAttribute(o)}">${escapeHTML(o)}</option>`).join('');
+    orgSelect.value = orgList.includes(orgTerpilih) ? orgTerpilih : '';
 }
 
 // ==========================================
@@ -332,31 +332,112 @@ function formatTanggalID(dateStr) {
 // ==========================================
 // LOAD DATA RIWAYAT
 // ==========================================
-async function loadRiwayatData() {
+const riwayatPeriodeCache = new Map();
+let riwayatMasterPromise = null;
+let riwayatPermintaanTerakhir = 0;
+
+function akhirBulanRiwayat(kunci) {
+    const [tahun, bulan] = kunci.split('-').map(Number);
+    return new Date(Date.UTC(tahun, bulan, 0)).toISOString().slice(0, 10);
+}
+
+// Periode ditentukan dari filter: tanggal > bulan+tahun > tahun > bulan berjalan.
+function periodeRiwayatDariFilter() {
+    const tanggal = document.getElementById('filterTanggal').value;
+    const bulan = document.getElementById('filterBulan').value;
+    const tahun = document.getElementById('filterTahun').value;
+
+    if (tanggal) return { key: `hari:${tanggal}`, mulai: tanggal, selesai: tanggal };
+
+    const tahunAktif = tahun || String(new Date().getFullYear());
+    if (bulan) {
+        const kunci = `${tahunAktif}-${bulan}`;
+        return { key: `bulan:${kunci}`, mulai: `${kunci}-01`, selesai: akhirBulanRiwayat(kunci) };
+    }
+    if (tahun) return { key: `tahun:${tahun}`, mulai: `${tahun}-01-01`, selesai: `${tahun}-12-31` };
+
+    const sekarang = new Date();
+    const kunci = `${sekarang.getFullYear()}-${String(sekarang.getMonth() + 1).padStart(2, '0')}`;
+    return { key: `bulan:${kunci}`, mulai: `${kunci}-01`, selesai: akhirBulanRiwayat(kunci) };
+}
+
+function muatMasterRiwayat() {
+    if (!riwayatMasterPromise) {
+        riwayatMasterPromise = supabaseFetchAll('v_personel_terpadu_v3?select=nip,nama,jabatan,asal_organisasi,zona_asal,kategori_personel&kategori_personel=eq.reguler&order=nama.asc')
+            .then(res => {
+                if (res.status === 'success') {
+                    koreksiMasterData = res.data || [];
+                    riwayatMasterNips = new Set(koreksiMasterData.map(row => String(row.nip || '')));
+                }
+                return res;
+            })
+            .catch(err => {
+                riwayatMasterPromise = null;
+                throw err;
+            });
+    }
+    return riwayatMasterPromise;
+}
+
+async function ambilLogPeriodeRiwayat(periode) {
+    if (riwayatPeriodeCache.has(periode.key)) return riwayatPeriodeCache.get(periode.key);
+
+    const url = await terapkanFilterLokasi(
+        'v_log_absensi_operasional?select=id,tanggal,sesi,lokasi,nip,nama,bidang,organisasi,terhubung' +
+        `&tanggal=gte.${periode.mulai}&tanggal=lte.${periode.selesai}` +
+        '&order=tanggal.desc,id.desc'
+    );
+    const res = await supabaseFetchAll(url);
+    if (res.status !== 'success') throw new Error(res.message || 'Gagal mengambil data riwayat.');
+
+    const rows = res.data || [];
+    riwayatPeriodeCache.set(periode.key, rows);
+    return rows;
+}
+
+async function terapkanFilterRiwayat() {
+    const periode = periodeRiwayatDariFilter();
+    const token = ++riwayatPermintaanTerakhir;
     const loading = document.getElementById('loadingOverlay');
     loading.classList.remove('hidden');
 
     try {
-        const logUrl = await terapkanFilterLokasi('v_log_absensi_operasional?select=*&order=id.desc');
-        const [res, masterRes] = await Promise.all([
-            supabaseFetchAll(logUrl),
-            supabaseFetchAll('v_personel_terpadu_v3?select=nip,nama,jabatan,asal_organisasi,zona_asal,kategori_personel&kategori_personel=eq.reguler&order=nama.asc')
+        const [rows] = await Promise.all([
+            ambilLogPeriodeRiwayat(periode),
+            muatMasterRiwayat().catch(() => null)
         ]);
-        if (masterRes.status === 'success') {
-            koreksiMasterData = masterRes.data || [];
-            riwayatMasterNips = new Set(koreksiMasterData.map(row => String(row.nip || '')));
-        }
-        if (res.status === "success") {
-            riwayatData = res.data;
-            populateFilterDropdowns();
-            jalankanFilterDanSortRiwayat();
-            return true;
-        } else {
-            showToast("Gagal mengambil data riwayat.", "error");
-            return false;
-        }
+        if (token !== riwayatPermintaanTerakhir) return;
+
+        riwayatData = rows;
+        populateFilterDropdowns();
+        jalankanFilterDanSortRiwayat();
     } catch (err) {
-        showToast("Terjadi kesalahan jaringan.", "error");
+        if (token === riwayatPermintaanTerakhir) {
+            showToast(err.message || "Gagal mengambil data riwayat.", "error");
+        }
+    } finally {
+        if (token === riwayatPermintaanTerakhir) loading.classList.add('hidden');
+    }
+}
+
+async function loadRiwayatData() {
+    const loading = document.getElementById('loadingOverlay');
+    loading.classList.remove('hidden');
+
+    const periode = periodeRiwayatDariFilter();
+    riwayatPeriodeCache.delete(periode.key);
+
+    try {
+        const [rows] = await Promise.all([
+            ambilLogPeriodeRiwayat(periode),
+            muatMasterRiwayat().catch(() => null)
+        ]);
+        riwayatData = rows;
+        populateFilterDropdowns();
+        jalankanFilterDanSortRiwayat();
+        return true;
+    } catch (err) {
+        showToast(err.message || "Gagal mengambil data riwayat.", "error");
         return false;
     } finally {
         loading.classList.add('hidden');
@@ -385,7 +466,7 @@ function resetFilter() {
     riwayatSortMode = 'tanggal_desc';
     riwayatRowsPerPage = 50;
     riwayatCurrentPage = 1;
-    jalankanFilterDanSortRiwayat();
+    terapkanFilterRiwayat();
 }
 
 function jalankanFilterDanSortRiwayat() {
