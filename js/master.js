@@ -1109,7 +1109,7 @@ function bukaModalEdit(nip, nama, bidang, org, daerah = '', zonaAsal = '', ukura
     document.getElementById('modalEdit').classList.remove('hidden');
 }
 
-const FIELD_IDENTITAS_EDIT = ['editNik', 'editAlamat', 'editNoHp', 'editTglLahir', 'editJenisKelamin', 'editPendidikan', 'editKeterampilan', 'editCatatanIdentitas'];
+const FIELD_IDENTITAS_EDIT = ['editNik', 'editAlamat', 'editNoHp', 'editKtaOpshid', 'editTglLahir', 'editJenisKelamin', 'editPendidikan', 'editKeterampilan', 'editCatatanIdentitas'];
 
 function isiFormIdentitasEdit(nilai = {}) {
     const data = nilai || {};
@@ -1117,6 +1117,7 @@ function isiFormIdentitasEdit(nilai = {}) {
         editNik: data.nik || '',
         editAlamat: data.alamat || '',
         editNoHp: data.no_hp || '',
+        editKtaOpshid: data.no_kta || '',
         editTglLahir: data.tgl_lahir ? String(data.tgl_lahir).slice(0, 10) : '',
         editJenisKelamin: data.jenis_kelamin || '',
         editPendidikan: data.pendidikan || '',
@@ -1139,12 +1140,28 @@ function bacaFormIdentitasEdit() {
         nik: nilai('editNik').replace(/\s+/g, ''),
         alamat: nilai('editAlamat'),
         no_hp: nilai('editNoHp'),
+        no_kta: nilai('editKtaOpshid').toUpperCase(),
         tgl_lahir: nilai('editTglLahir') || null,
         jenis_kelamin: nilai('editJenisKelamin'),
         pendidikan: nilai('editPendidikan'),
         keterampilan: nilai('editKeterampilan'),
         catatan_identitas: nilai('editCatatanIdentitas')
     };
+}
+
+// Kolom no_kta baru ada setelah migrasi fase27. Simpan terpisah supaya form
+// manual tetap bisa menyimpan profil walau migrasi belum diterapkan.
+async function simpanNoKtaManual(nip, noKta) {
+    const res = await supabaseFetch(`master_relawan?nip=eq.${encodeURIComponent(nip)}`, 'PATCH', { no_kta: noKta });
+    if (res.status === 'success') return res;
+    const pesan = String(res.message || '');
+    if (/no_kta|column .* does not exist|schema cache/i.test(pesan)) {
+        return { status: 'column_missing', message: pesan };
+    }
+    if (/idx_master_relawan_no_kta_unik|duplicate key/i.test(pesan)) {
+        return { status: 'duplicate', message: 'Nomor KTA/KTM sudah dipakai personel lain.' };
+    }
+    return res;
 }
 
 // M2: Kelola relawan_penugasan setelah master disimpan
@@ -1341,6 +1358,16 @@ async function simpanEditMaster() {
 
         if (res.status === "success" || res.status === 204 || res.status === 201) {
             showToast(currentEditMode === 'add' ? `Personel berhasil ditambahkan${res.nip ? ` dengan ID ${res.nip}` : ''}.` : "Data profil berhasil diperbarui!", "success");
+            const nipKta = res.nip || currentEditNip;
+            const noKtaBaru = String(identitasBaru.no_kta || '').trim();
+            if (nipKta && noKtaBaru) {
+                const hasilKta = await simpanNoKtaManual(nipKta, noKtaBaru);
+                if (hasilKta.status === 'column_missing') {
+                    showToast('No KTA/KTM belum tersimpan: migrasi fase27 belum diterapkan di database.', 'info');
+                } else if (hasilKta.status !== 'success') {
+                    showToast('No KTA/KTM gagal disimpan: ' + (hasilKta.message || 'tidak diketahui'), 'error');
+                }
+            }
 	// M2: Kelola relawan_penugasan setelah master disimpan
 	// - Jika status = tetap + lokasi + tgl mulai: buat/perbarui baris penugasan
 	// - Jika status berubah atau lokasi berubah: tutup baris lama, buat baris baru

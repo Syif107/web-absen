@@ -66,6 +66,38 @@ test('ringkasan zona mengikuti tipe relawan yang sedang aktif', () => {
     assert.match(html, /id="ringkasanMasterGlobalLabel"/);
 });
 
+test('form manual hanya menampilkan satu Bidang / Jabatan dan identitas yang perlu', () => {
+    const html = read('master.html');
+    const start = html.indexOf('id="modalEdit"');
+    const end = html.indexOf('<!-- MODAL DETAIL PERSONEL -->');
+    assert.ok(start > 0 && end > start, 'blok modal edit harus ditemukan');
+    const form = html.slice(start, end);
+    const labels = [...form.matchAll(/<label[^>]*>([\s\S]*?)<\/label>/g)]
+        .map(match => match[1].replace(/<[^>]+>/g, '').trim());
+
+    assert.equal(labels.filter(label => label === 'Bidang / Jabatan').length, 1);
+    assert.equal(labels.includes('Keahlian / Bidang'), false);
+    assert.equal(labels.includes('Jenis Personel'), false);
+    assert.equal(labels.includes('NIK'), false);
+    assert.equal(labels.includes('Tanggal Lahir'), false);
+    assert.equal(labels.includes('Jenis Kelamin'), false);
+    assert.equal(labels.includes('Pendidikan'), false);
+    assert.equal(labels.includes('Catatan Identitas'), false);
+    assert.equal(labels.includes('Zona Asal'), false);
+    assert.equal(labels.filter(label => label === 'Zona').length, 1);
+    assert.equal(labels.filter(label => label === 'NO KTA OPSHID / KTM').length, 1);
+    assert.doesNotMatch(form, /editZonaAsalLama/);
+    assert.equal((form.match(/id="editZonaAsal"/g) || []).length, 1);
+
+    // Field lama tetap ada sebagai input tersembunyi agar data lama tidak terhapus saat edit.
+    for (const id of ['editKeterampilan', 'editKategoriPersonel', 'editJabatanKhusus', 'editAlasanKhusus', 'editNik', 'editTglLahir', 'editJenisKelamin', 'editPendidikan', 'editCatatanIdentitas']) {
+        assert.match(form, new RegExp(`id="${id}"`));
+    }
+    const js = read('js/master.js');
+    assert.match(js, /async function simpanNoKtaManual/);
+    assert.match(js, /no_kta: noKta/);
+});
+
 test('service account tidak ikut git', () => {
     const ignore = read('.gitignore');
     assert.match(ignore, /deploy\/foto-service\/service-account\.json/);

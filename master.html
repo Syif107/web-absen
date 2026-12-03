@@ -537,69 +537,46 @@
                                     <details class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/25 overflow-hidden">
                                         <summary class="cursor-pointer px-4 py-3 font-black text-slate-700 dark:text-slate-200 text-xs uppercase tracking-wide flex items-center gap-2"><i class="fa-solid fa-id-card text-slate-400"></i> Identitas Relawan <span class="text-[10px] font-bold text-slate-400 normal-case tracking-normal">(opsional)</span></summary>
                                         <div class="p-4 pt-0 space-y-3">
+                                            <div><label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Alamat</label><textarea id="editAlamat" rows="2" placeholder="Alamat domisili" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5"></textarea></div>
                                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                <div><label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Alamat</label><textarea id="editAlamat" rows="2" placeholder="Alamat domisili" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5"></textarea></div>
-                                            </div>
-                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                <div><label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Zona</label><select id="editZonaAsal" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"><option value="">Belum dipetakan</option><option value="zona_1">Zona 1 — Jawa Timur, Bali</option><option value="zona_2">Zona 2 — Jawa Tengah, DIY</option><option value="zona_3">Zona 3 — Jawa Barat, Jakarta, Banten</option><option value="zona_4">Zona 4 — Sumatera, Kalimantan</option></select></div>
                                                 <div><label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">DPD / Otonom</label><input id="editOrg" type="text" placeholder="Contoh: DPD Jombang, Cabang Otonom" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5"></div>
+                                                <div><label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">No. HP</label><input id="editNoHp" type="tel" placeholder="08xxxxxxxxxx" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5"></div>
+                                                <div><label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">NO KTA OPSHID / KTM</label><input id="editKtaOpshid" type="text" autocomplete="off" placeholder="Nomor KTA OPSHID atau KTM" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5 font-mono"></div>
+                                                <div><label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Zona</label><select id="editZonaAsal" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"><option value="">Belum dipetakan</option><option value="zona_1">Zona 1 — Jawa Timur, Bali</option><option value="zona_2">Zona 2 — Jawa Tengah, DIY</option><option value="zona_3">Zona 3 — Jawa Barat, Jakarta, Banten</option><option value="zona_4">Zona 4 — Sumatera, Kalimantan</option></select></div>
                                             </div>
                                             <div><label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Foto Diri</label><input id="editFotoDiri" type="file" accept="image/*" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5"></div>
                                         </div>
                                     </details>
                                     <div>
-                                        <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Keahlian / Bidang</label>
-                                        <input type="text" id="editKeterampilan" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all" placeholder="Contoh: las, kelistrikan, administrasi">
-                                        <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">Untuk Relawan Tetap: bidang/jabatan tugas. Untuk Relawan Temporer: keahlian umum.</p>
-                                    </div>
-                                    <div>
                                         <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Bidang / Jabatan</label>
-                                        <input type="text" id="editBidang" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all">
-                                        <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">PJ dan Admin diperlakukan sebagai istilah yang sama: PJ / Admin.</p>
-                                    </div>
-                                    <div>
-                                        <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Jenis Personel</label>
-                                        <select id="editKategoriPersonel" onchange="ubahKategoriPersonelEdit()" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-blue-500">
-                                            <option value="reguler">Reguler — mengikuti aturan kehadiran & ranking</option>
-                                            <option value="khusus">Khusus — di luar aturan kehadiran & ranking</option>
-                                        </select>
-                                    </div>
-                                    <div id="editPersonelKhususFields" class="hidden rounded-xl border border-violet-200 dark:border-violet-500/30 bg-violet-50 dark:bg-violet-500/10 p-4 space-y-3">
-                                        <div><label class="text-[10px] font-bold text-violet-600 uppercase tracking-wide block mb-1">Jabatan Khusus</label><input id="editJabatanKhusus" type="text" placeholder="Owner, Project Manager, Site Manager, Engineer..." class="w-full bg-white dark:bg-slate-700 border border-violet-200 dark:border-violet-500/30 text-sm rounded-xl px-4 py-2.5 font-semibold"></div>
-                                        <div><label class="text-[10px] font-bold text-violet-600 uppercase tracking-wide block mb-1">Alasan / Catatan Pengecualian</label><textarea id="editAlasanKhusus" rows="2" placeholder="Mengapa personel tidak mengikuti aturan kehadiran dan reward otomatis" class="w-full bg-white dark:bg-slate-700 border border-violet-200 dark:border-violet-500/30 text-sm rounded-xl px-4 py-2.5"></textarea></div>
+                                        <input type="text" id="editBidang" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all" placeholder="Contoh: PJ / Admin, Helper, Logistik">
+                                        <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">Satu kolom untuk bidang tugas sekaligus jabatan. PJ dan Admin diperlakukan sebagai istilah yang sama: PJ / Admin.</p>
                                     </div>
                                     <div>
                                         <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Kabupaten / Kota Asal</label>
                                         <input type="text" id="editDaerah" placeholder="Contoh: Jombang, Malang, Balikpapan" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all">
                                     </div>
-                                    <div>
-                                        <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Zona Asal</label>
-                                        <select id="editZonaAsalLama" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all">
-                                            <option value="">Belum dipetakan</option>
-                                            <option value="zona_1">Zona 1 — Jawa Timur, Bali</option>
-                                            <option value="zona_2">Zona 2 — Jawa Tengah, DIY</option>
-                                            <option value="zona_3">Zona 3 — Jawa Barat, Jakarta, Banten</option>
-                                            <option value="zona_4">Zona 4 — Sumatera, Kalimantan</option>
+                                    <!-- Data lama tetap disimpan saat edit, tetapi tidak ditampilkan di form manual. -->
+                                    <div class="hidden" aria-hidden="true">
+                                        <input type="text" id="editKeterampilan">
+                                        <select id="editKategoriPersonel">
+                                            <option value="reguler">Reguler</option>
+                                            <option value="khusus">Khusus</option>
                                         </select>
-                                        <p class="text-[10px] text-slate-400 mt-1">Satu klasifikasi zona untuk seluruh sistem. Kabupaten yangikenali akan dikoreksi otomatis oleh database; pilihan ini menjadi cadangan manual.</p>
+                                        <input type="text" id="editJabatanKhusus">
+                                        <textarea id="editAlasanKhusus"></textarea>
+                                        <input type="text" id="editNik">
+                                        <input type="date" id="editTglLahir">
+                                        <select id="editJenisKelamin">
+                                            <option value=""></option>
+                                            <option value="L">L</option>
+                                            <option value="P">P</option>
+                                        </select>
+                                        <input type="text" id="editPendidikan">
+                                        <textarea id="editCatatanIdentitas"></textarea>
                                     </div>
-                                    <details id="editIdentitasFields" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/25 overflow-hidden">
-                                        <summary class="cursor-pointer px-4 py-3 font-black text-slate-700 dark:text-slate-200 text-xs uppercase tracking-wide flex items-center gap-2"><i class="fa-solid fa-id-card text-slate-400"></i> Identitas Relawan <span class="text-[10px] font-bold text-slate-400 normal-case tracking-normal">(opsional)</span></summary>
-                                        <div class="p-4 pt-0 space-y-3">
-                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                <div><label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">NIK</label><input id="editNik" type="text" inputmode="numeric" maxlength="16" placeholder="16 digit, kosongkan bila belum ada" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5 font-mono"></div>
-                                                <div><label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">No. HP</label><input id="editNoHp" type="tel" placeholder="08xxxxxxxxxx" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5"></div>
-                                                <div><label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">No. KTA / Opshid</label><input id="editKtaOpshid" type="text" placeholder="16 digit, kosongkan bila belum ada" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5 font-mono"></div>
-                                                <div><label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Tanggal Lahir</label><input id="editTglLahir" type="date" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5"></div>
-                                                <div><label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Jenis Kelamin</label><select id="editJenisKelamin" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5"><option value="">Belum diisi</option><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></div>
-                                            </div>
-                                            <div><label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Pendidikan</label><input id="editPendidikan" type="text" placeholder="Contoh: SMA, D3, S1" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5"></div>
-                                            <div><label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Catatan Identitas</label><textarea id="editCatatanIdentitas" rows="2" placeholder="Catatan tambahan tentang identitas" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5"></textarea></div>
-                                        </div>
-                                    </details>
                                     <div>
-                                        <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Status Relawan</label>
-                                        <!-- Tombol sembunyikan, diganti oleh 3 card tipe di atas -->
+                                        <!-- Tipe relawan diatur lewat kartu di atas; select ini hanya menyimpan nilai. -->
                                         <select id="editStatusRelawan" class="w-full hidden">
                                             <option value="temporer">Temporer / Pendukung</option>
                                             <option value="tetap">Tetap (ditugaskan pada proyek)</option>
