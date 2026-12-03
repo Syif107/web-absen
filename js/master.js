@@ -878,19 +878,25 @@ async function deleteBulkMaster() {
 }
 
 function renderRingkasanMaster() {
-    const countZona = key => masterData.filter(row => zonaAsalEfektif(row) === key).length;
+    // Ringkasan zona mengikuti keranjang yang sedang aktif: di tampilan
+    // Relawan Tetap, angka Global/Zona 1..4 hanya menghitung tetap + pendaftar.
+    const tipe = document.getElementById('filterStatusRelawan')?.value || '';
+    const scope = tipe ? masterData.filter(row => cocokTipeRelawan(row, tipe)) : masterData;
+    const countZona = key => scope.filter(row => zonaAsalEfektif(row) === key).length;
     const values = {
-        ringkasanMasterGlobal: masterData.length,
+        ringkasanMasterGlobal: scope.length,
         ringkasanMasterZona1: countZona('zona_1'),
         ringkasanMasterZona2: countZona('zona_2'),
         ringkasanMasterZona3: countZona('zona_3'),
         ringkasanMasterZona4: countZona('zona_4'),
-        ringkasanMasterBelum: masterData.filter(row => !zonaAsalEfektif(row)).length
+        ringkasanMasterBelum: scope.filter(row => !zonaAsalEfektif(row)).length
     };
     Object.entries(values).forEach(([id, value]) => {
         const element = document.getElementById(id);
         if (element) element.textContent = Number(value).toLocaleString('id-ID');
     });
+    const caption = document.getElementById('ringkasanMasterGlobalLabel');
+    if (caption) caption.textContent = tipe === 'tetap' ? 'relawan tetap' : tipe === 'temporer' ? 'relawan temporer' : 'seluruh personel';
     perbaruiRingkasanDuplikat();
 }
 
@@ -984,6 +990,9 @@ function perbaruiKartuTipeRelawan() {
     // Import daftar ulang hanya tersedia setelah kartu "Relawan Tetap" dipilih.
     const tombolImpor = document.getElementById('btnImportDaftarUlang');
     if (tombolImpor) tombolImpor.classList.toggle('hidden', nilai !== 'tetap');
+
+    // Angka Global/Zona harus ikut keranjang yang sedang dipilih.
+    renderRingkasanMaster();
 }
 
 async function bukaHapusPermanen(nips) {

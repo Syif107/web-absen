@@ -58,6 +58,14 @@ test('pendaftar daftar ulang ikut tampil di keranjang Relawan Tetap', () => {
     assert.match(js, /PENDAFTAR/);
 });
 
+test('ringkasan zona mengikuti tipe relawan yang sedang aktif', () => {
+    const js = read('js/master.js');
+    const html = read('master.html');
+    assert.match(js, /const scope = tipe \? masterData\.filter\(row => cocokTipeRelawan\(row, tipe\)\) : masterData/);
+    assert.match(js, /ringkasanMasterGlobalLabel/);
+    assert.match(html, /id="ringkasanMasterGlobalLabel"/);
+});
+
 test('service account tidak ikut git', () => {
     const ignore = read('.gitignore');
     assert.match(ignore, /deploy\/foto-service\/service-account\.json/);
