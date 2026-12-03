@@ -70,6 +70,7 @@ Dua tempat ini belum tersambung → halaman absen selalu kosong walau master sud
 ## 5. Langkah berikutnya: Master Data Relawan Tetap
 
 **Blocker yang harus dibereskan lebih dulu (ditemukan 4 Des 2026):**
+- Rencana import data formulir (CSV/XLSX 9 kolom) + penghapusan panel Klasifikasi: lihat `TODO-IMPORT-CSV.md`.
 - fase26 dan fase27 belum diterapkan di database mana pun. UI sudah memanggil `v_personel_terpadu_v4`, `simpan_personel_v5`, dan `impor_daftar_ulang`; tanpa migrasi, master diam-diam fallback ke `v3`/`simpan_personel_v4` dan import daftar ulang pasti gagal.
 - RPC `kelola_relawan_penugasan` dipanggil `js/master.js` tetapi **tidak didefinisikan** di `db/*.sql`, jadi M2 (master → `relawan_penugasan`) tidak akan pernah membuat baris penugasan.
 - `js/absen-temporer.js` masih meminta `v_penugasan_relawan_tetap?status=eq.temporer`, padahal view itu hanya berisi `status_relawan = 'tetap'` → hasil selalu kosong.
