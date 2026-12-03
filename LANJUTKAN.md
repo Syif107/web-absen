@@ -8,16 +8,17 @@ Dokumen rencana besar: `RENCANA-PEMBAHARUAN.md` (7 tahap). Aturan wajib: `AGENTS
 ## 1. Kondisi repo
 
 - Repo lokal: `/home/depai77/web-absen`
-- Branch kerja: `fitur/tahap1-2-relawan-tetap` (BUKAN main)
-- Commit lokal: `44b1345` — belum dipush, belum PR, belum merge
-- Perubahan belum di-commit: `login.html` (ubah teks subjudul, tidak terkait pekerjaan ini)
-- Produksi `https://absen.kaseban.my.id` masih menjalankan versi lama (auto-deploy hanya dari `main`)
+- Branch kerja: `fitur/menu-berkelompok` (dibuat dari `fitur/daftar-ulang-relawan-tetap` @ `2d2fc90`)
+- `main` / origin: `9c1037f` — produksi hanya auto-deploy dari `main`
+- Branch kerja **belum dipush**, belum PR, belum merge
+- Snapshot pemulihan navbar: branch `rescue/menu-grouping-20261203` (stash dangling `5a408cf`, 3 Des 16:03)
+- Produksi `https://absen.kaseban.my.id` masih menjalankan `main` (versi lama)
 
-File yang berubah di commit itu:
-- `db/fase25_relawan_tetap_lengkap.sql` (baru)
-- `js/absen-tetap.js` (ditulis ulang: mockup → database)
-- `absen-tetap.html` (filter tanggal, input jam masuk/keluar, tombol simpan semua)
-- `RENCANA-PEMBAHARUAN.md` (baru)
+Status migrasi di produksi (hasil probe read-only, 4 Des 2026):
+- fase25: sudah ada (kolom identitas + `absen_relawan_tetap` + RPC `simpan_absen_tetap`)
+- fase26: **belum** — `v_personel_terpadu_v4` dan RPC `simpan_personel_v5` tidak ada (404 PGRST205/PGRST202)
+- fase27: **belum** — kolom `status_pendaftaran`, `no_kta`, `foto_url`, `foto_path` tidak ada
+
 
 ---
 
@@ -46,8 +47,14 @@ Data produksi saat ini: master_relawan 1.922 | log_absensi 9.497 | relawan_penug
 
 **Uji yang sudah lulus (jangan diulang tanpa alasan):**
 - 22/22 uji di PostgreSQL 17 lokal (embedded): migrasi, idempotensi, upsert, RLS koordinator vs admin, constraint status & jam
-- `npm test` 44/44 lulus
+- `npm test` 60/60 lulus (4 Des 2026)
 - Cek silang id HTML ↔ JS: tidak ada yang hilang
+
+**Menu navigasi terkelompok (dipulihkan 4 Des 2026):**
+- `injectFeatureNavigation()` di `js/app.js` sekarang menjadi sumber tunggal menu: sidebar dibangun ulang jadi 5 seksi (Dashboard & Ringkasan, Pencatatan & Absensi, Master Data & Personel, Laporan & Analitik, Bantuan) dan mobile bottom nav 8 item.
+- Markup statis lama dibersihkan di `absen-tetap.html`, `dashboard-tetap.html`, `dashboard-temporer.html`, `dashboard-gabungan.html`; tautan "Dashboard Gabungan" dan halaman `absen-temporer.html` tidak lagi muncul di menu.
+- Asal perubahan: stash dangling `5a408cf`/`c6c3161` ("menu grouping") yang dibuat 3 Des 16:03 lalu hilang karena `reset --hard`; disimpan di branch `rescue/menu-grouping-20261203`.
+
 
 ---
 
@@ -61,6 +68,11 @@ Dua tempat ini belum tersambung → halaman absen selalu kosong walau master sud
 ---
 
 ## 5. Langkah berikutnya: Master Data Relawan Tetap
+
+**Blocker yang harus dibereskan lebih dulu (ditemukan 4 Des 2026):**
+- fase26 dan fase27 belum diterapkan di database mana pun. UI sudah memanggil `v_personel_terpadu_v4`, `simpan_personel_v5`, dan `impor_daftar_ulang`; tanpa migrasi, master diam-diam fallback ke `v3`/`simpan_personel_v4` dan import daftar ulang pasti gagal.
+- RPC `kelola_relawan_penugasan` dipanggil `js/master.js` tetapi **tidak didefinisikan** di `db/*.sql`, jadi M2 (master → `relawan_penugasan`) tidak akan pernah membuat baris penugasan.
+- `js/absen-temporer.js` masih meminta `v_penugasan_relawan_tetap?status=eq.temporer`, padahal view itu hanya berisi `status_relawan = 'tetap'` → hasil selalu kosong.
 
 - **M1. Form identitas** — tambahkan 8 field fase25 ke form edit master (`master.html` + `js/master.js`), termasuk tampil di tabel.
 - **M2. Sambungkan ke penugasan** — saat status = tetap dan lokasi + tanggal mulai diisi: buat baris `relawan_penugasan`; bila pindah lokasi, tutup baris lama (`tgl_selesai`) dan buat baris baru. Riwayat tidak boleh ditimpa.

@@ -253,5 +253,12 @@ terkait sudah dihapus dari repo ini. Jangan menambahkannya kembali di sini.
 
 ## Status
 
-Semua tahap: **belum dimulai**.
-Tahap berikutnya yang diusulkan: **Tahap 0**, menunggu diskusi dan persetujuan pemilik proyek.
+Status per 4 Des 2026:
+- **Tahap 0**: sebagian (database dev belum permanen; preview masih menulis ke produksi).
+- **Tahap 1**: selesai di repo, fase25 sudah di produksi; fase26 baru berupa file migrasi (belum diterapkan).
+- **Tahap 2**: halaman absen tetap sudah tersambung fase25, tetapi `relawan_penugasan` masih 0 baris dan RPC `kelola_relawan_penugasan` belum ada — jadi belum bisa dipakai nyata.
+- **Tahap 3**: belum; `absen-temporer.html` masih ada tetapi query-nya salah (meminta `status=eq.temporer` dari view yang hanya berisi tetap).
+- **Tahap 4**: belum.
+- Navigasi: menu sidebar sekarang terkelompok 5 seksi lewat `injectFeatureNavigation()` di `js/app.js`.
+- Tahap berikutnya yang diusulkan: menerapkan fase26 + fase27 setelah backup/uji restore, lalu RPC penugasan.
+

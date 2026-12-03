@@ -86,44 +86,99 @@ function logoutSystem() {
 }
 
 // ==========================================
-// 5A. NAVIGASI FITUR PERINGKAT & SERAGAM
-//     Disuntikkan terpusat agar seluruh halaman lama mendapat menu baru.
+// 5A. NAVIGASI TERKELOMPOK (SUB-NAVBAR)
+//     Disuntikkan terpusat agar semua halaman memakai satu struktur menu:
+//     kategori (judul seksi) + tautan. Sumber tunggal = fungsi ini, bukan
+//     markup statis di tiap halaman.
 // ==========================================
 function injectFeatureNavigation() {
     const current = (window.location.pathname.split('/').pop() || 'index.html').toLowerCase();
     const desktopNav = document.querySelector('#sidebar nav');
-    const panduanLink = desktopNav?.querySelector('a[href="panduan.html"]');
-    const statistikLink = desktopNav?.querySelector('a[href="statistik.html"]');
-    const links = [
-        { href: 'laporan.html', icon: 'fa-file-lines', label: 'Laporan Periode', mobileLabel: 'Laporan' },
-        { href: 'peringkat.html', icon: 'fa-ranking-star', label: 'Peringkat & Reward', mobileLabel: 'Ranking' },
-        { href: 'seragam.html', icon: 'fa-shirt', label: 'Kontrol Seragam', mobileLabel: 'Seragam', adminOnly: true }
+    if (!desktopNav) return;
+
+    const categories = [
+        {
+            title: 'Dashboard & Ringkasan',
+            items: [
+                { href: 'index.html', icon: 'fa-chart-pie', label: 'Executive Dashboard' },
+                { href: 'dashboard-tetap.html', icon: 'fa-house-user', label: 'Dashboard Tetap' },
+                { href: 'dashboard-temporer.html', icon: 'fa-user-clock', label: 'Dashboard Temporer' }
+            ]
+        },
+        {
+            title: 'Pencatatan & Absensi',
+            items: [
+                { href: 'input.html', icon: 'fa-users-viewfinder', label: 'Absen Relawan Temporer' },
+                { href: 'absen-tetap.html', icon: 'fa-clipboard-user', label: 'Absen Relawan Tetap' }
+            ]
+        },
+        {
+            title: 'Master Data & Personel',
+            items: [
+                { href: 'master.html', icon: 'fa-database', label: 'Master Data Relawan' },
+                { href: 'klasifikasi-relawan.html', icon: 'fa-tags', label: 'Klasifikasi Relawan' },
+                { href: 'seragam.html', icon: 'fa-shirt', label: 'Kontrol Seragam', adminOnly: true }
+            ]
+        },
+        {
+            title: 'Laporan & Analitik',
+            items: [
+                { href: 'riwayat.html', icon: 'fa-clock-rotate-left', label: 'Riwayat Absen' },
+                { href: 'kalender.html', icon: 'fa-calendar-days', label: 'Kalender Absen' },
+                { href: 'laporan.html', icon: 'fa-file-lines', label: 'Laporan Periode' },
+                { href: 'statistik.html', icon: 'fa-chart-column', label: 'Statistik' },
+                { href: 'peringkat.html', icon: 'fa-ranking-star', label: 'Peringkat & Reward' }
+            ]
+        },
+        {
+            title: 'Bantuan',
+            items: [
+                { href: 'panduan.html', icon: 'fa-book-open', label: 'Panduan' }
+            ]
+        }
     ];
 
-    if (desktopNav && panduanLink) {
-        links.forEach(item => {
-            if (desktopNav.querySelector(`a[href="${item.href}"]`)) return;
+    desktopNav.innerHTML = '';
+    categories.forEach((cat, catIdx) => {
+        const header = document.createElement('div');
+        header.className = 'nav-section-title' + (catIdx === 0 ? ' nav-section-title-first' : '');
+        header.textContent = cat.title;
+        desktopNav.appendChild(header);
+
+        cat.items.forEach(item => {
             const active = current === item.href;
             const anchor = document.createElement('a');
             anchor.href = item.href;
             anchor.className = `nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors text-left ${active ? 'bg-indigo-50 dark:bg-indigo-500/10 text-primary' : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}${item.adminOnly ? ' admin-only' : ''}`;
             anchor.innerHTML = `<i class="fa-solid ${item.icon} w-6 text-center nav-icon"></i><span class="sidebar-text">${item.label}</span>`;
-            desktopNav.insertBefore(anchor, item.href === 'laporan.html' && statistikLink ? statistikLink : panduanLink);
+            desktopNav.appendChild(anchor);
         });
-    }
+    });
 
     const mobileNav = document.querySelector('.mobile-bottom-nav');
-    const mobilePanduan = mobileNav?.querySelector('a[href="panduan.html"]');
-    const mobileStatistik = mobileNav?.querySelector('a[href="statistik.html"]');
-    if (mobileNav && mobilePanduan) {
-        links.forEach(item => {
-            if (mobileNav.querySelector(`a[href="${item.href}"]`)) return;
+    if (mobileNav) {
+        const mobileLinks = [
+            { href: 'index.html', icon: 'fa-chart-pie', label: 'Dashboard' },
+            { href: 'input.html', icon: 'fa-users-viewfinder', label: 'Input' },
+            { href: 'riwayat.html', icon: 'fa-clipboard-list', label: 'Riwayat' },
+            { href: 'kalender.html', icon: 'fa-calendar-days', label: 'Kalender' },
+            { href: 'master.html', icon: 'fa-database', label: 'Master' },
+            { href: 'laporan.html', icon: 'fa-file-lines', label: 'Laporan' },
+            { href: 'peringkat.html', icon: 'fa-ranking-star', label: 'Ranking' },
+            { href: 'seragam.html', icon: 'fa-shirt', label: 'Seragam', adminOnly: true }
+        ];
+        const existingAdmin = mobileNav.querySelector('a.admin-only');
+        mobileNav.innerHTML = '';
+        mobileLinks.forEach(item => {
             const anchor = document.createElement('a');
             anchor.href = item.href;
             anchor.className = `mobile-nav-item${current === item.href ? ' active' : ''}${item.adminOnly ? ' admin-only' : ''}`;
-            anchor.innerHTML = `<i class="fa-solid ${item.icon}"></i><span>${item.mobileLabel || item.label}</span>`;
-            mobileNav.insertBefore(anchor, item.href === 'laporan.html' && mobileStatistik ? mobileStatistik : mobilePanduan);
+            anchor.innerHTML = `<i class="fa-solid ${item.icon}"></i><span>${item.label}</span>`;
+            mobileNav.appendChild(anchor);
         });
+        if (existingAdmin && !mobileLinks.some(item => item.adminOnly)) {
+            mobileNav.appendChild(existingAdmin);
+        }
     }
 }
 
