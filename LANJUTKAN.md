@@ -1,6 +1,6 @@
 # LANJUTKAN — status kerja & langkah berikutnya
 
-Terakhir diperbarui: 1 Des 2026, sesi kerja Tahap 1–2.
+Terakhir diperbarui: 4 Des 2026, 01.03 (lihat `CATATAN-UPDATE.md` untuk log per sesi).
 Dokumen rencana besar: `RENCANA-PEMBAHARUAN.md` (7 tahap). Aturan wajib: `AGENTS.md`.
 
 ---
