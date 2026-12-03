@@ -85,6 +85,23 @@ services:
       timeout: 5s
       retries: 10
 
+  foto:
+    build: ./foto-service
+    container_name: relawansync-foto
+    restart: unless-stopped
+    depends_on:
+      - rest
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      ANON_KEY: ${ANON_KEY}
+      REST_URL: http://rest:3000
+      FOTO_DIR: /srv/foto
+      GOOGLE_SERVICE_ACCOUNT_FILE: /app/service-account.json
+      TZ: ${TZ:-Asia/Jakarta}
+    volumes:
+      - foto_data:/srv/foto
+      - ${FOTO_SERVICE_ACCOUNT_PATH:-./foto-service/service-account.json}:/app/service-account.json:ro
+
   caddy:
     image: ${CADDY_IMAGE:-caddy:2-alpine}
     container_name: relawansync-caddy
@@ -92,6 +109,7 @@ services:
     depends_on:
       - auth
       - rest
+      - foto
     environment:
       CORS_ORIGIN: ${CORS_ORIGIN:-*}
       TZ: ${TZ:-Asia/Jakarta}
@@ -111,3 +129,4 @@ volumes:
   db_config:
   caddy_data:
   caddy_config:
+  foto_data:

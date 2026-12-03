@@ -96,6 +96,9 @@
                 <button onclick="bukaModalImportCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-lg transition-colors shadow-sm flex items-center gap-1.5 whitespace-nowrap">
                     <i class="fa-solid fa-file-import"></i> Import CSV
                 </button>
+                <button id="btnImportDaftarUlang" onclick="bukaModalImportDaftarUlang()" class="hidden bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-3 py-2 rounded-lg transition-colors shadow-sm flex items-center gap-1.5 whitespace-nowrap" title="Hanya tersedia pada Data Relawan Tetap">
+                    <i class="fa-solid fa-user-check"></i> Import Daftar Ulang
+                </button>
                 <details class="relative">
                     <summary class="list-none cursor-pointer bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold px-3 py-2 rounded-lg transition-colors shadow-sm flex items-center gap-1.5 whitespace-nowrap" title="Ekspor data sesuai filter"><i class="fa-solid fa-file-export"></i> Ekspor <i class="fa-solid fa-chevron-down text-[9px] opacity-70"></i></summary>
                     <div class="absolute right-0 top-full mt-2 z-50 min-w-40 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-1.5 shadow-xl">
@@ -536,7 +539,6 @@
                                         <div class="p-4 pt-0 space-y-3">
                                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                                 <div><label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Alamat</label><textarea id="editAlamat" rows="2" placeholder="Alamat domisili" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5"></textarea></div>
-                                                <div><label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">No. HP</label><input id="editNoHp" type="tel" placeholder="08xxxxxxxxxx" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5"></div>
                                             </div>
                                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                                 <div><label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Zona</label><select id="editZonaAsal" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"><option value="">Belum dipetakan</option><option value="zona_1">Zona 1 — Jawa Timur, Bali</option><option value="zona_2">Zona 2 — Jawa Tengah, DIY</option><option value="zona_3">Zona 3 — Jawa Barat, Jakarta, Banten</option><option value="zona_4">Zona 4 — Sumatera, Kalimantan</option></select></div>
@@ -732,6 +734,85 @@
                         <button onclick="tutupModalImportCSV()" class="text-sm bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-600 font-bold px-5 py-2.5 rounded-xl transition-colors shadow-sm">Tutup</button>
                         <button id="btnSubmitImport" onclick="submitImportCSV()" class="text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-2.5 rounded-xl transition-colors shadow-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
                             <i class="fa-solid fa-cloud-arrow-up"></i> Import ke Database
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- IMPORT DAFTAR ULANG (hanya untuk Data Relawan Tetap) -->
+        <div id="modalImportDaftarUlang" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex flex-col items-center justify-center backdrop-blur-sm p-4 sm:p-8 transition-opacity">
+            <div class="bg-white dark:bg-slate-800 w-full max-w-5xl rounded-2xl shadow-2xl flex flex-col modal-scale-in h-[88vh] border border-slate-200 dark:border-slate-700/50">
+                <div class="p-5 border-b border-slate-100 dark:border-slate-700/50 flex justify-between items-center bg-teal-50 dark:bg-teal-500/10 rounded-t-2xl shrink-0">
+                    <div>
+                        <h3 class="font-black text-xl text-teal-700 dark:text-teal-400"><i class="fa-solid fa-user-check mr-2"></i>Import Daftar Ulang Relawan Tetap</h3>
+                        <p class="text-xs text-teal-600 dark:text-teal-400/70 font-medium mt-1">Data masuk sebagai pendaftar. Penugasan (lokasi &amp; tanggal mulai) diisi kemudian lewat Penugasan Massal.</p>
+                    </div>
+                    <button onclick="tutupModalImportDaftarUlang()" class="w-10 h-10 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-400 hover:text-red-500 hover:border-red-200 shadow-sm transition-all flex items-center justify-center">
+                        <i class="fa-solid fa-xmark text-xl"></i>
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-auto bg-white dark:bg-slate-800 p-5 custom-scroll">
+                    <div id="duStepUpload">
+                        <div class="border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-xl p-8 text-center hover:border-teal-400 dark:hover:border-teal-500 transition-colors cursor-pointer" onclick="document.getElementById('fileDaftarUlang').click()">
+                            <i class="fa-solid fa-cloud-arrow-up text-4xl text-slate-300 dark:text-slate-500 mb-3"></i>
+                            <p class="text-sm font-bold text-slate-600 dark:text-slate-300">Pilih file .csv atau .xlsx hasil pilahan formulir</p>
+                            <p class="text-xs text-slate-400 mt-1">Atau tempel baris dari spreadsheet di kolom di bawah</p>
+                            <input type="file" id="fileDaftarUlang" accept=".csv,.xlsx" onchange="handleFileDaftarUlang(event)" class="hidden">
+                        </div>
+                        <div class="mt-4">
+                            <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-2">Tempel data dari Sheet (dipisah tab/koma)</label>
+                            <textarea id="tempelDaftarUlang" rows="6" placeholder="NAMA	ALAMAT	ZONA	DPD/OTONOM	NO HANDPHONE	NO KTA/KTM	KEAHLIAN	LINK FOTO" class="w-full bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-xs rounded-xl px-4 py-3 font-mono outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500"></textarea>
+                            <button onclick="parseTempelDaftarUlang()" class="mt-2 text-xs bg-slate-700 hover:bg-slate-800 text-white font-bold px-4 py-2 rounded-lg"><i class="fa-solid fa-magic mr-1"></i> Baca Data yang Ditempel</button>
+                        </div>
+                        <div class="mt-4 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 p-4 rounded-xl">
+                            <p class="text-xs font-bold text-blue-700 dark:text-blue-400 mb-2"><i class="fa-solid fa-circle-info mr-1"></i> Kolom yang dikenali (urutan bebas, header boleh bahasa Indonesia/Inggris):</p>
+                            <p class="text-[11px] text-blue-600 dark:text-blue-400/70 font-mono">NAMA, ALAMAT, ZONA, DPD/OTONOM, NO_HANDPHONE, NO_KTA, KEAHLIAN, FOTO_URL</p>
+                            <p class="text-[11px] text-blue-600 dark:text-blue-400/70 mt-2">Nomor KTA dan KTM memakai satu kolom yang sama. Link foto boleh hyperlink sel.</p>
+                        </div>
+                    </div>
+
+                    <div id="duStepPreview" class="hidden">
+                        <div class="flex justify-between items-center mb-4">
+                            <div>
+                                <h4 class="font-bold text-slate-800 dark:text-slate-100"><i class="fa-solid fa-table mr-1 text-teal-500"></i> Pratinjau Data</h4>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1" id="duInfo">0 data ditemukan</p>
+                            </div>
+                            <button onclick="resetImportDaftarUlang()" class="text-sm bg-white dark:bg-slate-700 text-red-600 dark:text-red-400 font-bold hover:bg-red-50 dark:hover:bg-red-500/10 px-4 py-2 rounded-xl border border-red-200 dark:border-red-500/20 transition-colors shadow-sm">
+                                <i class="fa-solid fa-rotate-left mr-1"></i> Batal &amp; Ulangi
+                            </button>
+                        </div>
+                        <div class="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden mb-4 shadow-sm">
+                            <div class="max-h-[48vh] overflow-auto custom-scroll">
+                                <table class="w-full text-left text-sm whitespace-nowrap min-w-max">
+                                    <thead class="bg-slate-100 dark:bg-slate-700/50 text-slate-600 dark:text-slate-300 font-bold sticky top-0 shadow-sm z-10 border-b border-slate-200 dark:border-slate-600">
+                                        <tr>
+                                            <th class="px-3 py-3 text-xs">No</th>
+                                            <th class="px-3 py-3 text-xs">Nama</th>
+                                            <th class="px-3 py-3 text-xs">Alamat</th>
+                                            <th class="px-3 py-3 text-xs">Zona</th>
+                                            <th class="px-3 py-3 text-xs">DPD/Otonom</th>
+                                            <th class="px-3 py-3 text-xs">No. HP</th>
+                                            <th class="px-3 py-3 text-xs">No. KTA/KTM</th>
+                                            <th class="px-3 py-3 text-xs">Keahlian</th>
+                                            <th class="px-3 py-3 text-xs">Foto</th>
+                                            <th class="px-3 py-3 text-xs">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="duPreviewBody" class="divide-y divide-slate-100 dark:divide-slate-700/50"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-4 border-t border-slate-100 dark:border-slate-700/50 bg-slate-50 dark:bg-slate-700/30 rounded-b-2xl flex justify-between items-center shrink-0">
+                    <span class="text-xs font-bold text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600" id="duTotalInfo">Belum ada data</span>
+                    <div class="flex gap-2">
+                        <button onclick="tutupModalImportDaftarUlang()" class="text-sm bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-600 font-bold px-5 py-2.5 rounded-xl transition-colors shadow-sm">Tutup</button>
+                        <button id="btnSubmitDaftarUlang" onclick="submitImportDaftarUlang()" class="text-sm bg-teal-600 hover:bg-teal-700 text-white font-bold px-6 py-2.5 rounded-xl transition-colors shadow-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                            <i class="fa-solid fa-cloud-arrow-up"></i> Simpan ke Master Data
                         </button>
                     </div>
                 </div>

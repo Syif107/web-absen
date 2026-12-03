@@ -47,6 +47,11 @@
 			reverse_proxy auth:9999
 		}
 
+		# Foto daftar ulang: unduh (POST) dan sajikan (GET) lewat layanan foto.
+		handle /foto/* {
+			reverse_proxy foto:8081
+		}
+
 		# Frontend statis ditempatkan di direktori terpisah agar deploy/.env,
 		# dump database, dan source administrasi tidak pernah ikut tersaji.
 		handle {

@@ -284,13 +284,13 @@ function terapkanFilterDanPaginasi() {
         const zona = zonaAsalEfektif(r);
         const cocokZona = !zonaFilter || (zonaFilter === 'belum' ? !zona : zona === zonaFilter);
         const cocokJenis = !jenisFilter || (r.kategori_personel || 'reguler') === jenisFilter;
-        const cocokStatusRelawan = !statusRelawanFilter || (r.status_relawan || 'temporer') === statusRelawanFilter;
+        const cocokStatusRelawan = !statusRelawanFilter || cocokTipeRelawan(r, statusRelawanFilter);
         const cocokKata = !keyword || [
             r.nama, r.nip, r.asal_organisasi, r.asal_daerah, r.kabupaten_normalisasi,
             r.jabatan, r.jabatan_khusus, zona,
             LABEL_ZONA_MASTER[zona], r.ukuran_atasan_efektif, r.ukuran_bawahan_efektif,
             r.status_seragam, r.status_proses, r.status_penguasaan,
-            r.status_relawan, r.nik, r.no_hp, r.pendidikan, r.keterampilan,
+            r.status_relawan, r.status_pendaftaran, r.no_kta, r.nik, r.no_hp, r.pendidikan, r.keterampilan,
             r.lokasi_tugas, r.penugasan_lokasi, r.pj_proyek, r.penugasan_pj
         ].some(value => String(value || '').toLowerCase().includes(keyword));
         return cocokZona && cocokJenis && cocokStatusRelawan && cocokKata;
@@ -338,6 +338,25 @@ function periodeTugasEfektif(row) {
 
 function pjProyekEfektif(row) {
     return String(row?.penugasan_pj || row?.pj_proyek || '').trim();
+}
+
+// Pendaftar daftar ulang belum berstatus 'tetap' di database (karena belum
+// punya lokasi/tanggal tugas), tetapi harus tampil di keranjang Relawan Tetap.
+function statusRelawanEfektif(row) {
+    if (String(row?.status_relawan || 'temporer') === 'tetap') return 'tetap';
+    if (String(row?.status_pendaftaran || '') === 'daftar_ulang') return 'daftar_ulang';
+    return 'temporer';
+}
+
+function cocokTipeRelawan(row, tipe) {
+    const status = statusRelawanEfektif(row);
+    if (tipe === 'tetap') return status === 'tetap' || status === 'daftar_ulang';
+    if (tipe === 'temporer') return status === 'temporer';
+    return true;
+}
+
+function labelStatusRelawan(row) {
+    return { tetap: 'Tetap', daftar_ulang: 'Pendaftar Daftar Ulang', temporer: 'Temporer' }[statusRelawanEfektif(row)];
 }
 
 function selTugasTambahan(r) {
@@ -393,6 +412,12 @@ function renderTabelMaster(data) {
         const daerahTampil = escapeHTML(r.kabupaten_normalisasi || r.asal_daerah || 'Belum diisi');
         const ukuranTampil = escapeHTML(`${r.ukuran_atasan_efektif || r.ukuran_seragam || '-'} / ${r.ukuran_bawahan_efektif || r.ukuran_bawahan_seragam || '-'}`);
         const labelZona = LABEL_ZONA_MASTER[zonaEfektif] || 'Zona belum diisi';
+        const statusEfektif = statusRelawanEfektif(r);
+        const badgeStatus = statusEfektif === 'tetap'
+            ? '<span class="inline-flex px-2 py-1 rounded-md text-xs font-bold border border-emerald-200 bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">TETAP</span>'
+            : statusEfektif === 'daftar_ulang'
+                ? '<span class="inline-flex px-2 py-1 rounded-md text-xs font-bold border border-teal-200 bg-teal-100 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300" title="Sudah daftar ulang, belum ditugaskan">PENDAFTAR</span>'
+                : '<span class="inline-flex px-2 py-1 rounded-md text-xs font-bold border border-slate-200 bg-slate-100 text-slate-700 dark:bg-slate-700/15 dark:text-slate-300">TEMPORER</span>';
 
         html += `
             <tr class="hover:bg-indigo-50/50 transition-colors">
@@ -403,7 +428,7 @@ function renderTabelMaster(data) {
                 <td class="px-5 py-3 font-mono text-xs text-slate-500">${nipTampil}</td>
                 <td class="px-5 py-3 font-bold text-slate-800">${namaTampil}${r.kategori_personel === 'khusus' ? `<span class="ml-2 inline-flex px-2 py-0.5 rounded-full text-[9px] font-black bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300" title="Tidak ikut ranking dan syarat kehadiran otomatis">KHUSUS</span><p class="text-[10px] text-violet-600 mt-1">${escapeHTML(r.jabatan_khusus || normalisasiJabatanMaster(r.jabatan) || 'Personel khusus')}</p>` : ''}</td>
                 <td class="px-5 py-3 text-slate-600 font-medium">${orgTampil}</td>
-                <td class="px-5 py-3 text-center"><span class="inline-flex px-2 py-1 rounded-md text-xs font-bold border border-slate-200 ${r.status_relawan === 'tetap' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-700 dark:bg-slate-700/15 dark:text-slate-300'}">${escapeHTML(r.status_relawan === 'tetap' ? 'TETAP' : 'TEMPORER')}</span></td>
+                <td class="px-5 py-3 text-center">${badgeStatus}</td>
                 <td class="px-5 py-3 text-slate-600 font-medium"><span class="bg-slate-100 px-2 py-1 rounded-md text-xs font-bold border border-slate-200">${bidangTampil}</span></td>
                 <td class="px-5 py-3"><span class="inline-flex px-2 py-1 rounded-full text-[10px] font-black ${zonaEfektif ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'}">${escapeHTML(labelZona)}</span><p class="text-[10px] text-slate-400 mt-1">${daerahTampil}</p></td>${selTugasTambahan(r)}
                 <td class="px-5 py-3 text-center"><p class="font-black text-slate-700">${Number(r.total_hari || 0).toLocaleString('id-ID')} hari</p><p class="text-[10px] text-slate-400">${Number(r.total_sesi || 0).toLocaleString('id-ID')} sesi • ${Number(r.jumlah_proyek || 0)} proyek</p></td>
@@ -941,7 +966,7 @@ function perbaruiKartuTipeRelawan() {
         if (kartu) kartu.setAttribute('aria-pressed', String(aktif === tipe));
     });
 
-    const jumlah = tipe => masterData.filter(row => (row.status_relawan || 'temporer') === tipe).length;
+    const jumlah = tipe => masterData.filter(row => cocokTipeRelawan(row, tipe)).length;
     const values = {
         ringkasanRelawanSemua: masterData.length,
         ringkasanRelawanTetap: jumlah('tetap'),
@@ -955,6 +980,10 @@ function perbaruiKartuTipeRelawan() {
     const label = { '': 'Seluruh Relawan', tetap: 'Data Relawan Tetap', temporer: 'Data Relawan Temporer' }[nilai] || 'Seluruh Relawan';
     const labelAktif = document.getElementById('labelDataAktif');
     if (labelAktif) labelAktif.textContent = label;
+
+    // Import daftar ulang hanya tersedia setelah kartu "Relawan Tetap" dipilih.
+    const tombolImpor = document.getElementById('btnImportDaftarUlang');
+    if (tombolImpor) tombolImpor.classList.toggle('hidden', nilai !== 'tetap');
 }
 
 async function bukaHapusPermanen(nips) {
@@ -2000,7 +2029,7 @@ function renderDetailPersonel() {
             <div class="rounded-xl bg-slate-50 dark:bg-slate-700/50 p-3"><p class="text-[10px] uppercase font-black text-slate-400">Pertama Hadir</p><p class="font-black mt-1">${formatTanggalMaster(p.hadir_pertama)}</p></div>
             <div class="rounded-xl bg-slate-50 dark:bg-slate-700/50 p-3"><p class="text-[10px] uppercase font-black text-slate-400">Terakhir Hadir</p><p class="font-black mt-1">${formatTanggalMaster(p.hadir_terakhir)}</p></div>
         </section>
-        <section class="rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-5"><h4 class="font-black mb-2">Profil Terpadu</h4><div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2 text-sm"><p><span class="text-slate-400">ID:</span> <b>${escapeHTML(p.nip || '-')}</b></p><p><span class="text-slate-400">Jenis:</span> <b>${escapeHTML(p.jenis_personel_label || 'Reguler')}</b></p><p><span class="text-slate-400">Jabatan:</span> <b>${escapeHTML(p.jabatan_khusus || p.jabatan || '-')}</b></p><p><span class="text-slate-400">Organisasi:</span> <b>${escapeHTML(p.asal_organisasi || '-')}</b></p><p><span class="text-slate-400">Kabupaten/Kota:</span> <b>${escapeHTML(p.kabupaten_normalisasi || p.asal_daerah || '-')}</b></p><p><span class="text-slate-400">Zona:</span> <b>${escapeHTML(p.zona_label || LABEL_ZONA_MASTER[p.zona_asal] || 'Belum diisi')}</b></p><p><span class="text-slate-400">Ukuran atasan/bawahan:</span> <b>${escapeHTML(`${p.ukuran_atasan_efektif || '-'} / ${p.ukuran_bawahan_efektif || '-'}`)}</b></p><p><span class="text-slate-400">Status seragam:</span> <b>${escapeHTML(p.status_seragam || 'Belum tercatat')}</b></p><p><span class="text-slate-400">Persentase:</span> <b>${Number(p.persentase_hari || 0).toFixed(1)}%</b></p><p><span class="text-slate-400">NIK:</span> <b>${escapeHTML(identitas.nik || '-')}</b></p><p><span class="text-slate-400">No. HP:</span> <b>${escapeHTML(identitas.no_hp || '-')}</b></p><p><span class="text-slate-400">Tgl lahir / JK:</span> <b>${escapeHTML(`${identitas.tgl_lahir ? formatTanggalMaster(identitas.tgl_lahir) : '-'} / ${identitas.jenis_kelamin || '-'}`)}</b></p><p><span class="text-slate-400">Pendidikan:</span> <b>${escapeHTML(identitas.pendidikan || '-')}</b></p><p><span class="text-slate-400">Status relawan:</span> <b>${escapeHTML(p.status_relawan === 'tetap' ? 'Tetap' : 'Temporer')}</b></p><p><span class="text-slate-400">Lokasi tugas:</span> <b>${escapeHTML(lokasiTugasEfektif(identitas) || '-')}</b></p><p><span class="text-slate-400">Periode tugas:</span> <b>${escapeHTML(periodeTugasEfektif(identitas) || '-')}</b></p><p><span class="text-slate-400">PJ proyek:</span> <b>${escapeHTML(pjProyekEfektif(identitas) || '-')}</b></p></div></section>
+        <section class="rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-5"><h4 class="font-black mb-2">Profil Terpadu</h4><div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2 text-sm"><p><span class="text-slate-400">ID:</span> <b>${escapeHTML(p.nip || '-')}</b></p><p><span class="text-slate-400">Jenis:</span> <b>${escapeHTML(p.jenis_personel_label || 'Reguler')}</b></p><p><span class="text-slate-400">Jabatan:</span> <b>${escapeHTML(p.jabatan_khusus || p.jabatan || '-')}</b></p><p><span class="text-slate-400">Organisasi:</span> <b>${escapeHTML(p.asal_organisasi || '-')}</b></p><p><span class="text-slate-400">Kabupaten/Kota:</span> <b>${escapeHTML(p.kabupaten_normalisasi || p.asal_daerah || '-')}</b></p><p><span class="text-slate-400">Zona:</span> <b>${escapeHTML(p.zona_label || LABEL_ZONA_MASTER[p.zona_asal] || 'Belum diisi')}</b></p><p><span class="text-slate-400">Ukuran atasan/bawahan:</span> <b>${escapeHTML(`${p.ukuran_atasan_efektif || '-'} / ${p.ukuran_bawahan_efektif || '-'}`)}</b></p><p><span class="text-slate-400">Status seragam:</span> <b>${escapeHTML(p.status_seragam || 'Belum tercatat')}</b></p><p><span class="text-slate-400">Persentase:</span> <b>${Number(p.persentase_hari || 0).toFixed(1)}%</b></p><p><span class="text-slate-400">NIK:</span> <b>${escapeHTML(identitas.nik || '-')}</b></p><p><span class="text-slate-400">No. HP:</span> <b>${escapeHTML(identitas.no_hp || '-')}</b></p><p><span class="text-slate-400">Tgl lahir / JK:</span> <b>${escapeHTML(`${identitas.tgl_lahir ? formatTanggalMaster(identitas.tgl_lahir) : '-'} / ${identitas.jenis_kelamin || '-'}`)}</b></p><p><span class="text-slate-400">Pendidikan:</span> <b>${escapeHTML(identitas.pendidikan || '-')}</b></p><p><span class="text-slate-400">Status relawan:</span> <b>${escapeHTML(labelStatusRelawan(p))}</b></p><p><span class="text-slate-400">Lokasi tugas:</span> <b>${escapeHTML(lokasiTugasEfektif(identitas) || '-')}</b></p><p><span class="text-slate-400">Periode tugas:</span> <b>${escapeHTML(periodeTugasEfektif(identitas) || '-')}</b></p><p><span class="text-slate-400">PJ proyek:</span> <b>${escapeHTML(pjProyekEfektif(identitas) || '-')}</b></p></div></section>
         <section class="rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-5"><h4 class="font-black mb-2">Identitas Tambahan</h4><div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2 text-sm"><p class="md:col-span-2"><span class="text-slate-400">Alamat:</span> <b>${escapeHTML(identitas.alamat || '-')}</b></p><p class="md:col-span-2"><span class="text-slate-400">Keterampilan:</span> <b>${escapeHTML(identitas.keterampilan || '-')}</b></p><p class="md:col-span-2"><span class="text-slate-400">Catatan identitas:</span> <b>${escapeHTML(identitas.catatan_identitas || '-')}</b></p></div></section>
         <section class="mb-5"><h4 class="font-black mb-2"><i class="fa-solid fa-location-dot text-indigo-600 mr-2"></i>Lokasi/Proyek yang Pernah Dihadiri</h4><div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700"><table class="w-full text-xs"><thead class="bg-slate-100 dark:bg-slate-700"><tr><th class="px-3 py-2 text-left">Lokasi</th><th class="px-3 py-2 text-left">Kelompok</th><th class="px-3 py-2">Hari</th><th class="px-3 py-2">Sesi</th><th class="px-3 py-2 text-left">Pertama</th><th class="px-3 py-2 text-left">Terakhir</th></tr></thead><tbody>${projectRows}</tbody></table></div></section>
         <details open class="mb-5"><summary class="font-black cursor-pointer mb-2">Riwayat Kehadiran (${attendance.length})</summary><div class="max-h-72 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700"><table class="w-full text-xs"><thead class="sticky top-0 bg-slate-100 dark:bg-slate-700"><tr><th class="px-3 py-2 text-left">Tanggal</th><th class="px-3 py-2 text-left">Sesi</th><th class="px-3 py-2 text-left">Lokasi</th></tr></thead><tbody>${attendanceRows}</tbody></table></div></details>
@@ -2021,7 +2050,7 @@ function dataExportMaster() {
         'Ukuran Bawahan': r.ukuran_bawahan_efektif || r.ukuran_bawahan_seragam || '',
         'Status Seragam': r.status_seragam || '',
         Catatan: r.catatan_seragam || r.alasan_khusus || '',
-        'Status Relawan': r.status_relawan === 'tetap' ? 'Tetap' : 'Temporer',
+        'Status Relawan': labelStatusRelawan(r),
         NIK: r.nik || '', 'No. HP': r.no_hp || '',
         'Tgl Lahir': r.tgl_lahir || '', 'Jenis Kelamin': r.jenis_kelamin || '',
         Pendidikan: r.pendidikan || '', Alamat: r.alamat || '',
@@ -2085,4 +2114,244 @@ function exportDetailPersonelPdf() {
     const projectBody = projects.map(r => `<tr><td>${escapeHTML(r.nama_proyek || '-')}</td><td>${escapeHTML(r.kategori || '-')}</td><td>${Number(r.total_hari_proyek || 0)}</td><td>${Number(r.total_sesi_proyek || 0)}</td><td>${formatTanggalMaster(r.hadir_pertama_proyek)}</td><td>${formatTanggalMaster(r.hadir_terakhir_proyek)}</td></tr>`).join('');
     const attendanceBody = attendance.map(r => `<tr><td>${formatTanggalMaster(r.tanggal)}</td><td>${escapeHTML(r.sesi || '-')}</td><td>${escapeHTML(r.lokasi || '-')}</td></tr>`).join('');
     cetakLaporanHtml(`Detail Personel — ${p.nama || '-'}`, `ID ${p.nip || '-'} • ${Number(p.total_hari || 0)} hari • ${Number(p.total_sesi || 0)} sesi`, `<h2>Profil</h2><table><tbody><tr><th>Jabatan</th><td>${escapeHTML(p.jabatan_khusus || p.jabatan || '-')}</td><th>Organisasi</th><td>${escapeHTML(p.asal_organisasi || '-')}</td></tr><tr><th>Daerah</th><td>${escapeHTML(p.kabupaten_normalisasi || p.asal_daerah || '-')}</td><th>Jenis</th><td>${p.kategori_personel === 'khusus' ? 'Khusus' : 'Reguler'}</td></tr></tbody></table><h2>Lokasi/Proyek</h2><table><thead><tr><th>Lokasi</th><th>Kelompok</th><th>Hari</th><th>Sesi</th><th>Pertama</th><th>Terakhir</th></tr></thead><tbody>${projectBody}</tbody></table><h2>Riwayat Kehadiran</h2><table><thead><tr><th>Tanggal</th><th>Sesi</th><th>Lokasi</th></tr></thead><tbody>${attendanceBody}</tbody></table>`);
+}
+
+// ==========================================
+// IMPORT DAFTAR ULANG — khusus kartu Relawan Tetap
+// ==========================================
+let duData = [];
+
+const DU_ALIAS = {
+    nama: ['nama', 'name', 'nama_lengkap'],
+    alamat: ['alamat', 'address'],
+    zona_asal: ['zona', 'zona_asal', 'zone'],
+    asal_organisasi: ['dpd', 'dpd_otonom', 'dpd_otonomi', 'asal_organisasi', 'organisasi', 'otonom'],
+    no_hp: ['no_hp', 'nohp', 'handphone', 'nomor_handphone', 'no_handphone', 'hp', 'phone', 'no_telp', 'telepon'],
+    no_kta: ['no_kta', 'nokta', 'nomor_kta', 'kta', 'ktm', 'no_kta_ktm', 'kta_ktm'],
+    keterampilan: ['keahlian', 'keterampilan', 'skill', 'bidang'],
+    foto_url: ['foto', 'foto_url', 'link_foto', 'url_foto', 'foto_diri', 'link', 'url']
+};
+const DU_URUTAN = ['nama', 'alamat', 'zona_asal', 'asal_organisasi', 'no_hp', 'no_kta', 'keterampilan', 'foto_url'];
+
+function duNormalHeader(nilai) {
+    return String(nilai || '').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+}
+
+function duPetakanHeader(baris) {
+    const peta = {};
+    baris.forEach((sel, idx) => {
+        const kunci = duNormalHeader(sel);
+        if (!kunci) return;
+        for (const [kanonik, alias] of Object.entries(DU_ALIAS)) {
+            if (peta[kanonik] !== undefined) continue;
+            if (alias.some(a => kunci === duNormalHeader(a) || kunci.includes(duNormalHeader(a)))) {
+                peta[kanonik] = idx;
+                break;
+            }
+        }
+    });
+    return peta;
+}
+
+function duZonaNormal(nilai) {
+    const teks = String(nilai || '').toLowerCase();
+    const m = teks.match(/(?:zona|zone)\s*([1-4])/);
+    if (m) return `zona_${m[1]}`;
+    if (/^([1-4])$/.test(teks.trim())) return `zona_${teks.trim()}`;
+    return '';
+}
+
+function duParseBaris(barisMentah) {
+    const rows = (barisMentah || []).filter(r => r && r.some(v => String(v || '').trim() !== ''));
+    if (!rows.length) return [];
+    const kepala = duNormalHeader(rows[0].join(' '));
+    const adaHeader = /NAMA|NAME/.test(kepala);
+    const peta = adaHeader ? duPetakanHeader(rows[0]) : {};
+    const mulai = adaHeader ? 1 : 0;
+    const hasil = [];
+
+    for (let i = mulai; i < rows.length; i++) {
+        const cols = rows[i].map(v => String(v == null ? '' : v).trim());
+        const ambil = kunci => {
+            const idx = peta[kunci];
+            return idx === undefined ? '' : (cols[idx] || '').trim();
+        };
+        const nilai = adaHeader ? {
+            nama: ambil('nama'), alamat: ambil('alamat'), zona_asal: duZonaNormal(ambil('zona_asal')),
+            asal_organisasi: ambil('asal_organisasi'), no_hp: ambil('no_hp'), no_kta: ambil('no_kta').toUpperCase(),
+            keterampilan: ambil('keterampilan'), foto_url: ambil('foto_url')
+        } : {
+            nama: cols[0] || '', alamat: cols[1] || '', zona_asal: duZonaNormal(cols[2]),
+            asal_organisasi: cols[3] || '', no_hp: cols[4] || '', no_kta: (cols[5] || '').toUpperCase(),
+            keterampilan: cols[6] || '', foto_url: cols[7] || ''
+        };
+        if (!nilai.nama) continue;
+        hasil.push(nilai);
+    }
+    return hasil;
+}
+
+function duXlsxKeBaris(sheet) {
+    if (!sheet || !sheet['!ref']) return [];
+    const range = XLSX.utils.decode_range(sheet['!ref']);
+    const rows = [];
+    for (let r = range.s.r; r <= range.e.r; r++) {
+        const row = [];
+        for (let c = range.s.c; c <= range.e.c; c++) {
+            const cell = sheet[XLSX.utils.encode_cell({ r, c })];
+            // Sel hyperlink Excel menyimpan alamat di .l.Target, bukan di .v.
+            const nilai = cell ? (cell.l && cell.l.Target ? cell.l.Target : cell.v) : '';
+            row.push(nilai == null ? '' : String(nilai).trim());
+        }
+        rows.push(row);
+    }
+    return rows;
+}
+
+function bukaModalImportDaftarUlang() {
+    resetImportDaftarUlang();
+    document.getElementById('modalImportDaftarUlang').classList.remove('hidden');
+}
+
+function tutupModalImportDaftarUlang() {
+    document.getElementById('modalImportDaftarUlang').classList.add('hidden');
+}
+
+function resetImportDaftarUlang() {
+    duData = [];
+    const file = document.getElementById('fileDaftarUlang');
+    if (file) file.value = '';
+    const tempel = document.getElementById('tempelDaftarUlang');
+    if (tempel) tempel.value = '';
+    document.getElementById('duStepUpload').classList.remove('hidden');
+    document.getElementById('duStepPreview').classList.add('hidden');
+    document.getElementById('duTotalInfo').textContent = 'Belum ada data';
+    document.getElementById('btnSubmitDaftarUlang').disabled = true;
+}
+
+function duProsesBaris(rows) {
+    duData = duParseBaris(rows);
+    if (!duData.length) {
+        showToast('Tidak ada baris valid. Periksa kolom NAMA dan NO KTA/KTM.', 'error');
+        return;
+    }
+    renderPratinjauDaftarUlang();
+}
+
+function handleFileDaftarUlang(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const nama = file.name.toLowerCase();
+    if (nama.endsWith('.xlsx')) {
+        if (!window.XLSX) { showToast('Pustaka Excel belum tersedia.', 'error'); return; }
+        const reader = new FileReader();
+        reader.onload = e => {
+            try {
+                const book = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                duProsesBaris(duXlsxKeBaris(book.Sheets[book.SheetNames[0]]));
+            } catch (err) { showToast('Gagal membaca file Excel: ' + err.message, 'error'); }
+        };
+        reader.readAsArrayBuffer(file);
+        return;
+    }
+    if (!nama.endsWith('.csv')) { showToast('File harus .csv atau .xlsx.', 'error'); return; }
+    const reader = new FileReader();
+    reader.onload = e => duProsesBaris(parseCSVRows(e.target.result));
+    reader.readAsText(file);
+}
+
+function parseTempelDaftarUlang() {
+    const teks = document.getElementById('tempelDaftarUlang').value || '';
+    const rows = teks.split(/\r?\n/).filter(Boolean).map(baris => baris.split(/\t|,/).map(s => s.trim()));
+    duProsesBaris(rows);
+}
+
+function renderPratinjauDaftarUlang() {
+    document.getElementById('duStepUpload').classList.add('hidden');
+    document.getElementById('duStepPreview').classList.remove('hidden');
+    const ditemi = new Set(masterData.map(r => String(r.no_kta || '').trim().toUpperCase()).filter(Boolean));
+    const ditemiDiBatch = new Set();
+    let html = '';
+    duData.forEach((row, idx) => {
+        const sudah = ditemi.has(row.no_kta) || ditemiDiBatch.has(row.no_kta);
+        if (row.no_kta) ditemiDiBatch.add(row.no_kta);
+        const badge = sudah
+            ? '<span class="bg-amber-100 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[10px] px-2 py-0.5 rounded font-bold">Diperbarui</span>'
+            : '<span class="bg-emerald-100 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-[10px] px-2 py-0.5 rounded font-bold">Baru</span>';
+        const foto = row.foto_url
+            ? '<span class="text-teal-600 dark:text-teal-400" title="' + escapeAttribute(row.foto_url) + '"><i class="fa-solid fa-image"></i></span>'
+            : '<span class="text-slate-300">-</span>';
+        html += '<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">'
+            + '<td class="px-3 py-2 text-center text-slate-400 font-bold">' + (idx + 1) + '</td>'
+            + '<td class="px-3 py-2 font-bold text-slate-800 dark:text-slate-100">' + escapeHTML(row.nama) + '</td>'
+            + '<td class="px-3 py-2 text-slate-600 dark:text-slate-300">' + escapeHTML(row.alamat) + '</td>'
+            + '<td class="px-3 py-2 text-slate-600 dark:text-slate-300">' + escapeHTML(row.zona_asal || '-') + '</td>'
+            + '<td class="px-3 py-2 text-slate-600 dark:text-slate-300">' + escapeHTML(row.asal_organisasi || '-') + '</td>'
+            + '<td class="px-3 py-2 text-slate-600 dark:text-slate-300">' + escapeHTML(row.no_hp || '-') + '</td>'
+            + '<td class="px-3 py-2 font-mono text-xs text-slate-600 dark:text-slate-300">' + escapeHTML(row.no_kta || '-') + '</td>'
+            + '<td class="px-3 py-2 text-slate-600 dark:text-slate-300">' + escapeHTML(row.keterampilan || '-') + '</td>'
+            + '<td class="px-3 py-2 text-center">' + foto + '</td>'
+            + '<td class="px-3 py-2 text-center">' + badge + '</td>'
+            + '</tr>';
+    });
+    document.getElementById('duPreviewBody').innerHTML = html;
+    document.getElementById('duInfo').textContent = duData.length + ' baris siap disimpan. Status relawan tidak diubah.';
+    document.getElementById('duTotalInfo').textContent = duData.length + ' data ditemukan';
+    document.getElementById('btnSubmitDaftarUlang').disabled = false;
+}
+
+async function duUnduhFoto(url) {
+    if (!url) return { path: '', error: '' };
+    try {
+        const token = getAccessToken ? getAccessToken() : '';
+        const res = await fetch('/foto/unduh', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (token || '') },
+            body: JSON.stringify({ url })
+        });
+        const hasil = await res.json().catch(() => ({}));
+        if (!res.ok) return { path: '', error: hasil.message || ('HTTP ' + res.status) };
+        return { path: hasil.path || '', error: '' };
+    } catch (err) {
+        return { path: '', error: err.message };
+    }
+}
+
+async function submitImportDaftarUlang() {
+    if (!duData.length) return;
+    const btn = document.getElementById('btnSubmitDaftarUlang');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+    let gagalFoto = 0;
+    try {
+        const rows = [];
+        for (const row of duData) {
+            const unduhan = await duUnduhFoto(row.foto_url);
+            if (unduhan.error) gagalFoto++;
+            rows.push({
+                nama: row.nama,
+                alamat: row.alamat,
+                zona_asal: row.zona_asal,
+                asal_organisasi: row.asal_organisasi,
+                no_hp: row.no_hp,
+                no_kta: row.no_kta,
+                keterampilan: row.keterampilan,
+                foto_url: row.foto_url,
+                foto_path: unduhan.path
+            });
+        }
+        const res = await callSupabaseRpc('impor_daftar_ulang', { p_rows: rows });
+        if (res.status !== 'success') throw new Error(res.message || 'Database menolak import daftar ulang.');
+        const hasil = res.data || {};
+        showToast('Import selesai: ' + (hasil.inserted || 0) + ' baru, ' + (hasil.updated || 0) + ' diperbarui, ' + (hasil.skipped || 0) + ' dilewati.', 'success');
+        if (gagalFoto) showToast(gagalFoto + ' foto gagal diunduh; URL tetap disimpan.', 'info');
+        tutupModalImportDaftarUlang();
+        loadMasterData();
+    } catch (err) {
+        showToast(err.message || 'Gagal menyimpan data daftar ulang.', 'error');
+        console.error('Import daftar ulang gagal:', err);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Simpan ke Master Data';
+    }
 }

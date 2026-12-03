@@ -3,3 +3,5 @@ node_modules/
 # Rahasia dan hasil backup server database kantor
 deploy/.env
 deploy/backup/
+deploy/foto-service/service-account.json
+__pycache__/
