@@ -5,6 +5,57 @@ Dokumen status & rencana tetap di `LANJUTKAN.md` dan `RENCANA-PEMBAHARUAN.md`.
 
 ---
 
+## 4 Desember 2026, 14.50 — Zona pusat/otonom di halaman lain + fase29
+
+Branch: `fitur/import-csv-zona-pusat`.
+Commit: `f98eafc` (UI zona) + commit fase29 pada branch ini.
+Status: belum dipush, belum PR, belum masuk produksi.
+
+### Latar
+
+Unit 3 melanjutkan fase28: zona pusat/otonom harus muncul dan bisa dipilih di seluruh
+halaman, bukan hanya di parser import. Saat memeriksa jalur simpan ditemukan masalah
+tambahan: trigger `trg_personel_zona_otomatis` (fase20) menjalankan
+`wilayah_personel_terpadu()`, yang memberi kabupaten/kota prioritas lebih tinggi daripada
+zona manual. Baris berzona pusat dengan kabupaten Jombang akan ditimpa menjadi `zona_1`
+dan kategori `jombang`, sehingga import fase28 dan pilihan manual tidak pernah tersimpan.
+
+### Yang berubah
+
+- `js/domain.js` — `ZONA` berisi 5 entri, termasuk `zona_pusat_otonom`.
+- `js/master.js` — label zona pusat, `kategoriWilayahEfektif` dan
+  `kategoriWilayahOtomatisMaster` memakai `pusat_otonom` (bukan `jombang`), kartu
+  ringkasan `ringkasanMasterPusat`.
+- `master.html` — 7 kartu ringkasan (`lg:grid-cols-7`), opsi "Zona Pusat / Otonom" di
+  filter, form organisasi, merge, dan edit.
+- `js/peringkat.js` — warna baris pusat (amber); `js/seragam.js` — label jalur kelayakan.
+- `panduan.html` — teks zona 1–4 diperbarui dan menjelaskan pusat dipilih manual.
+- `db/fase29_resolver_zona_pusat.sql` — resolver menghormati
+  `p_zona_manual = 'zona_pusat_otonom'` dan mengembalikan kategori `pusat_otonom`;
+  zona 1–4 tetap diturunkan dari kabupaten seperti sebelumnya.
+- `tests/zona-pusat.test.mjs` — 6 test statis/VM.
+
+### Verifikasi
+
+- `npm test` 72/72 lulus; `node --check` untuk domain, master, peringkat, seragam.
+- CDP dengan `master.html` asli + data dummy: 7 kartu, angka Zona Pusat = 1, klik kartu
+  menyaring 1 baris, opsi pusat ada di 4 select, modal edit terisi `zona_pusat_otonom`,
+  `window.__errs` kosong.
+- Harness PostgreSQL (fase20 tiruan + fase27 + fase28 + fase29): 13/13 lulus —
+  membuktikan resolver lama menimpa pusat, lalu setelah fase29 insert/edit/ubah alamat/
+  import pusat bertahan, zona 1–4 tidak berubah, label v4 benar, migrasi idempoten.
+
+### Sengaja belum / perlu keputusan
+
+- KPI Peringkat belum punya kartu "Zona Pusat" karena RPC `daftar_peringkat_v3` hanya
+  mengembalikan `zona4`; menambahkannya butuh perubahan RPC.
+- Target kelayakan seragam zona pusat masih 40 hari seperti zona non-Zona 4. Kalau pemilik
+  ingin pusat memenuhi syarat sejak hari pertama (seperti Zona 4), itu perubahan SQL
+  tersendiri — belum dikerjakan karena belum ada keputusan.
+- fase26–fase29 belum diterapkan di database mana pun.
+
+---
+
 ## 4 Desember 2026, 14.25 — Pratinjau import CSV + migrasi fase28 (zona pusat/otonom)
 
 Branch: `fitur/import-csv-zona-pusat`, dibuat dari `fitur/menu-berkelompok` @ `a647c78`.

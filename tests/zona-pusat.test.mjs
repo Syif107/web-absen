@@ -47,3 +47,11 @@ test('peringkat dan seragam memberi warna/label untuk zona pusat', () => {
     assert.match(read('js/peringkat.js'), /zona_pusat_otonom' \? 'text-amber-600/);
     assert.match(read('js/seragam.js'), /zona_pusat_otonom: 'Zona Pusat \/ Otonom'/);
 });
+
+test('fase29 menjaga zona pusat dari resolver wilayah otomatis', () => {
+    const sql = read('db/fase29_resolver_zona_pusat.sql');
+    assert.match(sql, /CREATE OR REPLACE FUNCTION public\.wilayah_personel_terpadu/);
+    assert.match(sql, /p_zona_manual/);
+    assert.match(sql, /'zona_pusat_otonom', 'pusat_otonom'/);
+    assert.match(sql, /REVOKE ALL ON FUNCTION public\.wilayah_personel_terpadu/);
+});
