@@ -5,6 +5,54 @@ Dokumen status & rencana tetap di `LANJUTKAN.md` dan `RENCANA-PEMBAHARUAN.md`.
 
 ---
 
+## 4 Desember 2026, 14.25 — Pratinjau import CSV + migrasi fase28 (zona pusat/otonom)
+
+Branch: `fitur/import-csv-zona-pusat`, dibuat dari `fitur/menu-berkelompok` @ `a647c78`.
+Commit: `71e2169` (pratinjau import) + commit migrasi fase28 pada branch ini.
+Status: belum dipush, belum PR, belum masuk produksi.
+
+### Latar
+
+Pemilik proyek memberi contoh CSV Google Forms (9 kolom, `Timestamp` + 8 kolom formulir).
+Keputusan pemilik: KTA tidak dinormalisasi (hanya ditandai), baris tanpa KTA tetap masuk
+dengan penanda, "PUSAT / OTONOM" menjadi zona tersendiri (`zona_pusat_otonom`, kategori
+`pusat_otonom`, tidak digabung dengan Jombang), baris bergeser tidak diimpor, dan data
+dobel harus terlihat di pratinjau.
+
+### Yang berubah
+
+- `js/master.js` — parser daftar ulang mengembalikan baris valid + baris dilewati (nomor
+  baris & alasan), mengenali `zona_pusat_otonom`, dan menandai KTA persis/mirip, nama
+  ganda, HP ganda, HP tidak wajar. Baris tanpa KTA tetap disimpan; tabel master memberi
+  badge `KTA BELUM ADA`. Toast hasil import menyebut jumlah tanpa KTA dan alasan dilewati.
+- `master.html` — panel kolom terbaca (Timestamp dicoret = diabaikan), ringkasan duplikat,
+  daftar baris dilewati, kolom "Periksa" di pratinjau.
+- `db/fase28_zona_pusat_otonom.sql` — CHECK zona menerima `zona_pusat_otonom`; CHECK
+  kategori menerima `pusat_otonom`; RPC `impor_daftar_ulang` tidak lagi mewajibkan KTA
+  (penanda di `catatan_identitas`), mencocokkan KTA lalu nama+HP (KTA berbeda = dilewati,
+  baris lama tanpa KTA = dilengkapi); view v3/v4 memberi label "Zona Pusat / Otonom".
+- `tests/daftar-ulang.test.mjs` — 7 test baru (detail parser, zona pusat, baris bergeser,
+  header tanpa NAMA, fase28, badge KTA).
+
+### Verifikasi
+
+- `npm test` 66/66 lulus; `node --check js/master.js` OK.
+- Uji browser (CDP) dengan `master.html` asli + data master dummy + CSV contoh: 32 baris
+  valid, 4 dilewati (baris 8, 9, 11, 36), panel kolom/ringkasan/dilewati terisi, badge
+  duplikat muncul, `window.__errs` kosong.
+- Harness PostgreSQL lokal (embedded): fase27 lalu fase28, 19/19 lulus — constraint,
+  import tanpa KTA, upgrade KTA, KTA berbeda dilewati, label view, idempoten.
+
+### Sengaja belum dikerjakan
+
+- fase26/fase27/fase28 **belum diterapkan di database mana pun** (termasuk produksi);
+  tombol simpan baru berfungsi setelah migrasi berurutan dijalankan.
+- UI zona pusat di halaman lain (kartu/filter master, domain.js, peringkat, seragam) = Unit 3.
+- Fungsi merge lama (`merge_relawan_manual`, `merge_relawan_tercatat`) masih memakai daftar
+  zona/kategori lama; perlu migrasi tersendiri saat fitur pembersihan duplikat dikerjakan.
+
+---
+
 ## 4 Desember 2026, 01.03 — Navigasi terkelompok dipulihkan & di-port
 
 Branch: `fitur/menu-berkelompok` @ `3f4f7e4`, dibuat dari `fitur/daftar-ulang-relawan-tetap` @ `2d2fc90`.

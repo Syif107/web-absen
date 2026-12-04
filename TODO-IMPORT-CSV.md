@@ -69,12 +69,14 @@ Belum ada di produksi: `v_personel_terpadu_v4` dan `simpan_personel_v5` 404, kol
 ### T2 ⚡ Uji import dengan CSV contoh (tanpa menulis produksi)
 Siapkan 3 file: (a) normal 5 baris, (b) KTA dobel, (c) zona/DPD aneh. Uji di DB dev.
 - Terima: hasil `inserted/updated/skipped` masuk akal, pratinjau menandai baris bermasalah sebelum simpan.
+- Status: parser + RPC diuji offline (harness fase28, 19/19) dan pratinjau diuji di browser dengan CSV contoh; belum dijalankan di DB target.
 
 ### T3 ⚡ Rapikan pratinjau import
 - Tampilkan pemetaan kolom yang terdeteksi ("NAMA (sesuai KTP) → nama", dst) supaya user tahu apa yang dikenali.
 - Tandai jelas kolom Timestamp sebagai "diabaikan".
 - Tolak file tanpa kolom NAMA atau KTA dengan pesan yang menyebut kolom yang kurang.
 - Terima: user bisa melihat 9 kolom terpetakan/8 dipakai sebelum menekan simpan.
+- Status: selesai. Kolom KTA tidak lagi wajib (baris tanpa KTA tetap masuk dengan penanda); file tanpa NAMA ditolak; baris bergeser/duplikat ditampilkan.
 
 ### T4 Validasi isi (setelah keputusan §3)
 - Peta zona dari nama wilayah bila diperlukan.

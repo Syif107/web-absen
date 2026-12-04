@@ -418,6 +418,9 @@ function renderTabelMaster(data) {
             : statusEfektif === 'daftar_ulang'
                 ? '<span class="inline-flex px-2 py-1 rounded-md text-xs font-bold border border-teal-200 bg-teal-100 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300" title="Sudah daftar ulang, belum ditugaskan">PENDAFTAR</span>'
                 : '<span class="inline-flex px-2 py-1 rounded-md text-xs font-bold border border-slate-200 bg-slate-100 text-slate-700 dark:bg-slate-700/15 dark:text-slate-300">TEMPORER</span>';
+        const badgeKta = (!r.no_kta && statusEfektif === 'daftar_ulang')
+            ? '<span class="inline-flex mt-1 px-2 py-1 rounded-md text-[9px] font-black border border-amber-200 bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300" title="Nomor KTA/KTM belum ada; lengkapi saat checklist ulang data">KTA BELUM ADA</span>'
+            : '';
 
         html += `
             <tr class="hover:bg-indigo-50/50 transition-colors">
@@ -428,7 +431,7 @@ function renderTabelMaster(data) {
                 <td class="px-5 py-3 font-mono text-xs text-slate-500">${nipTampil}</td>
                 <td class="px-5 py-3 font-bold text-slate-800">${namaTampil}${r.kategori_personel === 'khusus' ? `<span class="ml-2 inline-flex px-2 py-0.5 rounded-full text-[9px] font-black bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300" title="Tidak ikut ranking dan syarat kehadiran otomatis">KHUSUS</span><p class="text-[10px] text-violet-600 mt-1">${escapeHTML(r.jabatan_khusus || normalisasiJabatanMaster(r.jabatan) || 'Personel khusus')}</p>` : ''}</td>
                 <td class="px-5 py-3 text-slate-600 font-medium">${orgTampil}</td>
-                <td class="px-5 py-3 text-center">${badgeStatus}</td>
+                <td class="px-5 py-3 text-center">${badgeStatus}${badgeKta ? '<br>' + badgeKta : ''}</td>
                 <td class="px-5 py-3 text-slate-600 font-medium"><span class="bg-slate-100 px-2 py-1 rounded-md text-xs font-bold border border-slate-200">${bidangTampil}</span></td>
                 <td class="px-5 py-3"><span class="inline-flex px-2 py-1 rounded-full text-[10px] font-black ${zonaEfektif ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'}">${escapeHTML(labelZona)}</span><p class="text-[10px] text-slate-400 mt-1">${daerahTampil}</p></td>${selTugasTambahan(r)}
                 <td class="px-5 py-3 text-center"><p class="font-black text-slate-700">${Number(r.total_hari || 0).toLocaleString('id-ID')} hari</p><p class="text-[10px] text-slate-400">${Number(r.total_sesi || 0).toLocaleString('id-ID')} sesi • ${Number(r.jumlah_proyek || 0)} proyek</p></td>
@@ -2580,6 +2583,11 @@ async function submitImportDaftarUlang() {
         if (res.status !== 'success') throw new Error(res.message || 'Database menolak import daftar ulang.');
         const hasil = res.data || {};
         showToast('Import selesai: ' + (hasil.inserted || 0) + ' baru, ' + (hasil.updated || 0) + ' diperbarui, ' + (hasil.skipped || 0) + ' dilewati.', 'success');
+        if (hasil.tanpa_kta) showToast(hasil.tanpa_kta + ' data tersimpan tanpa nomor KTA/KTM dan diberi penanda.', 'info');
+        if (Array.isArray(hasil.dilewati) && hasil.dilewati.length) {
+            const ringkas = hasil.dilewati.slice(0, 3).map(d => (d.nama || '(tanpa nama)') + ': ' + (d.alasan || 'dilewati')).join('; ');
+            showToast(hasil.dilewati.length + ' baris dilewati — ' + ringkas + (hasil.dilewati.length > 3 ? '; ...' : ''), 'info');
+        }
         if (gagalFoto) showToast(gagalFoto + ' foto gagal diunduh; URL tetap disimpan.', 'info');
         tutupModalImportDaftarUlang();
         loadMasterData();

@@ -181,6 +181,28 @@ test('parser menolak file yang header-nya tidak punya kolom NAMA', () => {
     assert.equal(hasil.peta.nama, undefined);
 });
 
+test('fase28 mengenali zona pusat/otonom sebagai kelompok tersendiri', () => {
+    const sql = read('db/fase28_zona_pusat_otonom.sql');
+    assert.match(sql, /zona_pusat_otonom/);
+    assert.match(sql, /'pusat_otonom'/);
+    assert.match(sql, /master_relawan_kategori_wilayah_check/);
+    assert.doesNotMatch(sql, /WHEN v_zona = 'zona_pusat_otonom' THEN 'jombang'/);
+    assert.match(sql, /Zona Pusat \/ Otonom/);
+});
+
+test('fase28 tetap memasukkan baris tanpa KTA dengan penanda dan melewati KTA berbeda', () => {
+    const sql = read('db/fase28_zona_pusat_otonom.sql');
+    assert.match(sql, /KTA\/KTM belum ada \(import daftar ulang\)/);
+    assert.doesNotMatch(sql, /'no_kta kosong'/);
+    assert.match(sql, /nama\+HP sama, KTA berbeda/);
+});
+
+test('tabel master menandai pendaftar yang belum punya KTA', () => {
+    const js = read('js/master.js');
+    assert.match(js, /KTA BELUM ADA/);
+    assert.match(js, /tanpa_kta/);
+});
+
 test('parser tanpa header memakai urutan kolom formulir', () => {
     const js = read('js/master.js');
     const mulai = js.indexOf('let duData = [];');
