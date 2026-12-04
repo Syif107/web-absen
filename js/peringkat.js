@@ -145,7 +145,9 @@ function gambarTabelPeringkat(proyekFilter) {
         const statusHtml = r.memenuhi_syarat
             ? '<span class="inline-flex px-2 py-1 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">MEMENUHI</span>'
             : '<span class="inline-flex px-2 py-1 rounded-full text-[10px] font-black bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">BELUM</span>';
-        const zonaClass = r.zona_asal === 'zona_4' ? 'text-violet-600 dark:text-violet-300' : (!r.zona_asal ? 'text-rose-600 dark:text-rose-300' : 'text-slate-600 dark:text-slate-300');
+        const zonaClass = r.zona_asal === 'zona_4' ? 'text-violet-600 dark:text-violet-300'
+            : r.zona_asal === 'zona_pusat_otonom' ? 'text-amber-600 dark:text-amber-300'
+            : (!r.zona_asal ? 'text-rose-600 dark:text-rose-300' : 'text-slate-600 dark:text-slate-300');
         return `<tr class="hover:bg-indigo-50/40 dark:hover:bg-indigo-500/5">
             <td class="px-4 py-3 text-center font-black text-lg ${r.memenuhi_syarat ? 'text-indigo-600 dark:text-indigo-300' : 'text-slate-300 dark:text-slate-600'}">${rank}</td>
             <td class="px-4 py-3"><p class="font-extrabold text-slate-800 dark:text-slate-100">${escapeHTML(r.nama)}</p><p class="text-[10px] text-slate-400 font-mono mt-0.5">${escapeHTML(r.nip)} • ${escapeHTML(r.asal_organisasi || '-')}</p></td>

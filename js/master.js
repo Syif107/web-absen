@@ -88,6 +88,7 @@ function jarakNamaMaksimalSatu(a, b) {
 }
 
 function kategoriWilayahEfektif(row) {
+    if (zonaAsalEfektif(row) === 'zona_pusat_otonom') return 'pusat_otonom';
     if (normalisasiKunciMaster(row?.asal_organisasi) === 'PUSAT') return 'jombang';
     return row?.kategori_wilayah || 'belum_dilengkapi';
 }
@@ -97,7 +98,8 @@ const LABEL_ZONA_MASTER = Object.fromEntries(
         zona_1: { label: 'Zona 1 — Jawa Timur & Bali' },
         zona_2: { label: 'Zona 2 — Jawa Tengah & DIY' },
         zona_3: { label: 'Zona 3 — Jawa Barat, Jakarta & Banten' },
-        zona_4: { label: 'Zona 4 — Sumatera & Kalimantan' }
+        zona_4: { label: 'Zona 4 — Sumatera & Kalimantan' },
+        zona_pusat_otonom: { label: 'Zona Pusat / Otonom' }
     }).map(([key, value]) => [key, value.label])
 );
 const UKURAN_ATASAN_MASTER = globalThis.RelawanDomain?.UKURAN_ATASAN || ['S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'Khusus'];
@@ -892,6 +894,7 @@ function renderRingkasanMaster() {
         ringkasanMasterZona2: countZona('zona_2'),
         ringkasanMasterZona3: countZona('zona_3'),
         ringkasanMasterZona4: countZona('zona_4'),
+        ringkasanMasterPusat: countZona('zona_pusat_otonom'),
         ringkasanMasterBelum: scope.filter(row => !zonaAsalEfektif(row)).length
     };
     Object.entries(values).forEach(([id, value]) => {
@@ -1073,6 +1076,7 @@ function rpcFungsiTidakDitemukan(res) {
 function kategoriWilayahOtomatisMaster(organisasi, daerah, zonaAsal) {
     const org = normalisasiKunciMaster(organisasi);
     const kabupaten = normalisasiKunciMaster(daerah);
+    if (zonaAsal === 'zona_pusat_otonom') return 'pusat_otonom';
     if (zonaAsal === 'zona_4') return 'zona_4';
     if (org === 'PUSAT' || /(^|\s)JOMBANG(\s|$)/.test(kabupaten)) return 'jombang';
     if (kabupaten || zonaAsal) return 'luar_jombang';

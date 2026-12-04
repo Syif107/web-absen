@@ -18,7 +18,8 @@
         zona_1: Object.freeze({ label: 'Zona 1 — Jawa Timur & Bali', wilayah: 'Jawa Timur, Bali' }),
         zona_2: Object.freeze({ label: 'Zona 2 — Jawa Tengah & DIY', wilayah: 'Jawa Tengah, DI Yogyakarta' }),
         zona_3: Object.freeze({ label: 'Zona 3 — Jawa Barat, Jakarta & Banten', wilayah: 'Jawa Barat, DKI Jakarta, Banten' }),
-        zona_4: Object.freeze({ label: 'Zona 4 — Sumatera & Kalimantan', wilayah: 'Sumatera, Kalimantan' })
+        zona_4: Object.freeze({ label: 'Zona 4 — Sumatera & Kalimantan', wilayah: 'Sumatera, Kalimantan' }),
+        zona_pusat_otonom: Object.freeze({ label: 'Zona Pusat / Otonom', wilayah: 'Pusat / Otonom' })
     });
     const STATUS_SERAGAM = Object.freeze({
         belum_memenuhi: 'Belum memenuhi',

@@ -255,7 +255,7 @@ function renderSeragam(hanyaGambar = false) {
 }
 
 function labelJalur(value) {
-    return { khususul_khusus: '5 Proyek Khususul Khusus', lainnya: 'Proyek Lainnya', zona_4: 'Zona 4' }[value] || '-';
+    return { khususul_khusus: '5 Proyek Khususul Khusus', lainnya: 'Proyek Lainnya', zona_4: 'Zona 4', zona_pusat_otonom: 'Zona Pusat / Otonom' }[value] || '-';
 }
 function labelWilayahSeragam(value) {
     return window.RelawanDomain?.labelZona(value) || 'Zona belum diisi';
