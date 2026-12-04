@@ -242,6 +242,8 @@ LEFT JOIN public.seragam_penerima sp ON sp.nip = r.nip;
 -- ---------------------------------------------------------
 -- D. VIEW MASTER v4 — pastikan tetap ada setelah v3 diperbarui
 -- ---------------------------------------------------------
+-- DROP dulu agar urutan kolom tidak bergantung pada versi v4 sebelumnya.
+DROP VIEW IF EXISTS public.v_personel_terpadu_v4;
 CREATE OR REPLACE VIEW public.v_personel_terpadu_v4
 WITH (security_invoker = true)
 AS

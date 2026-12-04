@@ -5,6 +5,36 @@ Dokumen status & rencana tetap di `LANJUTKAN.md` dan `RENCANA-PEMBAHARUAN.md`.
 
 ---
 
+## 4 Desember 2026, 15.10 — Persiapan rilis fase26–29 (belum dieksekusi)
+
+Tujuan: menyiapkan rilis database yang aman dan bisa diulang. **Tidak ada perintah rilis yang
+dijalankan**; server dan database produksi tidak disentuh.
+
+- Rehearsal rantai penuh fase26 → 27 → 28 → 29 di PostgreSQL terpisah menemukan bug urutan:
+  fase26 sudah membuat `v_personel_terpadu_v4`, lalu fase27 gagal
+  (`cannot change name of view column "penugasan_aktif_id" to "status_pendaftaran"`).
+  Perbaikan: `DROP VIEW IF EXISTS public.v_personel_terpadu_v4` sebelum membuat ulang v4 di
+  fase27 dan fase28. Rehearsal akhir: **31/31 lulus** (kolom, view, fungsi, hak akses,
+  constraint, resolver, import pusat, penugasan v5, idempotensi fase27–29).
+- `deploy/RILIS-FASE26-29.md` — runbook: prasyarat, penyalinan artefak ke server (branch belum
+  dipush), dry-run, eksekusi, verifikasi PostgREST, rilis frontend, rollback, uji import,
+  batasan yang diketahui.
+- `deploy/scripts/rilis-fase26-29.sh` — dry-run default; `--jalankan` untuk eksekusi.
+  Mendeteksi migrasi yang sudah terpasang, backup pg_dump + counts + sha256, uji restore ke
+  database sementara dan membandingkan jumlah data, menjalankan migrasi yang kurang berurutan,
+  lalu verifikasi. Berhenti pada error pertama.
+- `deploy/scripts/verifikasi-rilis-fase26-29.sql` — pemeriksaan read-only dengan blok `DO`
+  yang melempar exception bila kolom/view/fungsi/constraint/resolver/konsistensi data tidak
+  sesuai. Diuji pada hasil rehearsal: lulus.
+- Catatan operasional: fase26 **tidak boleh diulang** setelah fase27 terpasang (v4 fase26 lebih
+  sempit); skrip mendeteksi status dan melewatinya.
+- `npm test` 74/74 (2 test baru: drop-v4 dan ketersediaan artefak rilis).
+
+Belum dikerjakan: eksekusi rilis, push/merge frontend (dua branch: `fitur/menu-berkelompok`
+dan `fitur/import-csv-zona-pusat`), import CSV nyata, Penugasan Massal.
+
+---
+
 ## 4 Desember 2026, 15.00 — Dokumentasi serah-terima import + zona pusat
 
 Tujuan: sesi/orang berikutnya tidak mengira fitur ini "tidak terpakai" lalu menghapusnya,

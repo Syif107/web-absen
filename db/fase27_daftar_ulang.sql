@@ -163,6 +163,9 @@ GRANT EXECUTE ON FUNCTION public.impor_daftar_ulang(jsonb) TO authenticated;
 -- ---------------------------------------------------------
 -- Frontend membaca view ini; kolom baru harus ikut terbawa supaya hasil
 -- import langsung terlihat tanpa query kedua.
+-- DROP dulu: fase26 sudah membuat v4 dengan urutan kolom lain, dan
+-- CREATE OR REPLACE VIEW tidak boleh menyisipkan kolom di tengah.
+DROP VIEW IF EXISTS public.v_personel_terpadu_v4;
 CREATE OR REPLACE VIEW public.v_personel_terpadu_v4
 WITH (security_invoker = true)
 AS

@@ -143,7 +143,12 @@ buat baris `relawan_penugasan`.
 
 ## 5. Urutan yang benar sebelum rilis
 
+Prosedur lengkap (backup, uji restore, eksekusi, verifikasi, rollback): **`deploy/RILIS-FASE26-29.md`**.
+Ringkasnya:
+
 1. T1: fase26 → 27 → 28 → 29 di DB uji, lalu DB target (butuh perintah rilis eksplisit).
+   Gunakan `deploy/scripts/rilis-fase26-29.sh` (dry-run default, `--jalankan` untuk eksekusi)
+   dan `deploy/scripts/verifikasi-rilis-fase26-29.sql`.
 2. T2: import CSV contoh di DB uji, cocokkan hasil dengan pratinjau.
 3. Merge frontend ke `main` setelah migrasi ada (frontend lebih dulu dari migrasi = tombol gagal).
 4. T6/T7 menyusul; T4/T5 sesuai keputusan §3.

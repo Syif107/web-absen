@@ -48,6 +48,22 @@ test('peringkat dan seragam memberi warna/label untuk zona pusat', () => {
     assert.match(read('js/seragam.js'), /zona_pusat_otonom: 'Zona Pusat \/ Otonom'/);
 });
 
+test('fase27 dan fase28 mengganti v4 dengan drop lebih dulu', () => {
+    for (const file of ['db/fase27_daftar_ulang.sql', 'db/fase28_zona_pusat_otonom.sql']) {
+        const sql = read(file);
+        const drop = sql.indexOf('DROP VIEW IF EXISTS public.v_personel_terpadu_v4');
+        const create = sql.indexOf('CREATE OR REPLACE VIEW public.v_personel_terpadu_v4');
+        assert.ok(drop > -1 && drop < create, `${file} harus drop v4 sebelum create`);
+    }
+});
+
+test('artefak rilis fase26-29 tersedia', () => {
+    assert.match(read('deploy/scripts/rilis-fase26-29.sh'), /--jalankan/);
+    assert.match(read('deploy/scripts/rilis-fase26-29.sh'), /verifikasi-rilis-fase26-29\.sql/);
+    assert.match(read('deploy/scripts/verifikasi-rilis-fase26-29.sql'), /zona_pusat_otonom/);
+    assert.match(read('deploy/RILIS-FASE26-29.md'), /Rollback/);
+});
+
 test('fase29 menjaga zona pusat dari resolver wilayah otomatis', () => {
     const sql = read('db/fase29_resolver_zona_pusat.sql');
     assert.match(sql, /CREATE OR REPLACE FUNCTION public\.wilayah_personel_terpadu/);
