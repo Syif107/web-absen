@@ -2156,6 +2156,7 @@ function exportDetailPersonelPdf() {
 // IMPORT DAFTAR ULANG — khusus kartu Relawan Tetap
 // ==========================================
 let duData = [];
+let duDetail = { rows: [], dilewati: [], header: [], peta: {}, adaHeader: false, jumlahKosong: 0 };
 
 const DU_ALIAS = {
     nama: ['nama', 'name', 'nama_lengkap'],
@@ -2191,40 +2192,89 @@ function duPetakanHeader(baris) {
 
 function duZonaNormal(nilai) {
     const teks = String(nilai || '').toLowerCase();
+    if (/\bpusat\b/.test(teks)) return 'zona_pusat_otonom';
     const m = teks.match(/(?:zona|zone)\s*([1-4])/);
     if (m) return `zona_${m[1]}`;
     if (/^([1-4])$/.test(teks.trim())) return `zona_${teks.trim()}`;
     return '';
 }
 
-function duParseBaris(barisMentah) {
-    const rows = (barisMentah || []).filter(r => r && r.some(v => String(v || '').trim() !== ''));
-    if (!rows.length) return [];
-    const kepala = duNormalHeader(rows[0].join(' '));
-    const adaHeader = /NAMA|NAME/.test(kepala);
-    const peta = adaHeader ? duPetakanHeader(rows[0]) : {};
-    const mulai = adaHeader ? 1 : 0;
-    const hasil = [];
+function duLabelZona(nilai) {
+    const label = {
+        zona_1: 'Zona 1', zona_2: 'Zona 2', zona_3: 'Zona 3', zona_4: 'Zona 4',
+        zona_pusat_otonom: 'Zona Pusat / Otonom'
+    };
+    return label[nilai] || '';
+}
 
-    for (let i = mulai; i < rows.length; i++) {
-        const cols = rows[i].map(v => String(v == null ? '' : v).trim());
+// Kunci untuk PENCARIAN/PENANDA saja — nilai yang disimpan tetap apa adanya.
+function duKunciKta(nilai) {
+    return String(nilai || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function duKunciNama(nilai) {
+    return String(nilai || '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+}
+
+function duKunciHp(nilai) {
+    return String(nilai || '').replace(/[^0-9]/g, '');
+}
+
+function duParseBarisDetail(barisMentah) {
+    const mentah = (barisMentah || []).map(r => Array.isArray(r) ? r : []);
+    const hasil = { rows: [], dilewati: [], header: [], peta: {}, adaHeader: false, jumlahKosong: 0 };
+    if (!mentah.length) return hasil;
+
+    const terbaca = mentah
+        .map((r, i) => ({ cells: r.map(v => String(v == null ? '' : v).trim()), baris: i + 1 }))
+        .filter(r => r.cells.some(v => v !== ''));
+    hasil.jumlahKosong = mentah.length - terbaca.length;
+    if (!terbaca.length) return hasil;
+
+    const kepala = duNormalHeader(terbaca[0].cells.join(' '));
+    const petaKepala = duPetakanHeader(terbaca[0].cells);
+    // Header dikenali dari NAMA/NAME atau minimal 4 kolom formulir yang cocok,
+    // supaya file tanpa header tidak salah dibuang satu barisnya.
+    hasil.adaHeader = /NAMA|NAME/.test(kepala) || Object.keys(petaKepala).length >= 4;
+    if (hasil.adaHeader) {
+        hasil.header = terbaca[0].cells.slice();
+        hasil.peta = petaKepala;
+    }
+    const peta = hasil.peta;
+    const mulai = hasil.adaHeader ? 1 : 0;
+
+    for (let i = mulai; i < terbaca.length; i++) {
+        const cols = terbaca[i].cells;
+        const baris = terbaca[i].baris;
         const ambil = kunci => {
             const idx = peta[kunci];
             return idx === undefined ? '' : (cols[idx] || '').trim();
         };
-        const nilai = adaHeader ? {
-            nama: ambil('nama'), alamat: ambil('alamat'), zona_asal: duZonaNormal(ambil('zona_asal')),
+        const nilai = hasil.adaHeader ? {
+            nama: ambil('nama'), alamat: ambil('alamat'), zona_teks: ambil('zona_asal'), zona_asal: duZonaNormal(ambil('zona_asal')),
             asal_organisasi: ambil('asal_organisasi'), no_hp: ambil('no_hp'), no_kta: ambil('no_kta').toUpperCase(),
             keterampilan: ambil('keterampilan'), foto_url: ambil('foto_url')
         } : {
-            nama: cols[0] || '', alamat: cols[1] || '', zona_asal: duZonaNormal(cols[2]),
+            nama: cols[0] || '', alamat: cols[1] || '', zona_teks: cols[2] || '', zona_asal: duZonaNormal(cols[2]),
             asal_organisasi: cols[3] || '', no_hp: cols[4] || '', no_kta: (cols[5] || '').toUpperCase(),
             keterampilan: cols[6] || '', foto_url: cols[7] || ''
         };
-        if (!nilai.nama) continue;
-        hasil.push(nilai);
+        if (!nilai.nama) {
+            hasil.dilewati.push({
+                baris,
+                alasan: String(nilai.alamat || '').trim() ? 'NAMA kosong (kemungkinan kolom bergeser)' : 'NAMA kosong',
+                isi: cols.slice(0, 4)
+            });
+            continue;
+        }
+        nilai.baris = baris;
+        hasil.rows.push(nilai);
     }
     return hasil;
+}
+
+function duParseBaris(barisMentah) {
+    return duParseBarisDetail(barisMentah).rows;
 }
 
 function duXlsxKeBaris(sheet) {
@@ -2255,6 +2305,7 @@ function tutupModalImportDaftarUlang() {
 
 function resetImportDaftarUlang() {
     duData = [];
+    duDetail = { rows: [], dilewati: [], header: [], peta: {}, adaHeader: false, jumlahKosong: 0 };
     const file = document.getElementById('fileDaftarUlang');
     if (file) file.value = '';
     const tempel = document.getElementById('tempelDaftarUlang');
@@ -2266,9 +2317,16 @@ function resetImportDaftarUlang() {
 }
 
 function duProsesBaris(rows) {
-    duData = duParseBaris(rows);
+    const detail = duParseBarisDetail(rows);
+    duDetail = detail;
+    duData = detail.rows;
+    if (detail.adaHeader && detail.peta.nama === undefined) {
+        showToast('Kolom NAMA tidak ditemukan. Header terbaca: ' + detail.header.join(', '), 'error');
+        return;
+    }
     if (!duData.length) {
-        showToast('Tidak ada baris valid. Periksa kolom NAMA dan NO KTA/KTM.', 'error');
+        const alasan = detail.dilewati[0] ? ' Baris pertama yang dilewati: ' + detail.dilewati[0].alasan + '.' : '';
+        showToast('Tidak ada baris valid.' + alasan, 'error');
         return;
     }
     renderPratinjauDaftarUlang();
@@ -2302,38 +2360,180 @@ function parseTempelDaftarUlang() {
     duProsesBaris(rows);
 }
 
+const DU_WARNA_BADGE = {
+    baru: 'bg-emerald-100 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
+    perbarui: 'bg-amber-100 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400',
+    periksa: 'bg-rose-100 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400',
+    info: 'bg-blue-100 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400',
+    netral: 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300'
+};
+
+function duBadge(teks, jenis, judul) {
+    return '<span class="inline-block text-[10px] px-2 py-0.5 rounded font-bold whitespace-nowrap ' + (DU_WARNA_BADGE[jenis] || DU_WARNA_BADGE.netral) + '"'
+        + (judul ? ' title="' + escapeAttribute(judul) + '"' : '') + '>' + escapeHTML(teks) + '</span>';
+}
+
+function duAnalisisDuplikat() {
+    const hasil = { kta: new Map(), ktaMirip: new Map(), nama: new Map(), hp: new Map() };
+    const tambah = (peta, kunci, idx) => {
+        if (!kunci) return;
+        if (!peta.has(kunci)) peta.set(kunci, []);
+        peta.get(kunci).push(idx);
+    };
+    duData.forEach((row, idx) => {
+        tambah(hasil.kta, String(row.no_kta || '').trim().toUpperCase(), idx);
+        tambah(hasil.ktaMirip, duKunciKta(row.no_kta), idx);
+        tambah(hasil.nama, duKunciNama(row.nama), idx);
+        tambah(hasil.hp, duKunciHp(row.no_hp), idx);
+    });
+    return hasil;
+}
+
+function duRenderPetaKolom() {
+    const wadah = document.getElementById('duPetaKolom');
+    if (!wadah) return;
+    if (!duDetail.adaHeader) {
+        wadah.innerHTML = '<span class="text-xs text-slate-500 dark:text-slate-400">Tanpa baris header — kolom dibaca sesuai urutan formulir (NAMA, ALAMAT, ZONA, DPD/OTONOM, NO HP, NO KTA/KTM, KEAHLIAN, FOTO).</span>';
+        return;
+    }
+    const kanonikPerIdx = {};
+    Object.entries(duDetail.peta).forEach(([kanonik, idx]) => { kanonikPerIdx[idx] = kanonik; });
+    const namaKolom = {
+        nama: 'nama', alamat: 'alamat', zona_asal: 'zona', asal_organisasi: 'DPD/otonom',
+        no_hp: 'no. HP', no_kta: 'no. KTA/KTM', keterampilan: 'keahlian', foto_url: 'foto (URL)'
+    };
+    wadah.innerHTML = duDetail.header.map((sel, idx) => {
+        const kanonik = kanonikPerIdx[idx];
+        const isi = escapeHTML(sel);
+        return kanonik
+            ? '<span class="inline-flex items-center gap-1 text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/20 px-2 py-1 rounded-lg">' + isi + ' <i class="fa-solid fa-arrow-right text-[9px]"></i> ' + namaKolom[kanonik] + '</span>'
+            : '<span class="inline-flex items-center gap-1 text-[11px] font-semibold bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-600 px-2 py-1 rounded-lg line-through" title="Kolom ini tidak dipakai">' + isi + '</span>';
+    }).join('');
+}
+
+function duPeringatanBaris(row, analisis) {
+    const keluar = [];
+    const kunciKta = duKunciKta(row.no_kta);
+    if (!row.no_kta) {
+        keluar.push(duBadge('KTA belum ada', 'periksa', 'Nomor KTA/KTM belum diisi. Baris tetap disimpan dengan penanda.'));
+    } else if ((analisis.ktaMirip.get(kunciKta) || []).length > 1) {
+        const varian = [...new Set((analisis.ktaMirip.get(kunciKta) || []).map(i => duData[i].no_kta))];
+        if (varian.length > 1) keluar.push(duBadge('KTA mirip', 'periksa', 'Nomor mirip dengan baris lain: ' + varian.join(' vs ')));
+    }
+    if ((analisis.nama.get(duKunciNama(row.nama)) || []).length > 1) {
+        keluar.push(duBadge('Nama ganda', 'periksa', 'Nama yang sama muncul lebih dari satu baris.'));
+    }
+    const hp = duKunciHp(row.no_hp);
+    if (hp && (analisis.hp.get(hp) || []).length > 1) {
+        keluar.push(duBadge('HP ganda', 'periksa', 'Nomor HP yang sama muncul lebih dari satu baris.'));
+    }
+    if (row.no_hp && (hp.length < 9 || /[A-Za-z]/.test(row.no_hp))) {
+        keluar.push(duBadge('HP tidak wajar', 'periksa', 'Kurang dari 9 digit atau mengandung huruf. Nilai tidak diubah.'));
+    }
+    if (row.zona_asal === 'zona_pusat_otonom') {
+        keluar.push(duBadge('Zona baru', 'info', 'Zona Pusat/Otonom belum ada di database sampai migrasi diterapkan.'));
+    } else if (!row.zona_asal && row.zona_teks) {
+        keluar.push(duBadge('Zona tidak dikenal', 'periksa', 'Isi kolom zona: ' + row.zona_teks));
+    }
+    return keluar.join(' ') || '<span class="text-slate-300 dark:text-slate-600">&ndash;</span>';
+}
+
+function duRenderRingkasan(analisis) {
+    const wadah = document.getElementById('duPeringatanPanel');
+    if (!wadah) return;
+    const punyaKolomKta = masterData.some(r => Object.prototype.hasOwnProperty.call(r, 'no_kta'));
+    const ktaMaster = new Set(masterData.map(r => String(r.no_kta || '').trim().toUpperCase()).filter(Boolean));
+    const baris = [];
+    if (!punyaKolomKta) {
+        baris.push('<p class="text-[11px] text-amber-700 dark:text-amber-400 font-semibold"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Data master belum punya kolom KTA (migrasi fase26/27 belum diterapkan), jadi status "Diperbarui" belum bisa dipastikan.</p>');
+    } else {
+        baris.push('<p class="text-[11px] text-slate-500 dark:text-slate-400">Pembanding: ' + ktaMaster.size + ' nomor KTA/KTM di master data.</p>');
+    }
+    const ganda = [];
+    analisis.kta.forEach((idxs, kta) => { if (idxs.length > 1) ganda.push('KTA ' + escapeHTML(kta) + ' muncul ' + idxs.length + ' baris'); });
+    analisis.nama.forEach((idxs, nama) => { if (idxs.length > 1) ganda.push('Nama ' + escapeHTML(nama) + ' muncul ' + idxs.length + ' baris'); });
+    analisis.hp.forEach((idxs, hp) => { if (idxs.length > 1) ganda.push('HP ' + escapeHTML(hp) + ' muncul ' + idxs.length + ' baris'); });
+    analisis.ktaMirip.forEach((idxs) => {
+        const varian = [...new Set(idxs.map(i => duData[i].no_kta))];
+        if (varian.length > 1) ganda.push('KTA mirip: ' + varian.map(escapeHTML).join(' vs '));
+    });
+    const tanpaKta = duData.filter(r => !r.no_kta).length;
+    if (tanpaKta) ganda.push(tanpaKta + ' baris tanpa nomor KTA/KTM (tetap disimpan dengan penanda)');
+    const pusat = duData.filter(r => r.zona_asal === 'zona_pusat_otonom').length;
+    if (pusat) ganda.push(pusat + ' baris Zona Pusat/Otonom (perlu migrasi zona baru)');
+    if (ganda.length) {
+        baris.push('<ul class="list-disc list-inside text-[11px] text-slate-600 dark:text-slate-300 space-y-0.5 mt-2">' + ganda.map(g => '<li>' + g + '</li>').join('') + '</ul>');
+    }
+    wadah.innerHTML = baris.join('');
+    wadah.classList.remove('hidden');
+}
+
+function duRenderDilewati() {
+    const wadah = document.getElementById('duDilewatiPanel');
+    if (!wadah) return;
+    const bagian = [];
+    if (duDetail.dilewati.length) {
+        bagian.push('<p class="text-[11px] font-bold text-rose-700 dark:text-rose-400 mb-2"><i class="fa-solid fa-circle-minus mr-1"></i>' + duDetail.dilewati.length + ' baris tidak diimpor</p>');
+        bagian.push('<ul class="space-y-1 text-[11px] text-slate-600 dark:text-slate-300">' + duDetail.dilewati.map(d =>
+            '<li><b>Baris ' + d.baris + '</b> — ' + escapeHTML(d.alasan)
+            + '<span class="text-slate-400 font-mono"> — ' + escapeHTML(d.isi.filter(Boolean).join(' | ').slice(0, 90)) + '</span></li>'
+        ).join('') + '</ul>');
+    }
+    if (duDetail.jumlahKosong) {
+        bagian.push('<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-2">' + duDetail.jumlahKosong + ' baris kosong diabaikan.</p>');
+    }
+    if (!bagian.length) {
+        wadah.innerHTML = '';
+        wadah.classList.add('hidden');
+        return;
+    }
+    wadah.innerHTML = bagian.join('');
+    wadah.classList.remove('hidden');
+}
+
 function renderPratinjauDaftarUlang() {
     document.getElementById('duStepUpload').classList.add('hidden');
     document.getElementById('duStepPreview').classList.remove('hidden');
-    const ditemi = new Set(masterData.map(r => String(r.no_kta || '').trim().toUpperCase()).filter(Boolean));
-    const ditemiDiBatch = new Set();
+    const analisis = duAnalisisDuplikat();
+    const ktaMaster = new Set(masterData.map(r => String(r.no_kta || '').trim().toUpperCase()).filter(Boolean));
+    duRenderPetaKolom();
+    duRenderRingkasan(analisis);
+    duRenderDilewati();
+    const diBatch = new Set();
     let html = '';
-    duData.forEach((row, idx) => {
-        const sudah = ditemi.has(row.no_kta) || ditemiDiBatch.has(row.no_kta);
-        if (row.no_kta) ditemiDiBatch.add(row.no_kta);
-        const badge = sudah
-            ? '<span class="bg-amber-100 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[10px] px-2 py-0.5 rounded font-bold">Diperbarui</span>'
-            : '<span class="bg-emerald-100 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-[10px] px-2 py-0.5 rounded font-bold">Baru</span>';
+    duData.forEach((row) => {
+        const kta = String(row.no_kta || '').trim().toUpperCase();
+        const sudah = !!kta && (ktaMaster.has(kta) || diBatch.has(kta));
+        if (kta) diBatch.add(kta);
+        const status = sudah
+            ? duBadge('Diperbarui', 'perbarui', 'Nomor KTA/KTM sudah ada; profil akan diperbarui.')
+            : duBadge('Baru', 'baru', 'Belum ada di master; akan ditambahkan sebagai pendaftar.');
         const foto = row.foto_url
             ? '<span class="text-teal-600 dark:text-teal-400" title="' + escapeAttribute(row.foto_url) + '"><i class="fa-solid fa-image"></i></span>'
             : '<span class="text-slate-300">-</span>';
+        const zona = duLabelZona(row.zona_asal) || (row.zona_teks ? row.zona_teks + ' (?)' : '-');
         html += '<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">'
-            + '<td class="px-3 py-2 text-center text-slate-400 font-bold">' + (idx + 1) + '</td>'
+            + '<td class="px-3 py-2 text-center text-slate-400 font-bold" title="Baris di file">' + row.baris + '</td>'
             + '<td class="px-3 py-2 font-bold text-slate-800 dark:text-slate-100">' + escapeHTML(row.nama) + '</td>'
             + '<td class="px-3 py-2 text-slate-600 dark:text-slate-300">' + escapeHTML(row.alamat) + '</td>'
-            + '<td class="px-3 py-2 text-slate-600 dark:text-slate-300">' + escapeHTML(row.zona_asal || '-') + '</td>'
+            + '<td class="px-3 py-2 text-slate-600 dark:text-slate-300">' + escapeHTML(zona) + '</td>'
             + '<td class="px-3 py-2 text-slate-600 dark:text-slate-300">' + escapeHTML(row.asal_organisasi || '-') + '</td>'
             + '<td class="px-3 py-2 text-slate-600 dark:text-slate-300">' + escapeHTML(row.no_hp || '-') + '</td>'
             + '<td class="px-3 py-2 font-mono text-xs text-slate-600 dark:text-slate-300">' + escapeHTML(row.no_kta || '-') + '</td>'
             + '<td class="px-3 py-2 text-slate-600 dark:text-slate-300">' + escapeHTML(row.keterampilan || '-') + '</td>'
             + '<td class="px-3 py-2 text-center">' + foto + '</td>'
-            + '<td class="px-3 py-2 text-center">' + badge + '</td>'
+            + '<td class="px-3 py-2 text-center">' + duPeringatanBaris(row, analisis) + '</td>'
+            + '<td class="px-3 py-2 text-center">' + status + '</td>'
             + '</tr>';
     });
     document.getElementById('duPreviewBody').innerHTML = html;
-    document.getElementById('duInfo').textContent = duData.length + ' baris siap disimpan. Status relawan tidak diubah.';
-    document.getElementById('duTotalInfo').textContent = duData.length + ' data ditemukan';
-    document.getElementById('btnSubmitDaftarUlang').disabled = false;
+    const dilewati = duDetail.dilewati.length;
+    document.getElementById('duInfo').textContent = duData.length + ' baris siap disimpan'
+        + (dilewati ? ', ' + dilewati + ' baris dilewati' : '')
+        + '. Data masuk sebagai pendaftar; status relawan tidak diubah.';
+    document.getElementById('duTotalInfo').textContent = duData.length + ' data ditemukan'
+        + (dilewati ? ' • ' + dilewati + ' dilewati' : '');
+    document.getElementById('btnSubmitDaftarUlang').disabled = duData.length === 0;
 }
 
 async function duUnduhFoto(url) {

@@ -719,7 +719,7 @@
 
         <!-- IMPORT DAFTAR ULANG (hanya untuk Data Relawan Tetap) -->
         <div id="modalImportDaftarUlang" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex flex-col items-center justify-center backdrop-blur-sm p-4 sm:p-8 transition-opacity">
-            <div class="bg-white dark:bg-slate-800 w-full max-w-5xl rounded-2xl shadow-2xl flex flex-col modal-scale-in h-[88vh] border border-slate-200 dark:border-slate-700/50">
+            <div class="bg-white dark:bg-slate-800 w-full max-w-6xl rounded-2xl shadow-2xl flex flex-col modal-scale-in h-[88vh] border border-slate-200 dark:border-slate-700/50">
                 <div class="p-5 border-b border-slate-100 dark:border-slate-700/50 flex justify-between items-center bg-teal-50 dark:bg-teal-500/10 rounded-t-2xl shrink-0">
                     <div>
                         <h3 class="font-black text-xl text-teal-700 dark:text-teal-400"><i class="fa-solid fa-user-check mr-2"></i>Import Daftar Ulang Relawan Tetap</h3>
@@ -746,7 +746,7 @@
                         <div class="mt-4 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 p-4 rounded-xl">
                             <p class="text-xs font-bold text-blue-700 dark:text-blue-400 mb-2"><i class="fa-solid fa-circle-info mr-1"></i> Kolom yang dikenali (urutan bebas, header boleh bahasa Indonesia/Inggris):</p>
                             <p class="text-[11px] text-blue-600 dark:text-blue-400/70 font-mono">NAMA, ALAMAT, ZONA, DPD/OTONOM, NO_HANDPHONE, NO_KTA, KEAHLIAN, FOTO_URL</p>
-                            <p class="text-[11px] text-blue-600 dark:text-blue-400/70 mt-2">Nomor KTA dan KTM memakai satu kolom yang sama. Link foto boleh hyperlink sel.</p>
+                            <p class="text-[11px] text-blue-600 dark:text-blue-400/70 mt-2">Nomor KTA dan KTM memakai satu kolom yang sama. Baris tanpa KTA/KTM tetap bisa diimpor dan diberi penanda. Kolom Timestamp diabaikan.</p>
                         </div>
                     </div>
 
@@ -760,12 +760,15 @@
                                 <i class="fa-solid fa-rotate-left mr-1"></i> Batal &amp; Ulangi
                             </button>
                         </div>
+                        <div id="duPetaKolom" class="flex flex-wrap gap-1.5 mb-3"></div>
+                        <div id="duPeringatanPanel" class="hidden bg-slate-50 dark:bg-slate-700/30 border border-slate-200 dark:border-slate-600 rounded-xl p-3 mb-3"></div>
+                        <div id="duDilewatiPanel" class="hidden bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-xl p-3 mb-3"></div>
                         <div class="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden mb-4 shadow-sm">
                             <div class="max-h-[48vh] overflow-auto custom-scroll">
                                 <table class="w-full text-left text-sm whitespace-nowrap min-w-max">
                                     <thead class="bg-slate-100 dark:bg-slate-700/50 text-slate-600 dark:text-slate-300 font-bold sticky top-0 shadow-sm z-10 border-b border-slate-200 dark:border-slate-600">
                                         <tr>
-                                            <th class="px-3 py-3 text-xs">No</th>
+                                            <th class="px-3 py-3 text-xs">Baris</th>
                                             <th class="px-3 py-3 text-xs">Nama</th>
                                             <th class="px-3 py-3 text-xs">Alamat</th>
                                             <th class="px-3 py-3 text-xs">Zona</th>
@@ -774,6 +777,7 @@
                                             <th class="px-3 py-3 text-xs">No. KTA/KTM</th>
                                             <th class="px-3 py-3 text-xs">Keahlian</th>
                                             <th class="px-3 py-3 text-xs">Foto</th>
+                                            <th class="px-3 py-3 text-xs">Periksa</th>
                                             <th class="px-3 py-3 text-xs">Status</th>
                                         </tr>
                                     </thead>

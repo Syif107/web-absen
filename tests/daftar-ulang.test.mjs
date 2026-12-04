@@ -120,11 +120,65 @@ test('parser mengubah header formulir menjadi objek 8 kolom', () => {
     assert.deepEqual(
         JSON.parse(JSON.stringify(hasil[0])),
         {
-            nama: 'Budi Santoso', alamat: 'Jl. Mawar 1', zona_asal: 'zona_2',
+            nama: 'Budi Santoso', alamat: 'Jl. Mawar 1', zona_teks: 'Zona 2', zona_asal: 'zona_2',
             asal_organisasi: 'DPD Jombang', no_hp: '0812', no_kta: 'KTA-123',
-            keterampilan: 'Las', foto_url: 'https://drive.google.com/file/d/abc/view'
+            keterampilan: 'Las', foto_url: 'https://drive.google.com/file/d/abc/view', baris: 2
         }
     );
+});
+
+test('parser mempertahankan baris tanpa KTA dan mengenali zona pusat/otonom', () => {
+    const js = read('js/master.js');
+    const mulai = js.indexOf('let duData = [];');
+    const akhir = js.indexOf('async function duUnduhFoto');
+    const sandbox = {};
+    vm.createContext(sandbox);
+    vm.runInContext(js.slice(mulai, akhir) + '\n;globalThis.duParseBaris = duParseBaris;', sandbox);
+
+    const hasil = sandbox.duParseBaris([
+        ['NAMA (sesuai KTP)', 'ALAMAT (sesuai KTP)', 'ZONA', 'DPD / OTONOM', 'NOMOR HANDPHONE', 'NOMOR KTA OPSHID', 'KEAHLIAN', 'FOTO DIRI'],
+        ['Tanpa Kta', 'Jl. A', 'PUSAT / OTONOM', 'DPD', '0812', '', 'Las', ''],
+        ['Dengan Kta', 'Jl. B', 'ZONA 4', 'DPD', '0813', '0003-632', 'Las', '']
+    ]);
+    assert.equal(hasil.length, 2);
+    assert.equal(hasil[0].no_kta, '');
+    assert.equal(hasil[0].zona_asal, 'zona_pusat_otonom');
+    assert.equal(hasil[1].zona_asal, 'zona_4');
+});
+
+test('parser melaporkan baris bergeser sebagai dilewati, bukan hilang diam-diam', () => {
+    const js = read('js/master.js');
+    const mulai = js.indexOf('let duData = [];');
+    const akhir = js.indexOf('async function duUnduhFoto');
+    const sandbox = {};
+    vm.createContext(sandbox);
+    vm.runInContext(js.slice(mulai, akhir) + '\n;globalThis.duParseBarisDetail = duParseBarisDetail;', sandbox);
+
+    const hasil = sandbox.duParseBarisDetail([
+        ['NAMA', 'ALAMAT', 'ZONA', 'DPD', 'HP', 'KTA', 'KEAHLIAN', 'FOTO'],
+        ['', 'Mochammad Irawan Ghozali', 'ZONA 1', 'LUMAJANG', '0812', '0003-3168', 'Tukang batu', ''],
+        ['Siti', 'Jl. Kenanga', '4', 'DPD Malang', '0899', 'KTM-9', 'Admin', '']
+    ]);
+    assert.equal(hasil.rows.length, 1);
+    assert.equal(hasil.dilewati.length, 1);
+    assert.equal(hasil.dilewati[0].baris, 2);
+    assert.match(hasil.dilewati[0].alasan, /bergeser/);
+});
+
+test('parser menolak file yang header-nya tidak punya kolom NAMA', () => {
+    const js = read('js/master.js');
+    const mulai = js.indexOf('let duData = [];');
+    const akhir = js.indexOf('async function duUnduhFoto');
+    const sandbox = {};
+    vm.createContext(sandbox);
+    vm.runInContext(js.slice(mulai, akhir) + '\n;globalThis.duParseBarisDetail = duParseBarisDetail;', sandbox);
+
+    const hasil = sandbox.duParseBarisDetail([
+        ['ALAMAT', 'ZONA', 'DPD', 'HP', 'KTA', 'KEAHLIAN', 'FOTO', 'X'],
+        ['Jl. A', 'ZONA 1', 'DPD', '0812', '0001', 'Las', '', '']
+    ]);
+    assert.equal(hasil.adaHeader, true);
+    assert.equal(hasil.peta.nama, undefined);
 });
 
 test('parser tanpa header memakai urutan kolom formulir', () => {
