@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================
-# Rilis migrasi fase26 -> fase29 untuk RelawanSync (web-absen).
+# Rilis migrasi fase26 -> fase30 untuk RelawanSync (web-absen).
 # ------------------------------------------------------------
 # Default: DRY-RUN. Tidak menyentuh database.
 # Eksekusi nyata hanya dengan flag --jalankan.
@@ -10,18 +10,18 @@
 #   2. backup pg_dump + counts + sha256
 #   3. uji restore backup ke database sementara, bandingkan counts
 #   4. jalankan migrasi yang belum ada, berurutan, berhenti bila gagal
-#   5. jalankan verifikasi read-only (deploy/scripts/verifikasi-rilis-fase26-29.sql)
+#   5. jalankan verifikasi read-only (deploy/scripts/verifikasi-rilis-fase26-30.sql)
 #
 # Yang TIDAK dilakukan: merge/push frontend, import data, mengubah data.
 #
 # Pemakaian di server:
-#   bash rilis-fase26-29.sh --migrasi-dir /home/pustaka5/rilis-fase26-29/db
-#   bash rilis-fase26-29.sh --migrasi-dir ... --jalankan
+#   bash rilis-fase26-30.sh --migrasi-dir /home/pustaka5/rilis-fase26-30/db
+#   bash rilis-fase26-30.sh --migrasi-dir ... --jalankan
 #
 # Opsi:
 #   --deploy-dir <dir>   folder berisi docker-compose.yml + .env
 #                        (default: <repo>/deploy)
-#   --migrasi-dir <dir>  folder berisi fase26..fase29 (default: <repo>/db)
+#   --migrasi-dir <dir>  folder berisi fase26..fase30 (default: <repo>/db)
 #   --lewati-restore     lewati uji restore (tidak disarankan)
 #   --jalankan           eksekusi nyata
 # ============================================================

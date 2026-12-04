@@ -135,6 +135,28 @@ END $$;
 SELECT 'resolver memuat short-circuit zona pusat' AS status;
 
 \echo ''
+\echo '=== 6b. Simpan ulang absensi (fase30) ==='
+DO $$
+DECLARE v_komentar text; v_def text;
+BEGIN
+    IF to_regprocedure('public.insert_absensi_batch(jsonb,boolean,jsonb)') IS NULL THEN
+        RAISE EXCEPTION 'insert_absensi_batch(jsonb,boolean,jsonb) tidak ada';
+    END IF;
+    v_komentar := obj_description('public.insert_absensi_batch(jsonb,boolean,jsonb)'::regprocedure, 'pg_proc');
+    IF coalesce(v_komentar, '') NOT LIKE 'fase30%' THEN
+        RAISE EXCEPTION 'insert_absensi_batch belum versi fase30 (komentar: %)', coalesce(v_komentar, '-');
+    END IF;
+    v_def := pg_get_functiondef('public.insert_absensi_batch(jsonb,boolean,jsonb)'::regprocedure);
+    IF v_def NOT LIKE '%INSERT INTO public.log_absensi%ON CONFLICT DO NOTHING%' THEN
+        RAISE EXCEPTION 'insert_absensi_batch belum memakai ON CONFLICT DO NOTHING pada log_absensi';
+    END IF;
+    IF has_function_privilege('anon', 'public.insert_absensi_batch(jsonb,boolean,jsonb)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'anon tidak boleh EXECUTE insert_absensi_batch';
+    END IF;
+END $$;
+SELECT 'insert_absensi_batch aman untuk simpan ulang' AS status;
+
+\echo ''
 \echo '=== 7. View security_invoker ==='
 SELECT c.relname,
        coalesce(array_to_string(c.reloptions, ','), '-') AS opsi
