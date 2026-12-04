@@ -5,6 +5,25 @@ Dokumen status & rencana tetap di `LANJUTKAN.md` dan `RENCANA-PEMBAHARUAN.md`.
 
 ---
 
+## 4 Desember 2026, 15.00 — Dokumentasi serah-terima import + zona pusat
+
+Tujuan: sesi/orang berikutnya tidak mengira fitur ini "tidak terpakai" lalu menghapusnya,
+dan tidak mengulang keputusan yang sudah diambil pemilik.
+
+- `TODO-IMPORT-CSV.md` — ditulis ulang: status ringkas (branch & commit, fitur belum ada di
+  produksi), peta kolom terbaru (KTA boleh kosong, zona pusat), **keputusan pemilik yang sudah
+  diambil** (§3), sisa keputusan, status T1–T8, urutan rilis 26→29, dan **§6 daftar jangan-dihapus**
+  (modal import, panel pratinjau, badge KTA, zona pusat, aturan pencocokan).
+- `LANJUTKAN.md` — §1 branch aktif `fitur/import-csv-zona-pusat` @ `3c4f034` + status fase28/29;
+  §3 ringkasan 4 commit dan hasil uji; §9 baru "Jangan hapus fitur yang sedang berjalan".
+- `AGENTS.md` — §8 baru: fitur yang hanya ada di branch tidak boleh disimpulkan tidak terpakai;
+  larangan mengubah keputusan pemilik di `TODO-IMPORT-CSV.md` §3.
+- `RENCANA-PEMBAHARUAN.md` — status tahap diperbarui (fase26–29, fitur di branch, urutan rilis).
+
+Tidak ada perubahan kode di entri ini. `npm test` dijalankan ulang sebelum commit dokumentasi.
+
+---
+
 ## 4 Desember 2026, 14.50 — Zona pusat/otonom di halaman lain + fase29
 
 Branch: `fitur/import-csv-zona-pusat`.

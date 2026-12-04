@@ -1,16 +1,20 @@
 # LANJUTKAN — status kerja & langkah berikutnya
 
-Terakhir diperbarui: 4 Des 2026, 01.03 (lihat `CATATAN-UPDATE.md` untuk log per sesi).
+Terakhir diperbarui: 4 Des 2026, 14.55 (lihat `CATATAN-UPDATE.md` untuk log per sesi).
 Dokumen rencana besar: `RENCANA-PEMBAHARUAN.md` (7 tahap). Aturan wajib: `AGENTS.md`.
+Rencana import yang sedang berjalan: `TODO-IMPORT-CSV.md` (status, keputusan, daftar jangan-dihapus).
 
 ---
 
 ## 1. Kondisi repo
 
 - Repo lokal: `/home/depai77/web-absen`
-- Branch kerja: `fitur/menu-berkelompok` (dibuat dari `fitur/daftar-ulang-relawan-tetap` @ `2d2fc90`)
+- Branch kerja aktif: **`fitur/import-csv-zona-pusat`** @ `3c4f034` (4 commit di atas
+  `fitur/menu-berkelompok` @ `a647c78`): `71e2169` pratinjau import, `d9fb25b` fase28,
+  `f98eafc` UI zona pusat, `3c4f034` fase29.
 - `main` / origin: `9c1037f` — produksi hanya auto-deploy dari `main`
-- Branch kerja **belum dipush**, belum PR, belum merge
+- Branch kerja **belum dipush**, belum PR, belum merge. Fitur import/zona pusat **tidak ada di
+  produksi**; jangan menilai keberadaannya dari website produksi.
 - Snapshot pemulihan navbar: branch `rescue/menu-grouping-20261203` (stash dangling `5a408cf`, 3 Des 16:03)
 - Produksi `https://absen.kaseban.my.id` masih menjalankan `main` (versi lama)
 
@@ -18,6 +22,8 @@ Status migrasi di produksi (hasil probe read-only, 4 Des 2026):
 - fase25: sudah ada (kolom identitas + `absen_relawan_tetap` + RPC `simpan_absen_tetap`)
 - fase26: **belum** — `v_personel_terpadu_v4` dan RPC `simpan_personel_v5` tidak ada (404 PGRST205/PGRST202)
 - fase27: **belum** — kolom `status_pendaftaran`, `no_kta`, `foto_url`, `foto_path` tidak ada
+- fase28 (zona pusat + import tanpa KTA): **belum**, baru file migrasi
+- fase29 (resolver tidak menimpa zona pusat): **belum**, baru file migrasi
 
 
 ---
@@ -54,6 +60,20 @@ Data produksi saat ini: master_relawan 1.922 | log_absensi 9.497 | relawan_penug
 - `injectFeatureNavigation()` di `js/app.js` sekarang menjadi sumber tunggal menu: sidebar dibangun ulang jadi 5 seksi (Dashboard & Ringkasan, Pencatatan & Absensi, Master Data & Personel, Laporan & Analitik, Bantuan) dan mobile bottom nav 8 item.
 - Markup statis lama dibersihkan di `absen-tetap.html`, `dashboard-tetap.html`, `dashboard-temporer.html`, `dashboard-gabungan.html`; tautan "Dashboard Gabungan" dan halaman `absen-temporer.html` tidak lagi muncul di menu.
 - Asal perubahan: stash dangling `5a408cf`/`c6c3161` ("menu grouping") yang dibuat 3 Des 16:03 lalu hilang karena `reset --hard`; disimpan di branch `rescue/menu-grouping-20261203`.
+
+**Import daftar ulang + zona pusat/otonom (4 Des 2026, branch `fitur/import-csv-zona-pusat`, BELUM rilis):**
+- `71e2169` — pratinjau import: peta kolom, panel baris dilewati, penanda duplikat (KTA persis/mirip,
+  nama, HP) dan penanda KTA kosong; kolom "Periksa" di tabel pratinjau.
+- `d9fb25b` — `db/fase28_zona_pusat_otonom.sql`: zona `zona_pusat_otonom` + kategori `pusat_otonom`,
+  RPC `impor_daftar_ulang` menerima baris tanpa KTA (dengan penanda) dan mencocokkan nama+HP hanya
+  untuk melengkapi KTA kosong; label zona di view v3/v4. Badge `KTA BELUM ADA` di tabel master.
+- `f98eafc` — zona pusat di UI: `js/domain.js`, 7 kartu ringkasan master, opsi di filter + 3 form,
+  warna peringkat, label jalur seragam, teks panduan.
+- `3c4f034` — `db/fase29_resolver_zona_pusat.sql`: resolver `wilayah_personel_terpadu` tidak lagi
+  menimpa pilihan manual zona pusat dengan hasil kabupaten (tanpa ini, fase28 tidak akan bertahan).
+- Verifikasi: `npm test` 72/72; CDP `master.html` dengan CSV contoh (32 baris valid, 4 dilewati,
+  panel & badge benar, tanpa error JS); harness PostgreSQL fase27→28 19/19 dan fase20-tiruan→29 13/13.
+- Keputusan pemilik dan daftar komponen yang tidak boleh dihapus: `TODO-IMPORT-CSV.md` §3 dan §6.
 
 
 ---
@@ -118,3 +138,24 @@ Dana masuk, gaji, dan barokahan **bukan** bagian web-absen — semuanya di aplik
 - Sebelum migrasi produksi: backup, uji restore, uji di tempat lain dulu.
 - Jangan hapus riwayat absensi/penugasan; koreksi dengan baris baru.
 - `npm test` harus lulus sebelum pekerjaan dinyatakan selesai.
+
+---
+
+## 9. Jangan hapus fitur yang sedang berjalan (import + zona pusat)
+
+Fitur import daftar ulang dan zona pusat/otonom sudah diuji tetapi **hanya ada di branch**
+`fitur/import-csv-zona-pusat`. Karena produksi belum memuatnya, fitur ini mudah disangka
+"tidak terpakai" lalu dihapus. Jangan lakukan itu.
+
+Yang harus dipertahankan:
+- Tombol/modal import (`#btnImportDaftarUlang`, `#modalImportDaftarUlang`) beserta panel
+  peta kolom, ringkasan duplikat, baris dilewati, dan kolom "Periksa".
+- Aturan "baris tanpa KTA tetap masuk dengan penanda" (badge `KTA BELUM ADA`, catatan
+  `KTA/KTM belum ada (import daftar ulang)`) — jangan diganti menjadi KTA wajib.
+- `zona_pusat_otonom` / `pusat_otonom` di domain, kartu master, filter, form, peringkat, seragam,
+  panduan, dan SQL fase28/fase29. Jangan digabung ke `jombang` atau `zona_1`.
+- Pencocokan nama+HP hanya untuk melengkapi KTA kosong; KTA berbeda harus dilewati dan dilaporkan.
+
+Sebelum menghapus/mengganti apa pun di area ini: baca `TODO-IMPORT-CSV.md` §6, lalu
+`grep -rn '<nama fungsi/elemen>' js/*.js *.html tests/*.mjs`. Test `tests/daftar-ulang.test.mjs`
+dan `tests/zona-pusat.test.mjs` sengaja mengunci bagian-bagian ini.

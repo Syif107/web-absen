@@ -117,7 +117,17 @@ Sebelum menyatakan pekerjaan selesai:
 - Jangan membuat keputusan nominal, formula, atau hak akses finansial sendiri.
 - Halaman mockup tidak boleh dipresentasikan sebagai data nyata.
 
-## 8. Arti Perintah Singkat Pengguna
+## 8. Fitur dalam pengerjaan di branch
+
+- Sebagian fitur sudah diuji tetapi **hanya ada di branch kerja** (mis. `fitur/import-csv-zona-pusat`);
+  produksi yang menjalankan `main` belum menampilkannya. Jangan menyimpulkan fitur itu tidak dipakai
+  lalu menghapus atau menggantinya.
+- Sebelum menghapus/mengganti apa pun pada alur import daftar ulang atau zona pusat/otonom, baca
+  `LANJUTKAN.md` §9 dan `TODO-IMPORT-CSV.md` §6.
+- Jangan mengubah keputusan pemilik yang tercatat di `TODO-IMPORT-CSV.md` §3: nomor KTA disimpan
+  persis, baris tanpa KTA tetap masuk dengan penanda, dan zona pusat/otonom bukan Jombang.
+
+## 9. Arti Perintah Singkat Pengguna
 
 - **"Mulai edit"** → branch baru, edit lokal, uji; tanpa push/deploy.
 - **"Preview"** → jalankan lokal/staging privat; tanpa produksi.

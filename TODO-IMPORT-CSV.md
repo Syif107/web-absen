@@ -1,7 +1,18 @@
 # TODO — Import Data Formulir (CSV/XLSX) ke Data Relawan Tetap
 
 Dibuat: 4 Des 2026 (ide pemilik proyek, dicatat setelah sesi navigasi).
-Branch acuan: `fitur/menu-berkelompok` (belum dipush). Rencana besar: `RENCANA-PEMBAHARUAN.md`.
+Diperbarui: 4 Des 2026, 14.50 WIB.
+
+## 0. Status ringkas — baca ini dulu
+
+- Fitur import + zona pusat/otonom **sudah dikerjakan di branch** `fitur/import-csv-zona-pusat`
+  (4 commit: `71e2169`, `d9fb25b`, `f98eafc`, `3c4f034`). Belum dipush, belum PR, belum merge.
+- Produksi `https://absen.kaseban.my.id` hanya menjalankan `main`, jadi fitur ini **tidak terlihat
+  di produksi**. Jangan menyimpulkan fitur belum ada hanya karena produksi belum menampilkannya.
+- Migrasi `db/fase26`–`db/fase29` **belum dijalankan di database mana pun**. Tanpa migrasi,
+  tombol "Simpan ke Master Data" pada import akan gagal.
+- Sebelum menghapus atau mengganti bagian mana pun dari alur ini, baca §6 (daftar yang tidak boleh
+  dihapus) dan `CATATAN-UPDATE.md` entri 4 Des 14.25 & 14.50.
 
 ---
 
@@ -10,107 +21,161 @@ Branch acuan: `fitur/menu-berkelompok` (belum dipush). Rencana besar: `RENCANA-P
 ### Timestamp perlu atau tidak?
 
 Tidak wajib. Timestamp hanya berguna untuk urutan pendaftaran dan audit, bukan identitas.
-- Parser saat ini **sudah mengabaikan** kolom `Timestamp` (tidak ada di `DU_ALIAS`, `js/master.js:2160`), jadi CSV apa adanya tetap bisa diimpor.
-- Kalau ingin disimpan, tambah kolom `waktu_daftar timestamptz` di migrasi berikutnya. **Tunda** sampai ada contoh CSV asli: format Google Forms (`12/3/2026 14:22:05`) bisa dd/mm atau mm/dd, dan salah parse tidak kelihatan sampai data dipakai.
-- Untuk sekarang: biarkan di file, jangan disimpan. Tidak menghalangi import.
+- Parser **sudah mengabaikan** kolom `Timestamp` (tidak ada di `DU_ALIAS`), dan pratinjau
+  menandainya "diabaikan".
+- Kalau ingin disimpan, tambah kolom `waktu_daftar timestamptz` di migrasi berikutnya. Tunda
+  sampai format Google Forms dipastikan (bisa dd/mm atau mm/dd).
 
 ### Import langsung di Master → Data Relawan Tetap?
 
-Sudah begitu. Tombol "Import Daftar Ulang" hanya muncul setelah kartu **Data Relawan Tetap** dipilih (`js/master.js:992`), dan modalnya sudah menyatakan data masuk sebagai pendaftar. Tidak perlu lewat Klasifikasi Relawan.
+Sudah begitu. Tombol "Import Daftar Ulang" hanya muncul setelah kartu **Data Relawan Tetap**
+dipilih. Data masuk sebagai pendaftar (`status_relawan='temporer'`,
+`status_pendaftaran='daftar_ulang'`, `kategori_tugas='google_form'`) dan tetap tampil di keranjang
+Relawan Tetap lewat `statusRelawanEfektif()` + badge `PENDAFTAR`. Tidak perlu lewat Klasifikasi
+Relawan.
 
 ### Panel Klasifikasi Relawan dihapus?
 
-Bisa, dan memang tidak perlu kalau satu-satunya jalur input adalah CSV formulir. Tapi ini unit terpisah: menyentuh nav (`js/app.js:119`), halaman + JS-nya, `panduan.html` bagian 7, dan dokumen. Daftar sentuh ada di T6.
+Belum. Itu unit terpisah (T6) dan belum dikerjakan.
 
 ---
 
 ## 2. Peta kolom CSV → database
 
-Sudah dicek terhadap `js/master.js` (parser) dan `db/fase27_daftar_ulang.sql` (RPC `impor_daftar_ulang`).
-
 | Kolom formulir | Kolom DB | Status |
 |---|---|---|
-| Timestamp | — (diabaikan) | opsional, lihat §1 |
-| NAMA (sesuai KTP) | `nama` (disimpan UPPER) | siap |
+| Timestamp | — (diabaikan) | ditandai "diabaikan" di pratinjau |
+| NAMA (sesuai KTP) | `nama` (disimpan UPPER) | siap; NAMA kosong = baris dilewati |
 | ALAMAT (sesuai KTP) | `alamat` | siap |
-| ZONA | `zona_asal` (`zona_1`…`zona_4`) | siap, **hanya menerima angka 1–4 / "Zona N"** |
-| DPD / OTONOM | `asal_organisasi` (teks UPPER) | siap, tapi tidak divalidasi ke tabel organisasi |
-| NOMOR HANDPHONE | `no_hp` | siap |
-| NOMOR KTA OPSHID | `no_kta` (unik, wajib) | siap; duplikat = baris lama di-update |
+| ZONA | `zona_asal` (`zona_1`…`zona_4`, `zona_pusat_otonom`) | siap; "PUSAT / OTONOM" → `zona_pusat_otonom` |
+| DPD / OTONOM | `asal_organisasi` (teks UPPER) | siap, belum divalidasi ke tabel organisasi |
+| NOMOR HANDPHONE | `no_hp` | siap; nilai disimpan apa adanya, varian tidak wajar hanya ditandai |
+| NOMOR KTA / KTM | `no_kta` (unik parsial, **boleh kosong**) | siap; kosong = tetap masuk + penanda |
 | KEAHLIAN | `keterampilan` | siap |
 | FOTO DIRI | `foto_url` (+ `foto_path` bila diunduh) | siap untuk URL; unduhan butuh layanan foto |
 | — | NIP | digenerate `REL-DU-xxxxxxxxxx` |
 | — | `status_relawan`, `status_pendaftaran`, `kategori_tugas` | otomatis `temporer`, `daftar_ulang`, `google_form` |
 
-Catatan: NIK, tanggal lahir, jenis kelamin, pendidikan tidak ada di formulir → kosong, diisi belakangan. Baris tanpa `nama` atau tanpa `no_kta` **ditolak** oleh RPC dan masuk daftar `dilewati`.
+Catatan: NIK, tanggal lahir, jenis kelamin, pendidikan tidak ada di formulir → kosong, diisi
+belakangan. Baris tanpa `nama` **ditolak** (masuk daftar `dilewati` dengan nomor baris), tetapi
+baris tanpa `no_kta` **diterima** dengan `catatan_identitas = 'KTA/KTM belum ada (import daftar ulang)'`.
 
 ---
 
-## 3. Keputusan yang menunggu pemilik proyek
+## 3. Keputusan pemilik yang sudah diambil — jangan diubah tanpa bertanya
 
-1. **Isi kolom ZONA** — angka ("1"/"Zona 1") atau nama wilayah ("Jawa Timur")? Parser hanya paham angka; kalau nama wilayah, perlu peta wilayah → zona.
-2. **DPD / OTONOM** — kalau isinya nama DPD yang belum ada di tabel organisasi: dibuatkan otomatis, atau ditolak saat pratinjau?
-3. **FOTO DIRI** — berupa link Google Drive (harus dibuka aksesnya) atau file? Kalau link Drive, foto baru bisa diunduh ke server lewat layanan `/foto` yang butuh service account.
-4. **Duplikat KTA** — setuju baris lama ditimpa (alamat/HP/keahlian/foto diperbarui, NIP tetap)?
-5. **Baris tanpa KTA** — dilewati (sekarang) atau tetap masuk dengan penanda "KTA belum ada"?
-6. **Timestamp** — simpan atau abaikan? (rekomendasi: abaikan dulu).
+1. **Nomor KTA tidak dinormalisasi.** Nilai disimpan persis seperti formulir; varian yang mirip
+   (mis. `0003-632` vs `0003632`) hanya **ditandai** di pratinjau, tidak digabung.
+2. **Baris tanpa KTA/KTM tetap diimpor** dengan penanda. Pemilik memahami re-import akan
+   menggandakan baris tanpa KTA; perapiannya lewat fitur checklist manual nanti.
+3. **Zona Pusat / Otonom adalah zona tersendiri**: `zona_pusat_otonom` + kategori `pusat_otonom`,
+   **bukan** `zona_1` dan **bukan** `jombang`. Jangan menggabungkannya dengan Jombang. Jangan
+   menuliskan alasan "pusat = orang yang sudah terpilih" di UI/dokumen web.
+4. **Nama + HP sama** hanya dipakai untuk **melengkapi KTA yang masih kosong** pada baris lama.
+   Kalau baris lama sudah punya KTA berbeda → baris baru **dilewati** dan alasannya dilaporkan.
+5. **Baris bergeser** (NAMA kosong karena jawaban masuk ke kolom ALAMAT) tidak diimpor;
+   ditampilkan di panel "baris tidak diimpor" beserta nomor baris dan alasannya.
+6. **Zona 1–4 tetap diturunkan dari kabupaten/kota** oleh resolver otomatis. Hanya zona pusat
+   yang merupakan pilihan manual dan tidak boleh ditimpa kabupaten (fase29).
+
+Sisa yang belum diputuskan (jangan dikerjakan sendiri):
+- Kelayakan seragam zona pusat: tetap 40 hari seperti zona lain, atau memenuhi sejak hari pertama
+  seperti Zona 4?
+- KPI "Zona Pusat" di halaman Peringkat (butuh perubahan RPC `daftar_peringkat_v3`).
+- Validasi DPD/OTONOM ke tabel organisasi (sekarang hanya peringatan, tidak menolak).
+- Apakah Timestamp perlu disimpan.
+- Layanan foto `/foto/unduh` sudah aktif atau belum di server.
 
 ---
 
 ## 4. To-do list
 
-Urut dari yang paling menghambat. Tanda ⚡ = dibutuhkan besok.
+Tanda ⚡ = dibutuhkan segera. Tanda ✅ = selesai di branch.
 
-### T1 ⚡ Terapkan migrasi fase26 + fase27 di database target
-Belum ada di produksi: `v_personel_terpadu_v4` dan `simpan_personel_v5` 404, kolom `status_pendaftaran`/`no_kta`/`foto_url`/`foto_path` tidak ada, RPC `impor_daftar_ulang` tidak ada. Tanpa ini tombol import pasti gagal.
+### T1 ⚡ Terapkan migrasi fase26 → fase27 → fase28 → fase29 di database target
+Belum ada di database mana pun: `v_personel_terpadu_v4`, `simpan_personel_v5`,
+`impor_daftar_ulang`, kolom `status_pendaftaran`/`no_kta`/`foto_url`/`foto_path`, nilai zona pusat.
+Tanpa ini tombol import pasti gagal.
+- Urutan wajib: fase26 → fase27 → fase28 → fase29.
 - Backup → verifikasi checksum → uji restore → migrasi di DB uji → baru target.
-- Terima: `select=status_pendaftaran,no_kta,foto_url` mengembalikan 200/401 (bukan 400 kolom hilang) dan `rpc/impor_daftar_ulang` dikenali.
+- Terima: `select=status_pendaftaran,no_kta,foto_url` mengembalikan 200/401 (bukan 400 kolom
+  hilang), `rpc/impor_daftar_ulang` dikenali, dan baris pusat tidak berubah menjadi zona_1.
 
 ### T2 ⚡ Uji import dengan CSV contoh (tanpa menulis produksi)
 Siapkan 3 file: (a) normal 5 baris, (b) KTA dobel, (c) zona/DPD aneh. Uji di DB dev.
-- Terima: hasil `inserted/updated/skipped` masuk akal, pratinjau menandai baris bermasalah sebelum simpan.
-- Status: parser + RPC diuji offline (harness fase28, 19/19) dan pratinjau diuji di browser dengan CSV contoh; belum dijalankan di DB target.
+- Status: parser + RPC diuji offline (harness fase28 19/19; harness fase29 13/13) dan pratinjau
+  diuji di browser dengan CSV contoh; belum dijalankan di DB target.
 
-### T3 ⚡ Rapikan pratinjau import
-- Tampilkan pemetaan kolom yang terdeteksi ("NAMA (sesuai KTP) → nama", dst) supaya user tahu apa yang dikenali.
-- Tandai jelas kolom Timestamp sebagai "diabaikan".
-- Tolak file tanpa kolom NAMA atau KTA dengan pesan yang menyebut kolom yang kurang.
-- Terima: user bisa melihat 9 kolom terpetakan/8 dipakai sebelum menekan simpan.
-- Status: selesai. Kolom KTA tidak lagi wajib (baris tanpa KTA tetap masuk dengan penanda); file tanpa NAMA ditolak; baris bergeser/duplikat ditampilkan.
+### T3 ✅ Rapikan pratinjau import
+- Peta kolom terbaca + kolom Timestamp ditandai "diabaikan".
+- Panel ringkasan duplikat (KTA persis/mirip, nama ganda, HP ganda/tidak wajar, baris tanpa KTA,
+  baris zona pusat).
+- Panel "baris tidak diimpor" dengan nomor baris + alasan.
+- File tanpa kolom NAMA ditolak dengan pesan berisi header terbaca.
+- Status: selesai (`71e2169`).
 
-### T4 Validasi isi (setelah keputusan §3)
-- Peta zona dari nama wilayah bila diperlukan.
-- Peringatan DPD tidak dikenal (jangan auto-buat tanpa keputusan).
-- Normalisasi nomor HP (08…, +62…).
-- Terima: baris bermasalah tampil sebagai peringatan, bukan gagal senyap.
+### T4 Validasi isi (sebagian selesai)
+- ✅ Peta "PUSAT / OTONOM" → `zona_pusat_otonom`.
+- ✅ Peringatan KTA mirip, nama ganda, HP ganda, HP tidak wajar (tanpa mengubah nilai).
+- Belum: peringatan DPD tidak dikenal (jangan auto-buat tanpa keputusan).
 
 ### T5 Penanganan foto
-- Kalau link Drive: unduh ke server lewat layanan foto yang sudah ada (`deploy/foto-service`), simpan `foto_path`, `foto_url` tetap disimpan sebagai sumber.
-- Kalau file: unggah massal per baris.
+- Kalau link Drive: unduh ke server lewat layanan foto (`deploy/foto-service`), simpan `foto_path`,
+  `foto_url` tetap disimpan sebagai sumber.
 - Terima: foto tampil di detail personel tanpa membuka Drive.
 
-### T6 Hapus panel Klasifikasi Relawan
-Titik sentuh: `js/app.js` (item nav "Klasifikasi Relawan"), `klasifikasi-relawan.html`, `js/klasifikasi-relawan.js`, `panduan.html` (bagian 7), `LANJUTKAN.md`, `RENCANA-PEMBAHARUAN.md`, `CATATAN-UPDATE.md`, `tests/hardening.test.mjs` (cek regex yang menyebut nama halaman).
-- Verifikasi: `npm test`, `grep -rn 'klasifikasi-relawan' --include=*.html --include=*.js .` bersih, tidak ada tautan rusak.
-- Terima: menu Master Data hanya berisi Master Data Relawan + Kontrol Seragam.
+### T6 Hapus panel Klasifikasi Relawan (belum)
+Titik sentuh: `js/app.js`, `klasifikasi-relawan.html`, `js/klasifikasi-relawan.js`, `panduan.html`,
+dokumen status, `tests/hardening.test.mjs`.
+- Jangan hapus selama alur import belum terbukti di DB target.
 
 ### T7 Penugasan Massal (setelah import)
-Pilih banyak pendaftar → isi lokasi/tanggal mulai/PJ sekali → ubah `status_relawan='tetap'` + buat baris `relawan_penugasan`.
-- Ini yang membuat mereka muncul di Absen Relawan Tetap.
-- Butuh RPC `kelola_relawan_penugasan` (dipanggil `js/master.js:1174` tapi belum ada di `db/`).
-- Terima: 10 pendaftar jadi tetap dalam satu aksi, riwayat penugasan tidak menimpa baris lama.
+Pilih banyak pendaftar → isi lokasi/tanggal mulai/PJ sekali → ubah `status_relawan='tetap'` +
+buat baris `relawan_penugasan`.
+- Butuh RPC `kelola_relawan_penugasan` (dipanggil `js/master.js` tetapi belum ada di `db/`).
 
 ### T8 Perapian setelah import stabil
-- Halaman master menarik `v_personel_terpadu_v3?select=*` ±1,7 MB per buka; ganti `select` kolom yang dipakai atau pagination server.
+- Halaman master menarik `v_personel_terpadu_v3?select=*` ±1,7 MB per buka; ganti `select` kolom
+  yang dipakai atau pagination server.
 - Perbaiki query `absen-temporer.js` (`v_penugasan…?status=eq.temporer` selalu kosong).
-- Update `CATATAN-UPDATE.md` + dokumen status.
 
 ---
 
-## 5. Urutan yang disarankan besok
+## 5. Urutan yang benar sebelum rilis
 
-1. T1 (migrasi) — tanpa ini semua mentok.
-2. T2 + T3 (uji CSV + pratinjau) — fitur bisa dipakai.
-3. T6 (hapus Klasifikasi) — cepat, setelah import terbukti jalan.
-4. T7 (penugasan massal) — supaya data formulir bisa jadi relawan tetap.
-5. T4/T5 menyusul sesuai jawaban §3.
+1. T1: fase26 → 27 → 28 → 29 di DB uji, lalu DB target (butuh perintah rilis eksplisit).
+2. T2: import CSV contoh di DB uji, cocokkan hasil dengan pratinjau.
+3. Merge frontend ke `main` setelah migrasi ada (frontend lebih dulu dari migrasi = tombol gagal).
+4. T6/T7 menyusul; T4/T5 sesuai keputusan §3.
+
+---
+
+## 6. JANGAN DIHAPUS / JANGAN DIKEMBALIKAN
+
+Bagian-bagian ini terlihat "baru" atau "tidak terpakai" kalau dilihat dari produksi, tetapi
+sengaja ada. Menghapusnya akan membatalkan pekerjaan yang sudah diuji.
+
+**UI import daftar ulang (`master.html` + `js/master.js`)**
+- Tombol `#btnImportDaftarUlang` dan modal `#modalImportDaftarUlang`.
+- `#duPetaKolom`, `#duPeringatanPanel`, `#duDilewatiPanel`, kolom "Baris" dan "Periksa".
+- Fungsi `duParseBarisDetail`, `duAnalisisDuplikat`, `duPeringatanBaris`, `duRenderPetaKolom`,
+  `duBadge`, `duKunciKta`, `duKunciNama`, `duKunciHp`, `duZonaNormal`.
+- Badge `KTA BELUM ADA` pada tabel master dan toast `tanpa_kta`/`dilewati` setelah simpan.
+  Jangan diganti dengan aturan "KTA wajib" — pemilik memutuskan baris tanpa KTA tetap masuk.
+
+**Zona pusat/otonom**
+- `zona_pusat_otonom` di `js/domain.js`, `LABEL_ZONA_MASTER`, kartu `#ringkasanMasterPusat`,
+  opsi di 4 select master, warna baris peringkat, label jalur seragam.
+- `kategoriWilayahEfektif`/`kategoriWilayahOtomatisMaster` yang memetakan pusat ke `pusat_otonom`
+  (bukan `jombang`).
+- Di SQL: CHECK zona/kategori fase28, cabang `zona_label`, RPC `impor_daftar_ulang` fase28, dan
+  short-circuit `zona_pusat_otonom` di `wilayah_personel_terpadu` fase29.
+
+**Alur data**
+- `status_pendaftaran='daftar_ulang'` + `statusRelawanEfektif()` + badge `PENDAFTAR`: pendaftar
+  harus tetap muncul di keranjang Relawan Tetap.
+- Pencocokan nama+HP **hanya** untuk melengkapi KTA kosong; jangan menambah dedupe otomatis
+  berdasarkan nama saja.
+
+Kalau ragu apakah sesuatu masih dipakai: `grep -rn '<nama fungsi/elemen>' js/*.js *.html tests/*.mjs`
+dan baca `CATATAN-UPDATE.md` 4 Des 14.25 & 14.50 sebelum menghapus.
