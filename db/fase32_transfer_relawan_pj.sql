@@ -90,7 +90,7 @@ CREATE OR REPLACE FUNCTION public.pj_kirim_pesan(
 RETURNS void
 LANGUAGE sql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
     INSERT INTO public.pj_pesan (lokasi, jenis, judul, isi, ref_transfer_id)
     VALUES (p_lokasi, coalesce(nullif(trim(p_jenis), ''), 'info'), p_judul, p_isi, p_transfer_id);
@@ -108,7 +108,7 @@ CREATE OR REPLACE FUNCTION public.pj_pindahkan_penugasan(
 RETURNS bigint
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_lama public.relawan_penugasan;
@@ -166,7 +166,7 @@ CREATE OR REPLACE FUNCTION public.pj_ajukan_transfer(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_proyek public.proyek;
@@ -228,7 +228,7 @@ CREATE OR REPLACE FUNCTION public.pj_putuskan_transfer(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_proyek public.proyek;
@@ -330,7 +330,7 @@ CREATE OR REPLACE FUNCTION public.pj_batalkan_transfer(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_proyek public.proyek;
@@ -386,7 +386,7 @@ RETURNS TABLE (
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_proyek public.proyek;
@@ -425,7 +425,7 @@ RETURNS TABLE (
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_proyek public.proyek;
@@ -455,7 +455,7 @@ CREATE OR REPLACE FUNCTION public.pj_pesan_baca(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_proyek public.proyek;

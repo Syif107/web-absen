@@ -41,13 +41,13 @@ ALTER TABLE public.proyek ADD CONSTRAINT proyek_jadwal_malam_check
 CREATE OR REPLACE FUNCTION public.tanggal_jakarta()
 RETURNS date
 LANGUAGE sql STABLE
-SET search_path = public
+SET search_path = public, extensions
 AS $$ SELECT (now() AT TIME ZONE 'Asia/Jakarta')::date $$;
 
 CREATE OR REPLACE FUNCTION public.jam_jakarta()
 RETURNS time
 LANGUAGE sql STABLE
-SET search_path = public
+SET search_path = public, extensions
 AS $$ SELECT (now() AT TIME ZONE 'Asia/Jakarta')::time $$;
 
 GRANT EXECUTE ON FUNCTION public.tanggal_jakarta() TO anon, authenticated;
@@ -64,7 +64,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_kode text := nullif(trim(p_kode), '');
@@ -124,7 +124,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_proyek public.proyek;
@@ -161,7 +161,7 @@ CREATE OR REPLACE FUNCTION public.pj_jadwal_simpan(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_proyek public.proyek;
@@ -226,7 +226,7 @@ CREATE OR REPLACE FUNCTION public.admin_simpan_jadwal(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_nama text;
@@ -274,7 +274,7 @@ CREATE OR REPLACE FUNCTION public.pj_absen(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_proyek public.proyek;
@@ -369,7 +369,7 @@ CREATE OR REPLACE FUNCTION public.pj_hapus_absen(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_proyek public.proyek;
@@ -415,7 +415,7 @@ RETURNS TABLE (
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_proyek public.proyek;
@@ -468,7 +468,7 @@ RETURNS TABLE (
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_proyek public.proyek;
@@ -507,7 +507,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_proyek public.proyek;
@@ -609,7 +609,7 @@ RETURNS TABLE (
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 BEGIN
     IF NOT public.fase17_admin() THEN

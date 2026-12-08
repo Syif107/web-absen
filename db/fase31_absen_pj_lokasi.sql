@@ -23,6 +23,10 @@
 --     Tidak ada akses tabel langsung untuk peran anon.
 --   - Belum ada pembatasan percobaan kode (throttle). Kode minimal 6 karakter
 --     dan dirotasi lewat admin_simpan_lokasi.
+--   - pgcrypto di server pustaka5 terpasang di schema `extensions` (bukan
+--     public), jadi seluruh fungsi di sini memakai
+--     `SET search_path = public, extensions`; tanpa itu crypt()/gen_salt()
+--     tidak ditemukan saat RPC dijalankan.
 --
 -- Jalankan setelah fase30. Uji dulu di cluster sementara (lihat
 -- references/uji-migrasi-postgres.md).
@@ -67,6 +71,30 @@ ALTER TABLE public.absen_relawan_tetap
     CHECK (sesi IN ('Pagi', 'Siang', 'Malam'));
 
 -- -----------------------------------------------------
+-- C2. TRIGGER updated_at YANG SALAH PASANG
+-- -----------------------------------------------------
+-- Di pustaka5, trigger trg_absen_tetap_updated_at memakai
+-- set_updated_at_fase6() yang menulis NEW.updated_at tanpa cek kolom.
+-- Tabel absen_relawan_tetap hanya punya diperbarui_pada, sehingga setiap
+-- UPDATE di tabel itu gagal ("record new has no field updated_at") — termasuk
+-- klik absen kedua yang idempoten. Fungsi dibuat toleran: menulis kolom mana
+-- pun yang memang ada di baris.
+CREATE OR REPLACE FUNCTION public.set_updated_at_fase6()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF to_jsonb(NEW) ? 'updated_at' THEN
+        NEW.updated_at := now();
+    END IF;
+    IF to_jsonb(NEW) ? 'diperbarui_pada' THEN
+        NEW.diperbarui_pada := now();
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+-- -----------------------------------------------------
 -- D. SATU RELAWAN = SATU PENUGASAN TERBUKA
 -- -----------------------------------------------------
 -- Relawan yang sudah direkrut satu lokasi tidak boleh direbut lokasi lain.
@@ -100,7 +128,7 @@ RETURNS public.proyek
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_proyek public.proyek;
@@ -140,7 +168,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_proyek public.proyek;
@@ -176,7 +204,7 @@ RETURNS TABLE (
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_proyek public.proyek;
@@ -218,7 +246,7 @@ CREATE OR REPLACE FUNCTION public.pj_absen(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_proyek public.proyek;
@@ -290,7 +318,7 @@ CREATE OR REPLACE FUNCTION public.pj_hapus_absen(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_proyek public.proyek;
@@ -332,7 +360,7 @@ RETURNS TABLE (
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_proyek public.proyek;
@@ -373,7 +401,7 @@ CREATE OR REPLACE FUNCTION public.pj_rekrut(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_proyek public.proyek;
@@ -431,7 +459,7 @@ CREATE OR REPLACE FUNCTION public.pj_lepas(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_proyek public.proyek;
@@ -486,7 +514,7 @@ CREATE OR REPLACE FUNCTION public.admin_simpan_lokasi(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_nama text := nullif(trim(p_nama), '');
@@ -564,7 +592,7 @@ RETURNS TABLE (
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 BEGIN
     IF NOT public.fase17_admin() THEN
