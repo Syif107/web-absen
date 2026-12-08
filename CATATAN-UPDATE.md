@@ -32,27 +32,44 @@ temporer. **Belum ada perubahan UI, belum diterapkan ke database mana pun.**
     diperbarui.
 - `db/fase33_jadwal_pj_riwayat.sql`
   - `proyek` mendapat jadwal sendiri: `jam_mulai_pagi` 08.00 / `jam_selesai_pagi` 16.00 /
-    `jam_mulai_malam` 20.00 / `jam_selesai_malam` 23.00 (default), dengan CHECK urutan +
-    minimal 30 menit + sesi malam tidak boleh menabrak sesi pagi.
+    `jam_mulai_malam` 19.00 / `jam_selesai_malam` 00.00 (default), dengan CHECK + durasi minimal
+    30 menit + sesi malam tidak boleh menabrak sesi pagi. Sesi malam boleh melewati tengah malam
+    (19.00–00.00), jadi validasi memakai durasi +24 jam dan pengecekan jendela memakai cabang
+    `v_jam >= mulai OR v_jam <= selesai`.
   - `pj_jadwal_simpan` — **PJ mengubah jadwal lokasinya sendiri** (divalidasi kode akses);
     `admin_simpan_jadwal` untuk admin.
-  - `pj_absen` sekarang menolak absen di luar jam sesi lokasi; seluruh tanggal/jam memakai
+  - `pj_absen` menolak absen di luar jam sesi lokasi; seluruh tanggal/jam memakai
     `Asia/Jakarta` (`tanggal_jakarta()`, `jam_jakarta()`) supaya tidak bergeser di server UTC.
   - `pj_masuk(p_kode)` — satu pintu masuk: PJ mengetik kode saja, sistem menemukan lokasinya.
     Kode yang dipakai dua lokasi ditolak (tidak menebak).
   - `pj_riwayat` (harian s.d. bulanan, maksimal 93 hari) dan `pj_ringkasan` (relawan aktif,
     total hadir pagi/malam, grafik per hari, rekap per relawan) untuk halaman PJ.
-  - Verifikasi: `uji-fase33.mjs` **34/34 lulus** di atas rantai fase25→31→32→33.
-- Verifikasi (cluster PostgreSQL sementara, bukan database target):
-  `uji-fase31.mjs` **42/42 lulus**, `uji-fase32.mjs` **43/43 lulus**, `uji-fase33.mjs` **34/34 lulus**
-  (kode benar/salah/ganda, hash tak terbaca anon, rekrut, absen klik ganda, sesi asing, absen di
-  luar jam sesi, rebut relawan, penolakan/pembatalan transfer, PJ ketiga diblokir, riwayat tidak
-  hilang, idempotensi dua kali jalan).
-  `tests/absen-pj.test.mjs` 7/7 lulus. `npm test` 78/81 — 3 kegagalan lama dari perubahan
+  - `admin_daftar_lokasi` diperluas dengan kolom jadwal supaya halaman admin bisa menampilkan
+    dan mengisi ulang jadwal.
+- Uji SQL di cluster PostgreSQL sementara (rantai fase25→31→32→33, bukan database target):
+  `uji-fase31.mjs` **42/42**, `uji-fase32.mjs` **43/43**, `uji-fase33.mjs` **37/37** (kode
+  benar/salah/ganda, hash tak terbaca anon, rekrut, klik ganda, sesi asing, absen di luar jam,
+  sesi malam melewati tengah malam, rebut relawan, penolakan/pembatalan transfer, PJ ketiga
+  diblokir, riwayat tidak hilang, idempotensi).
+- `pj.html` + `js/pj.js` — halaman PJ berdiri sendiri (bukan bagian aplikasi admin):
+  layar kunci kode → absen satu klik Pagi/Malam, tambah/lepas relawan, pengaturan jadwal
+  lokasi, kartu relawan aktif, grafik 14 hari, riwayat harian/bulanan. Tidak memuat `app.js`,
+  tanpa sidebar, tanpa tautan ke halaman admin/master; semua data lewat RPC berkode dengan
+  anon key (tanpa sesi login).
+- `akun-pj.html` + `js/akun-pj.js` + menu sidebar **"Akun PJ"** (admin-only) — buat/ubah lokasi,
+  isi nama PJ, setel/ganti kode akses (tombol acak 8 karakter), atur jadwal, salin tautan PJ.
+- Verifikasi UI tanpa browser (Chromium di mesin ini tidak bisa jalan: `libnspr4.so` tidak ada):
+  `uji-pj-js.mjs` **25/25** (layar kunci, kode salah/benar, render daftar, absen pagi/malam,
+  batalkan, simpan jadwal, cari & rekrut, kode tersimpan, keluar) dan `uji-akun-pj-js.mjs`
+  **19/19** (muat daftar, status kode/nonaktif, simpan + jadwal, tolak kode pendek, acak kode,
+  mode ubah mengosongkan kode). Keduanya menjalankan `js/pj.js` dan `js/akun-pj.js` asli di VM
+  dengan server stub RPC.
+  `tests/absen-pj.test.mjs` 10/10 lulus. `npm test` 81/84 — 3 kegagalan lama dari perubahan
   `master.js`/`master.html`/`FASE5_ENABLED` yang belum di-commit, bukan dari unit ini.
 
-Belum: halaman PJ (`pj.html`) dan halaman admin lokasi/kode, penerapan migrasi ke database
-(termasuk produksi), throttle percobaan kode, dan integrasi ke menu/`js/app.js`.
+Belum: penerapan migrasi fase31–33 ke database (termasuk produksi), uji tampilan di browser
+sungguhan, throttle percobaan kode, dan UI permintaan pindah relawan (RPC fase32 sudah ada,
+belum ada tombolnya di halaman PJ).
 
 ---
 

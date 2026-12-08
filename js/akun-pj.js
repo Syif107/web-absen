@@ -1,0 +1,192 @@
+// ==============================================
+// HALAMAN ADMIN: AKUN PJ LOKASI PROYEK
+// Menyetel lokasi proyek, nama PJ, kode akses, dan jadwal sesi.
+// Hanya admin (RPC admin_* memeriksa fase17_admin()).
+// ==============================================
+
+const stateAkunPj = {
+    daftar: [],
+    editId: null
+};
+
+const $ap = (id) => document.getElementById(id);
+
+function apEscape(teks) {
+    return String(teks ?? '').replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+}
+
+function apToast(pesan, jenis) {
+    if (typeof showToast === 'function') {
+        showToast(pesan, jenis === 'error' ? 'error' : jenis === 'sukses' ? 'success' : 'info');
+    } else {
+        alert(pesan);
+    }
+}
+
+// ---------- Muat daftar ----------
+async function muatLokasiPj() {
+    const res = await callSupabaseRpc('admin_daftar_lokasi', {});
+    if (res.status !== 'success') {
+        apToast(res.message || 'Gagal memuat daftar lokasi', 'error');
+        return;
+    }
+    stateAkunPj.daftar = Array.isArray(res.raw) ? res.raw : [];
+    renderTabelLokasi();
+}
+
+function formatJadwal(baris) {
+    return `${baris.jam_mulai_pagi || '-'}–${baris.jam_selesai_pagi || '-'} / ${baris.jam_mulai_malam || '-'}–${baris.jam_selesai_malam || '-'}`;
+}
+
+function renderTabelLokasi() {
+    const rows = stateAkunPj.daftar || [];
+    $ap('infoJumlahLokasi').textContent = `${rows.length} lokasi`;
+    $ap('lokasiKosong').classList.toggle('hidden', rows.length > 0);
+
+    $ap('tabelLokasi').innerHTML = rows.map((r) => `
+        <tr class="${r.aktif ? '' : 'opacity-50'}">
+            <td class="px-4 py-3">
+                <p class="font-bold">${apEscape(r.nama)}</p>
+                <p class="text-[11px] text-slate-400 font-mono">${apEscape(r.slug || '')}</p>
+            </td>
+            <td class="px-4 py-3">${apEscape(r.pj_nama || '-')}</td>
+            <td class="px-4 py-3 font-mono text-[11px]">${apEscape(formatJadwal(r))}</td>
+            <td class="px-4 py-3 text-center font-bold">${Number(r.jumlah_relawan || 0).toLocaleString('id-ID')}</td>
+            <td class="px-4 py-3 text-center">
+                ${r.ada_kode
+                    ? '<span class="text-[10px] font-bold px-2 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">TERPASANG</span>'
+                    : '<span class="text-[10px] font-bold px-2 py-1 rounded-full bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400">BELUM ADA</span>'}
+                ${r.aktif ? '' : '<span class="text-[10px] font-bold px-2 py-1 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500">NONAKTIF</span>'}
+            </td>
+            <td class="px-4 py-3 text-right whitespace-nowrap">
+                <button onclick="ubahLokasiPj('${apEscape(r.id)}')" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline mr-2">Ubah</button>
+                <button onclick="salinTautanPj('${apEscape(r.nama)}')" class="text-xs font-bold text-slate-600 dark:text-slate-300 hover:underline">Salin tautan</button>
+            </td>
+        </tr>
+    `).join('');
+}
+
+// ---------- Form ----------
+function resetFormLokasi() {
+    stateAkunPj.editId = null;
+    $ap('judulFormLokasi').textContent = 'Tambah lokasi proyek';
+    $ap('btnBatalEdit').classList.add('hidden');
+    $ap('formLokasi').reset();
+    $ap('lokasiAktif').value = '1';
+    $ap('jamPagiMulai').value = '08:00';
+    $ap('jamPagiSelesai').value = '16:00';
+    $ap('jamMalamMulai').value = '19:00';
+    $ap('jamMalamSelesai').value = '00:00';
+    $ap('lokasiKode').placeholder = 'minimal 6 karakter';
+    $ap('petunjukKode').textContent = 'Wajib untuk lokasi baru. Saat mengubah, kosongkan bila kode tidak diganti.';
+}
+
+function ubahLokasiPj(id) {
+    const row = (stateAkunPj.daftar || []).find((r) => String(r.id) === String(id));
+    if (!row) return;
+    stateAkunPj.editId = row.id;
+    $ap('judulFormLokasi').textContent = `Ubah lokasi: ${row.nama}`;
+    $ap('btnBatalEdit').classList.remove('hidden');
+    $ap('lokasiNama').value = row.nama || '';
+    $ap('lokasiPj').value = row.pj_nama || '';
+    $ap('lokasiKode').value = '';
+    $ap('lokasiKode').placeholder = 'kosongkan bila tidak diganti';
+    $ap('lokasiAktif').value = row.aktif ? '1' : '0';
+    $ap('jamPagiMulai').value = row.jam_mulai_pagi || '08:00';
+    $ap('jamPagiSelesai').value = row.jam_selesai_pagi || '16:00';
+    $ap('jamMalamMulai').value = row.jam_mulai_malam || '19:00';
+    $ap('jamMalamSelesai').value = row.jam_selesai_malam || '00:00';
+    $ap('petunjukKode').textContent = 'Kosongkan bila kode akses tidak diganti.';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function acakKode() {
+    const alfabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let kode = '';
+    const acak = new Uint32Array(8);
+    crypto.getRandomValues(acak);
+    for (let i = 0; i < 8; i += 1) kode += alfabet[acak[i] % alfabet.length];
+    $ap('lokasiKode').value = kode;
+    $ap('lokasiKode').type = 'text';
+    setTimeout(() => { $ap('lokasiKode').type = 'password'; }, 6000);
+}
+
+async function simpanLokasi(event) {
+    event.preventDefault();
+    const nama = $ap('lokasiNama').value.trim();
+    const pjNama = $ap('lokasiPj').value.trim();
+    const kode = $ap('lokasiKode').value.trim();
+    const aktif = $ap('lokasiAktif').value === '1';
+
+    if (!nama) return apToast('Nama lokasi wajib diisi', 'error');
+    if (!stateAkunPj.editId && kode.length < 6) return apToast('Kode akses minimal 6 karakter', 'error');
+    if (kode && kode.length < 6) return apToast('Kode akses minimal 6 karakter', 'error');
+
+    const simpan = await callSupabaseRpc('admin_simpan_lokasi', {
+        p_id: stateAkunPj.editId,
+        p_nama: nama,
+        p_pj_nama: pjNama,
+        p_kode: kode || null,
+        p_aktif: aktif
+    });
+    if (simpan.status !== 'success') {
+        return apToast(simpan.message || 'Gagal menyimpan lokasi', 'error');
+    }
+
+    const id = stateAkunPj.editId || simpan.raw?.id || simpan.id;
+    if (!id) {
+        apToast('Lokasi tersimpan, tetapi id tidak terbaca. Segarkan daftar lalu atur jadwal.', 'error');
+        await muatLokasiPj();
+        resetFormLokasi();
+        return;
+    }
+
+    const jadwal = await callSupabaseRpc('admin_simpan_jadwal', {
+        p_id: id,
+        p_pagi_mulai: $ap('jamPagiMulai').value,
+        p_pagi_selesai: $ap('jamPagiSelesai').value,
+        p_malam_mulai: $ap('jamMalamMulai').value,
+        p_malam_selesai: $ap('jamMalamSelesai').value
+    });
+    if (jadwal.status !== 'success') {
+        apToast(jadwal.message || 'Lokasi tersimpan, tetapi jadwal gagal disimpan', 'error');
+        await muatLokasiPj();
+        return;
+    }
+
+    apToast(stateAkunPj.editId ? 'Lokasi diperbarui' : `Lokasi ${nama} dibuat`, 'sukses');
+    resetFormLokasi();
+    await muatLokasiPj();
+}
+
+async function salinTautanPj(nama) {
+    const tautan = `${window.location.origin}/pj.html`;
+    try {
+        await navigator.clipboard.writeText(tautan);
+        apToast(`Tautan halaman PJ disalin. Kirim bersama kode akses ${nama} secara terpisah.`, 'sukses');
+    } catch (e) {
+        prompt('Salin tautan halaman PJ:', tautan);
+    }
+}
+
+// ---------- Init ----------
+document.addEventListener('DOMContentLoaded', async () => {
+    $ap('formLokasi').addEventListener('submit', simpanLokasi);
+    $ap('btnBatalEdit').addEventListener('click', resetFormLokasi);
+    $ap('btnAcakKode').addEventListener('click', acakKode);
+    $ap('tautanPjContoh').textContent = `${window.location.origin}/pj.html`;
+
+    if (typeof applyAccessUi === 'function') {
+        const akses = await getAksesUser();
+        if (akses.role !== 'admin') {
+            apToast('Halaman ini hanya untuk admin.', 'error');
+            setTimeout(() => window.location.replace('index.html'), 900);
+            return;
+        }
+    }
+
+    resetFormLokasi();
+    await muatLokasiPj();
+});

@@ -117,6 +117,7 @@ function injectFeatureNavigation() {
             items: [
                 { href: 'master.html', icon: 'fa-database', label: 'Master Data Relawan' },
                 { href: 'klasifikasi-relawan.html', icon: 'fa-tags', label: 'Klasifikasi Relawan' },
+                { href: 'akun-pj.html', icon: 'fa-key', label: 'Akun PJ', adminOnly: true },
                 { href: 'seragam.html', icon: 'fa-shirt', label: 'Kontrol Seragam', adminOnly: true }
             ]
         },

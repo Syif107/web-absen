@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Akun PJ Lokasi Proyek - RelawanSync V2</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#4F46E5">
+    <link rel="icon" type="image/png" href="assets/favicon.png">
+    <link rel="stylesheet" href="css/tailwind.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/theme.js"></script>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-sans antialiased flex h-[100dvh] overflow-hidden">
+
+    <div id="mobileOverlay" class="fixed inset-0 bg-slate-900/60 z-40 hidden md:hidden transition-opacity backdrop-blur-sm" onclick="toggleSidebar()"></div>
+
+    <aside id="sidebar" class="w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-700/50 fixed md:relative inset-y-0 left-0 transform -translate-x-full md:translate-x-0 z-50 flex flex-col shadow-xl md:shadow-sm shrink-0 transition-all duration-300">
+        <div class="h-16 flex items-center px-6 border-b border-slate-100 dark:border-slate-700/50 justify-between">
+            <div class="flex items-center gap-2 text-primary font-bold text-xl tracking-tight whitespace-nowrap">
+                <i class="fa-solid fa-fingerprint nav-icon"></i><span class="sidebar-text">RelawanSync V2</span>
+            </div>
+            <button onclick="toggleSidebar()" class="md:hidden text-slate-400 hover:text-red-500 text-xl"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <nav class="flex-1 px-4 py-6 space-y-2 overflow-y-auto custom-scroll"></nav>
+        <div class="p-4 bg-slate-50 dark:bg-slate-800/50 m-2 rounded-xl border border-slate-100 dark:border-slate-700/50 flex flex-col gap-2">
+            <button onclick="toggleDarkMode()" class="w-full flex items-center justify-center gap-2 text-slate-600 dark:text-slate-300 font-bold text-sm hover:bg-slate-200 dark:hover:bg-slate-700 py-2 rounded-lg transition-colors border border-slate-200 dark:border-slate-600 shadow-sm">
+                <i class="fa-solid fa-circle-half-stroke"></i><span class="sidebar-text">Mode Gelap</span>
+            </button>
+            <button onclick="logoutSystem()" class="w-full flex items-center justify-center gap-2 text-red-600 dark:text-red-400 font-bold text-sm hover:bg-red-50 dark:hover:bg-red-500/10 py-2 rounded-lg transition-colors">
+                <i class="fa-solid fa-power-off"></i><span class="sidebar-text">Keluar (Lock)</span>
+            </button>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col h-[100dvh] overflow-hidden relative bg-slate-100/50 dark:bg-slate-900">
+        <header class="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700/50 flex items-center justify-between px-4 lg:px-6 shadow-sm shrink-0 z-10">
+            <div class="flex items-center gap-4">
+                <button onclick="toggleSidebar()" class="text-slate-500 dark:text-slate-400 hover:text-primary hover:bg-slate-100 dark:hover:bg-slate-800 w-10 h-10 rounded-lg transition-colors flex items-center justify-center">
+                    <i class="fa-solid fa-bars text-lg"></i>
+                </button>
+                <div>
+                    <h1 class="text-lg font-extrabold text-slate-800 dark:text-slate-100 leading-none mt-1">Akun PJ</h1>
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Lokasi proyek &amp; kode akses PJ</p>
+                </div>
+            </div>
+            <button onclick="muatLokasiPj()" class="text-sm bg-white dark:bg-slate-800 text-primary hover:bg-indigo-50 dark:hover:bg-indigo-500/10 px-4 py-2 rounded-lg font-bold transition-colors border border-indigo-100 dark:border-indigo-500/20 flex items-center gap-2 shadow-sm">
+                <i class="fa-solid fa-rotate"></i><span class="hidden sm:inline">Segarkan</span>
+            </button>
+        </header>
+
+        <div class="flex-1 overflow-y-auto p-4 lg:p-6 custom-scroll">
+            <div class="max-w-6xl mx-auto space-y-4 fade-in">
+
+                <div class="bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/20 rounded-xl p-4">
+                    <p class="text-sm font-bold text-indigo-800 dark:text-indigo-300"><i class="fa-solid fa-circle-info mr-1"></i> Cara kerja</p>
+                    <p class="text-xs text-indigo-700/80 dark:text-indigo-300/80 mt-1 leading-relaxed">
+                        Buat satu lokasi per PJ, isi kode akses, lalu kirim tautan <b>pj.html</b> beserta kodenya.
+                        PJ mengetik kode di halaman itu dan langsung masuk ke halaman lokasinya — tanpa akun admin,
+                        tanpa menu master data. Kode berbeda untuk setiap lokasi; kode yang sama tidak boleh dipakai dua lokasi.
+                    </p>
+                </div>
+
+                <!-- FORM -->
+                <section class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700/50 shadow-sm">
+                    <div class="p-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
+                        <h2 id="judulFormLokasi" class="text-sm font-bold">Tambah lokasi proyek</h2>
+                        <button id="btnBatalEdit" class="hidden text-xs font-bold text-slate-500 hover:text-red-500">Batal ubah</button>
+                    </div>
+                    <form id="formLokasi" class="p-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <label class="text-xs font-bold text-slate-600 dark:text-slate-300">Nama lokasi proyek
+                            <input id="lokasiNama" required placeholder="Masjid Raya" class="mt-1 w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm">
+                        </label>
+                        <label class="text-xs font-bold text-slate-600 dark:text-slate-300">Nama PJ
+                            <input id="lokasiPj" placeholder="Nama penanggung jawab" class="mt-1 w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm">
+                        </label>
+                        <label class="text-xs font-bold text-slate-600 dark:text-slate-300">Kode akses
+                            <div class="flex gap-2 mt-1">
+                                <input id="lokasiKode" placeholder="minimal 6 karakter" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-mono">
+                                <button type="button" id="btnAcakKode" class="bg-slate-100 dark:bg-slate-700 text-xs font-bold px-3 rounded-lg">Acak</button>
+                            </div>
+                            <span class="block text-[11px] font-normal text-slate-400 mt-1" id="petunjukKode">Wajib untuk lokasi baru. Saat mengubah, kosongkan bila kode tidak diganti.</span>
+                        </label>
+                        <label class="text-xs font-bold text-slate-600 dark:text-slate-300">Status
+                            <select id="lokasiAktif" class="mt-1 w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm">
+                                <option value="1">Aktif</option>
+                                <option value="0">Nonaktif</option>
+                            </select>
+                        </label>
+                        <div class="lg:col-span-2 border-t border-slate-100 dark:border-slate-700 pt-3">
+                            <p class="text-xs font-bold text-slate-600 dark:text-slate-300 mb-2">Jadwal sesi (bisa diubah PJ sendiri nanti)</p>
+                            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                                <label class="text-[11px] font-bold">Pagi mulai
+                                    <input id="jamPagiMulai" type="time" value="08:00" required class="mt-1 w-full px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900">
+                                </label>
+                                <label class="text-[11px] font-bold">Pagi selesai
+                                    <input id="jamPagiSelesai" type="time" value="16:00" required class="mt-1 w-full px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900">
+                                </label>
+                                <label class="text-[11px] font-bold">Malam mulai
+                                    <input id="jamMalamMulai" type="time" value="19:00" required class="mt-1 w-full px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900">
+                                </label>
+                                <label class="text-[11px] font-bold">Malam selesai
+                                    <input id="jamMalamSelesai" type="time" value="00:00" required class="mt-1 w-full px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900">
+                                </label>
+                            </div>
+                        </div>
+                        <div class="lg:col-span-2 flex justify-end">
+                            <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold px-5 py-2.5 rounded-xl">
+                                <i class="fa-solid fa-floppy-disk mr-1"></i>Simpan lokasi
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- DAFTAR -->
+                <section class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700/50 shadow-sm">
+                    <div class="p-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
+                        <h2 class="text-sm font-bold">Daftar lokasi &amp; akun PJ</h2>
+                        <span id="infoJumlahLokasi" class="text-xs text-slate-500"></span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 dark:bg-slate-700/50 text-slate-500 dark:text-slate-400 font-bold">
+                                <tr>
+                                    <th class="px-4 py-3">Lokasi</th>
+                                    <th class="px-4 py-3">PJ</th>
+                                    <th class="px-4 py-3">Jadwal</th>
+                                    <th class="px-4 py-3 text-center">Relawan</th>
+                                    <th class="px-4 py-3 text-center">Kode</th>
+                                    <th class="px-4 py-3 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabelLokasi" class="divide-y divide-slate-100 dark:divide-slate-700"></tbody>
+                        </table>
+                    </div>
+                    <p id="lokasiKosong" class="hidden p-6 text-center text-sm text-slate-500">Belum ada lokasi. Tambahkan lokasi pertama di form atas.</p>
+                </section>
+
+                <p class="text-[11px] text-center text-slate-400">
+                    Halaman PJ: <span class="font-mono" id="tautanPjContoh">pj.html</span> — kirim tautan ini ke PJ, kode akses dikirim terpisah.
+                </p>
+            </div>
+        </div>
+    </main>
+
+    <nav class="mobile-bottom-nav no-print"></nav>
+
+    <div id="toastContainer" class="fixed top-20 right-6 z-50 flex flex-col gap-3 pointer-events-none"></div>
+
+    <script src="js/supabase-config.js?v=41"></script>
+    <script src="js/domain.js"></script>
+    <script src="js/app.js?v=41"></script>
+    <script src="js/akun-pj.js?v=1"></script>
+</body>
+</html>

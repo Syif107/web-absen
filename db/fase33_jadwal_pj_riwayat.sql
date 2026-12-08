@@ -22,16 +22,18 @@ BEGIN;
 -- -----------------------------------------------------
 ALTER TABLE public.proyek ADD COLUMN IF NOT EXISTS jam_mulai_pagi  time NOT NULL DEFAULT '08:00';
 ALTER TABLE public.proyek ADD COLUMN IF NOT EXISTS jam_selesai_pagi time NOT NULL DEFAULT '16:00';
-ALTER TABLE public.proyek ADD COLUMN IF NOT EXISTS jam_mulai_malam time NOT NULL DEFAULT '20:00';
-ALTER TABLE public.proyek ADD COLUMN IF NOT EXISTS jam_selesai_malam time NOT NULL DEFAULT '23:00';
+ALTER TABLE public.proyek ADD COLUMN IF NOT EXISTS jam_mulai_malam time NOT NULL DEFAULT '19:00';
+ALTER TABLE public.proyek ADD COLUMN IF NOT EXISTS jam_selesai_malam time NOT NULL DEFAULT '00:00';
 
+-- Sesi malam boleh berakhir tepat tengah malam (00:00), jadi jam selesai tidak
+-- harus lebih besar dari jam mulai; yang dilarang hanya durasi nol/ambigu.
 ALTER TABLE public.proyek DROP CONSTRAINT IF EXISTS proyek_jadwal_pagi_check;
 ALTER TABLE public.proyek ADD CONSTRAINT proyek_jadwal_pagi_check
-    CHECK (jam_selesai_pagi > jam_mulai_pagi);
+    CHECK (jam_selesai_pagi <> jam_mulai_pagi);
 
 ALTER TABLE public.proyek DROP CONSTRAINT IF EXISTS proyek_jadwal_malam_check;
 ALTER TABLE public.proyek ADD CONSTRAINT proyek_jadwal_malam_check
-    CHECK (jam_selesai_malam > jam_mulai_malam);
+    CHECK (jam_selesai_malam <> jam_mulai_malam);
 
 -- -----------------------------------------------------
 -- B. WAKTU JAKARTA (server bisa UTC)
@@ -163,21 +165,33 @@ SET search_path = public
 AS $$
 DECLARE
     v_proyek public.proyek;
+    v_durasi_pagi interval;
+    v_durasi_malam interval;
 BEGIN
     v_proyek := public.pj_lokasi_validasi(p_lokasi, p_kode);
 
     IF p_pagi_mulai IS NULL OR p_pagi_selesai IS NULL OR p_malam_mulai IS NULL OR p_malam_selesai IS NULL THEN
         RAISE EXCEPTION 'Keempat jam sesi wajib diisi';
     END IF;
-    IF p_pagi_selesai <= p_pagi_mulai THEN
-        RAISE EXCEPTION 'Jam selesai sesi pagi harus setelah jam mulai';
+    IF p_pagi_selesai = p_pagi_mulai OR p_malam_selesai = p_malam_mulai THEN
+        RAISE EXCEPTION 'Jam mulai dan selesai sesi tidak boleh sama';
     END IF;
-    IF p_malam_selesai <= p_malam_mulai THEN
-        RAISE EXCEPTION 'Jam selesai sesi malam harus setelah jam mulai';
+
+    -- Sesi yang melewati tengah malam dihitung dengan menambah 24 jam.
+    v_durasi_pagi := p_pagi_selesai - p_pagi_mulai;
+    IF v_durasi_pagi <= interval '0' THEN
+        v_durasi_pagi := v_durasi_pagi + interval '24 hours';
     END IF;
-    IF (p_pagi_selesai - p_pagi_mulai) < interval '30 minutes'
-       OR (p_malam_selesai - p_malam_mulai) < interval '30 minutes' THEN
-        RAISE EXCEPTION 'Durasi satu sesi minimal 30 menit';
+    v_durasi_malam := p_malam_selesai - p_malam_mulai;
+    IF v_durasi_malam <= interval '0' THEN
+        v_durasi_malam := v_durasi_malam + interval '24 hours';
+    END IF;
+
+    IF v_durasi_pagi < interval '30 minutes' THEN
+        RAISE EXCEPTION 'Durasi sesi pagi minimal 30 menit';
+    END IF;
+    IF v_durasi_malam < interval '30 minutes' THEN
+        RAISE EXCEPTION 'Durasi sesi malam minimal 30 menit';
     END IF;
     IF p_malam_mulai < p_pagi_selesai THEN
         RAISE EXCEPTION 'Sesi malam harus dimulai setelah sesi pagi berakhir';
@@ -225,8 +239,8 @@ BEGIN
     IF p_pagi_mulai IS NULL OR p_pagi_selesai IS NULL OR p_malam_mulai IS NULL OR p_malam_selesai IS NULL THEN
         RAISE EXCEPTION 'Keempat jam sesi wajib diisi';
     END IF;
-    IF p_pagi_selesai <= p_pagi_mulai OR p_malam_selesai <= p_malam_mulai THEN
-        RAISE EXCEPTION 'Jam selesai harus setelah jam mulai';
+    IF p_pagi_selesai = p_pagi_mulai OR p_malam_selesai = p_malam_mulai THEN
+        RAISE EXCEPTION 'Jam mulai dan selesai sesi tidak boleh sama';
     END IF;
     IF p_malam_mulai < p_pagi_selesai THEN
         RAISE EXCEPTION 'Sesi malam harus dimulai setelah sesi pagi berakhir';
@@ -273,6 +287,7 @@ DECLARE
     v_lokasi_absen text;
     v_status text;
     v_jam_masuk time;
+    v_didalam boolean;
 BEGIN
     v_proyek := public.pj_lokasi_validasi(p_lokasi, p_kode);
 
@@ -288,7 +303,14 @@ BEGIN
         v_selesai := v_proyek.jam_selesai_malam;
     END IF;
 
-    IF v_jam < v_mulai OR v_jam > v_selesai THEN
+    -- Sesi malam boleh melewati tengah malam (mis. 19:00 - 00:00).
+    IF v_mulai < v_selesai THEN
+        v_didalam := v_jam >= v_mulai AND v_jam <= v_selesai;
+    ELSE
+        v_didalam := v_jam >= v_mulai OR v_jam <= v_selesai;
+    END IF;
+
+    IF NOT v_didalam THEN
         RAISE EXCEPTION 'Sesi % hanya bisa diisi antara % dan % (sekarang %)',
             v_sesi, to_char(v_mulai, 'HH24:MI'), to_char(v_selesai, 'HH24:MI'), to_char(v_jam, 'HH24:MI');
     END IF;
@@ -567,6 +589,50 @@ $$;
 -- -----------------------------------------------------
 -- J. GRANT
 -- -----------------------------------------------------
+-- Daftar lokasi untuk halaman admin "Akun PJ": ikut menampilkan jadwal.
+DROP FUNCTION IF EXISTS public.admin_daftar_lokasi();
+CREATE OR REPLACE FUNCTION public.admin_daftar_lokasi()
+RETURNS TABLE (
+    id uuid,
+    nama text,
+    slug text,
+    pj_nama text,
+    aktif boolean,
+    ada_kode boolean,
+    kode_diperbarui timestamptz,
+    jumlah_relawan bigint,
+    jam_mulai_pagi time,
+    jam_selesai_pagi time,
+    jam_mulai_malam time,
+    jam_selesai_malam time
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    IF NOT public.fase17_admin() THEN
+        RAISE EXCEPTION 'Hanya admin yang boleh melihat daftar lokasi';
+    END IF;
+
+    RETURN QUERY
+    SELECT p.id, p.nama, p.slug, p.pj_nama, p.aktif,
+           (ka.kode_akses_hash IS NOT NULL),
+           ka.diperbarui_pada,
+           (SELECT count(*) FROM public.relawan_penugasan rp
+             WHERE rp.lokasi_tugas = p.nama AND rp.tgl_selesai IS NULL),
+           p.jam_mulai_pagi, p.jam_selesai_pagi,
+           p.jam_mulai_malam, p.jam_selesai_malam
+      FROM public.proyek p
+      LEFT JOIN public.proyek_kode_akses ka ON ka.proyek_id = p.id
+     ORDER BY p.nama;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_daftar_lokasi() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_daftar_lokasi() TO authenticated;
+
 REVOKE ALL ON FUNCTION public.pj_jadwal_simpan(text, text, time, time, time, time) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.pj_riwayat(text, text, date, date) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.pj_ringkasan(text, text, date, date) FROM PUBLIC;

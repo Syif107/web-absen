@@ -75,15 +75,19 @@ Data produksi saat ini: master_relawan 1.922 | log_absensi 9.497 | relawan_penug
   panel & badge benar, tanpa error JS); harness PostgreSQL fase27→28 19/19 dan fase20-tiruan→29 13/13.
 - Keputusan pemilik dan daftar komponen yang tidak boleh dihapus: `TODO-IMPORT-CSV.md` §3 dan §6.
 
-**Absen relawan tetap oleh PJ lokasi (8 Des 2026, database saja — BELUM ada UI, BELUM rilis):**
+**Absen relawan tetap oleh PJ lokasi (8 Des 2026 — database + halaman, BELUM rilis):**
 - `db/fase31_absen_pj_lokasi.sql`, `db/fase32_transfer_relawan_pj.sql`,
   `db/fase33_jadwal_pj_riwayat.sql` (lihat `CATATAN-UPDATE.md` 8 Des 12.30). Ringkas: kode akses
-  per lokasi (hash), satu klik absen Pagi/Malam dengan jadwal per lokasi (default 08.00–16.00 dan
-  20.00–23.00, PJ boleh mengubah), masuk lewat kode saja, satu relawan hanya satu penugasan
-  terbuka, perpindahan dua tahap persetujuan PJ, pesan antar-PJ, riwayat + ringkasan grafik.
+  per lokasi (hash), satu klik absen Pagi/Malam dengan jadwal per lokasi (pagi 08.00–16.00,
+  malam 19.00–00.00, PJ boleh mengubah), masuk lewat kode saja, satu relawan hanya satu
+  penugasan terbuka, perpindahan dua tahap persetujuan PJ, pesan antar-PJ, riwayat + ringkasan.
+- `pj.html` (halaman PJ berdiri sendiri, tanpa menu admin) dan `akun-pj.html` (admin, menu
+  sidebar "Akun PJ" admin-only) sudah ada.
 - Diuji di cluster sementara: `uji-fase31.mjs` 42/42, `uji-fase32.mjs` 43/43,
-  `uji-fase33.mjs` 34/34; `tests/absen-pj.test.mjs` 7/7.
-- Belum ada halaman PJ/admin dan belum diterapkan ke database mana pun.
+  `uji-fase33.mjs` 37/37; `tests/absen-pj.test.mjs` 10/10; uji JS UI tanpa browser
+  (`uji-pj-js.mjs` 25/25, `uji-akun-pj-js.mjs` 19/19).
+- Belum diterapkan ke database mana pun; belum diuji di browser sungguhan (Chromium mesin ini
+  kekurangan `libnspr4.so`); UI permintaan pindah relawan belum dibuat.
 
 
 ---
