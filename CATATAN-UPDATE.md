@@ -30,11 +30,25 @@ temporer. **Belum ada perubahan UI, belum diterapkan ke database mana pun.**
   - `pj_pindahkan_penugasan`: penugasan lama ditutup (atau dihapus bila baru mulai hari itu,
     karena belum ada riwayat), baris baru dibuat di lokasi tujuan; `master_relawan` ikut
     diperbarui.
+- `db/fase33_jadwal_pj_riwayat.sql`
+  - `proyek` mendapat jadwal sendiri: `jam_mulai_pagi` 08.00 / `jam_selesai_pagi` 16.00 /
+    `jam_mulai_malam` 20.00 / `jam_selesai_malam` 23.00 (default), dengan CHECK urutan +
+    minimal 30 menit + sesi malam tidak boleh menabrak sesi pagi.
+  - `pj_jadwal_simpan` — **PJ mengubah jadwal lokasinya sendiri** (divalidasi kode akses);
+    `admin_simpan_jadwal` untuk admin.
+  - `pj_absen` sekarang menolak absen di luar jam sesi lokasi; seluruh tanggal/jam memakai
+    `Asia/Jakarta` (`tanggal_jakarta()`, `jam_jakarta()`) supaya tidak bergeser di server UTC.
+  - `pj_masuk(p_kode)` — satu pintu masuk: PJ mengetik kode saja, sistem menemukan lokasinya.
+    Kode yang dipakai dua lokasi ditolak (tidak menebak).
+  - `pj_riwayat` (harian s.d. bulanan, maksimal 93 hari) dan `pj_ringkasan` (relawan aktif,
+    total hadir pagi/malam, grafik per hari, rekap per relawan) untuk halaman PJ.
+  - Verifikasi: `uji-fase33.mjs` **34/34 lulus** di atas rantai fase25→31→32→33.
 - Verifikasi (cluster PostgreSQL sementara, bukan database target):
-  `uji-fase31.mjs` **42/42 lulus**, `uji-fase32.mjs` **43/43 lulus** (kode benar/salah, hash tak
-  terbaca anon, rekrut, absen klik ganda, sesi asing, rebut relawan, penolakan/pembatalan
-  transfer, PJ ketiga diblokir, riwayat tidak hilang, idempotensi dua kali jalan).
-  `tests/absen-pj.test.mjs` 4/4 lulus. `npm test` 75/78 — 3 kegagalan lama dari perubahan
+  `uji-fase31.mjs` **42/42 lulus**, `uji-fase32.mjs` **43/43 lulus**, `uji-fase33.mjs` **34/34 lulus**
+  (kode benar/salah/ganda, hash tak terbaca anon, rekrut, absen klik ganda, sesi asing, absen di
+  luar jam sesi, rebut relawan, penolakan/pembatalan transfer, PJ ketiga diblokir, riwayat tidak
+  hilang, idempotensi dua kali jalan).
+  `tests/absen-pj.test.mjs` 7/7 lulus. `npm test` 78/81 — 3 kegagalan lama dari perubahan
   `master.js`/`master.html`/`FASE5_ENABLED` yang belum di-commit, bukan dari unit ini.
 
 Belum: halaman PJ (`pj.html`) dan halaman admin lokasi/kode, penerapan migrasi ke database

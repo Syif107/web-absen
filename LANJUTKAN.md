@@ -76,11 +76,13 @@ Data produksi saat ini: master_relawan 1.922 | log_absensi 9.497 | relawan_penug
 - Keputusan pemilik dan daftar komponen yang tidak boleh dihapus: `TODO-IMPORT-CSV.md` §3 dan §6.
 
 **Absen relawan tetap oleh PJ lokasi (8 Des 2026, database saja — BELUM ada UI, BELUM rilis):**
-- `db/fase31_absen_pj_lokasi.sql` + `db/fase32_transfer_relawan_pj.sql` (lihat
-  `CATATAN-UPDATE.md` 8 Des 12.30). Ringkas: kode akses per lokasi (hash), satu klik absen
-  Pagi/Malam, satu relawan hanya satu penugasan terbuka, perpindahan dua tahap persetujuan PJ,
-  pesan antar-PJ.
-- Diuji di cluster sementara: `uji-fase31.mjs` 42/42, `uji-fase32.mjs` 43/43; `tests/absen-pj.test.mjs` 4/4.
+- `db/fase31_absen_pj_lokasi.sql`, `db/fase32_transfer_relawan_pj.sql`,
+  `db/fase33_jadwal_pj_riwayat.sql` (lihat `CATATAN-UPDATE.md` 8 Des 12.30). Ringkas: kode akses
+  per lokasi (hash), satu klik absen Pagi/Malam dengan jadwal per lokasi (default 08.00–16.00 dan
+  20.00–23.00, PJ boleh mengubah), masuk lewat kode saja, satu relawan hanya satu penugasan
+  terbuka, perpindahan dua tahap persetujuan PJ, pesan antar-PJ, riwayat + ringkasan grafik.
+- Diuji di cluster sementara: `uji-fase31.mjs` 42/42, `uji-fase32.mjs` 43/43,
+  `uji-fase33.mjs` 34/34; `tests/absen-pj.test.mjs` 7/7.
 - Belum ada halaman PJ/admin dan belum diterapkan ke database mana pun.
 
 

@@ -48,3 +48,37 @@ test('fase32 menyediakan perpindahan dua pihak dan pesan PJ', () => {
         assert.match(sql, new RegExp(`FUNCTION public\\.${rpc}\\(`), `RPC ${rpc} harus ada`);
     }
 });
+
+test('fase33 memberi tiap lokasi jadwal sesi sendiri yang bisa diubah PJ', () => {
+    const sql = read('db/fase33_jadwal_pj_riwayat.sql');
+    assert.match(sql, /jam_mulai_pagi\s+time NOT NULL DEFAULT '08:00'/);
+    assert.match(sql, /jam_selesai_pagi time NOT NULL DEFAULT '16:00'/);
+    assert.match(sql, /jam_mulai_malam time NOT NULL DEFAULT '20:00'/);
+    assert.match(sql, /jam_selesai_malam time NOT NULL DEFAULT '23:00'/);
+    assert.match(sql, /FUNCTION public\.pj_jadwal_simpan\(/);
+    assert.match(sql, /FUNCTION public\.admin_simpan_jadwal\(/);
+    // PJ hanya boleh mengubah jadwal lokasinya sendiri (lewat kode akses).
+    const badan = sql.match(/CREATE OR REPLACE FUNCTION public\.pj_jadwal_simpan[\s\S]*?\n\$\$;/)[0];
+    assert.match(badan, /v_proyek := public\.pj_lokasi_validasi\(p_lokasi, p_kode\)/);
+    assert.match(badan, /Durasi satu sesi minimal 30 menit/);
+});
+
+test('fase33 memakai waktu Jakarta dan menolak absen di luar jam sesi', () => {
+    const sql = read('db/fase33_jadwal_pj_riwayat.sql');
+    assert.match(sql, /AT TIME ZONE 'Asia\/Jakarta'/);
+    const absen = sql.match(/CREATE OR REPLACE FUNCTION public\.pj_absen\([\s\S]*?\n\$\$;/)[0];
+    assert.match(absen, /IF v_jam < v_mulai OR v_jam > v_selesai THEN/);
+    assert.match(absen, /v_tgl date := public\.tanggal_jakarta\(\)/);
+});
+
+test('fase33 menyediakan pintu masuk kode tunggal, riwayat, dan ringkasan grafik', () => {
+    const sql = read('db/fase33_jadwal_pj_riwayat.sql');
+    assert.match(sql, /CREATE OR REPLACE FUNCTION public\.pj_masuk\(p_kode text\)/);
+    assert.match(sql, /Kode akses dipakai lebih dari satu lokasi/);
+    assert.match(sql, /CREATE OR REPLACE FUNCTION public\.pj_riwayat\(/);
+    assert.match(sql, /CREATE OR REPLACE FUNCTION public\.pj_ringkasan\(/);
+    // Riwayat tidak boleh dimuat tanpa batas rentang.
+    assert.match(sql, /Rentang riwayat maksimal 93 hari/);
+    // Halaman PJ tidak memakai view/tabel admin.
+    assert.doesNotMatch(sql, /GRANT SELECT ON TABLE public\.proyek/);
+});
