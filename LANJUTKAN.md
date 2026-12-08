@@ -75,6 +75,14 @@ Data produksi saat ini: master_relawan 1.922 | log_absensi 9.497 | relawan_penug
   panel & badge benar, tanpa error JS); harness PostgreSQL fase27→28 19/19 dan fase20-tiruan→29 13/13.
 - Keputusan pemilik dan daftar komponen yang tidak boleh dihapus: `TODO-IMPORT-CSV.md` §3 dan §6.
 
+**Absen relawan tetap oleh PJ lokasi (8 Des 2026, database saja — BELUM ada UI, BELUM rilis):**
+- `db/fase31_absen_pj_lokasi.sql` + `db/fase32_transfer_relawan_pj.sql` (lihat
+  `CATATAN-UPDATE.md` 8 Des 12.30). Ringkas: kode akses per lokasi (hash), satu klik absen
+  Pagi/Malam, satu relawan hanya satu penugasan terbuka, perpindahan dua tahap persetujuan PJ,
+  pesan antar-PJ.
+- Diuji di cluster sementara: `uji-fase31.mjs` 42/42, `uji-fase32.mjs` 43/43; `tests/absen-pj.test.mjs` 4/4.
+- Belum ada halaman PJ/admin dan belum diterapkan ke database mana pun.
+
 
 ---
 

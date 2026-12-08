@@ -5,6 +5,43 @@ Dokumen status & rencana tetap di `LANJUTKAN.md` dan `RENCANA-PEMBAHARUAN.md`.
 
 ---
 
+## 8 Desember 2026, 12.30 — Fase 31–32: absen relawan tetap oleh PJ lokasi (database, UI belum)
+
+Tujuan: relawan tetap diabsen PJ lokasi proyek lewat tautan + kode akses, bukan panel absen
+temporer. **Belum ada perubahan UI, belum diterapkan ke database mana pun.**
+
+- `db/fase31_absen_pj_lokasi.sql`
+  - `proyek` mendapat `slug` (tautan PJ) dan `pj_nama`; slug lama diisi otomatis.
+  - Tabel rahasia `proyek_kode_akses` (bcrypt, `pgcrypto`), RLS aktif tanpa policy dan
+    `REVOKE ... FROM anon, authenticated` → hash tidak bisa dibaca lewat PostgREST.
+  - Sesi absen tetap menerima `Malam` (`Pagi`/`Siang`/`Malam`).
+  - `idx_relawan_penugasan_satu_terbuka` (unique parsial `nip` WHERE `tgl_selesai IS NULL`):
+    satu relawan hanya boleh punya satu penugasan terbuka, jadi tidak bisa direbut lokasi lain.
+  - RPC PJ (dipanggil anon, divalidasi kode): `pj_identitas`, `pj_daftar_relawan`, `pj_absen`
+    (satu klik Pagi/Malam, idempoten lewat `ON CONFLICT nip+tanggal+sesi`), `pj_hapus_absen`
+    (salah klik), `pj_cari_master` (tanpa NIK/HP, hanya relawan tetap), `pj_rekrut`, `pj_lepas`.
+  - RPC admin: `admin_simpan_lokasi` (kode minimal 6 karakter, hash bcrypt), `admin_daftar_lokasi`.
+- `db/fase32_transfer_relawan_pj.sql`
+  - `relawan_transfer` dengan dua tahap persetujuan: PJ tujuan mengajukan → PJ asal melepas →
+    PJ tujuan menyetujui (baru penugasan pindah). Satu permintaan berjalan per relawan
+    (unique parsial).
+  - `pj_pesan` + RPC `pj_pesan_daftar`/`pj_pesan_baca`: notifikasi untuk PJ asal dan tujuan di
+    setiap langkah (diajukan, disetujui asal, ditolak, dibatalkan, selesai).
+  - `pj_pindahkan_penugasan`: penugasan lama ditutup (atau dihapus bila baru mulai hari itu,
+    karena belum ada riwayat), baris baru dibuat di lokasi tujuan; `master_relawan` ikut
+    diperbarui.
+- Verifikasi (cluster PostgreSQL sementara, bukan database target):
+  `uji-fase31.mjs` **42/42 lulus**, `uji-fase32.mjs` **43/43 lulus** (kode benar/salah, hash tak
+  terbaca anon, rekrut, absen klik ganda, sesi asing, rebut relawan, penolakan/pembatalan
+  transfer, PJ ketiga diblokir, riwayat tidak hilang, idempotensi dua kali jalan).
+  `tests/absen-pj.test.mjs` 4/4 lulus. `npm test` 75/78 — 3 kegagalan lama dari perubahan
+  `master.js`/`master.html`/`FASE5_ENABLED` yang belum di-commit, bukan dari unit ini.
+
+Belum: halaman PJ (`pj.html`) dan halaman admin lokasi/kode, penerapan migrasi ke database
+(termasuk produksi), throttle percobaan kode, dan integrasi ke menu/`js/app.js`.
+
+---
+
 ## 4 Desember 2026, 15.10 — Persiapan rilis fase26–29 (belum dieksekusi)
 
 Tujuan: menyiapkan rilis database yang aman dan bisa diulang. **Tidak ada perintah rilis yang
