@@ -6,6 +6,21 @@ import { join, resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..');
 const read = (path) => readFileSync(join(root, path), 'utf8');
 
+test('admin mengelola kode 5 zona dan menyalin tautan zona', () => {
+    const html = read('akun-pj.html');
+    assert.match(html, /id="zonaKodeBody"/);
+    assert.match(html, /id="tautanZonaContoh"/);
+    const js = read('js/akun-pj.js');
+    for (const rpc of ['admin_daftar_zona', 'admin_simpan_zona', 'admin_hapus_zona']) {
+        assert.match(js, new RegExp(`'${rpc}'`), `akun-pj.js harus memanggil ${rpc}`);
+    }
+    assert.match(js, /await muatZonaKode\(\);/);
+    const tautan = js.match(/function tautanZona\(zona\)[\s\S]*?\n}/)[0];
+    assert.match(tautan, /\/zona\.html\?zona=/);
+    assert.doesNotMatch(tautan, /kode=/i, 'kode akses tidak boleh masuk URL');
+    assert.match(js, /if \(kode\.length < 6\)/, 'validasi 6 karakter harus di klien juga');
+});
+
 test('fase35 menyimpan kode zona sebagai hash tanpa grant tabel', () => {
     const sql = read('db/fase35_masa_kerja_zona.sql');
     assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.zona_kode_akses/);

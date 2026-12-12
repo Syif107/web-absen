@@ -62,6 +62,7 @@ function renderTabelLokasi() {
             </td>
             <td class="px-4 py-3 text-right whitespace-nowrap">
                 <button onclick="ubahLokasiPj('${apEscape(r.id)}')" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline mr-2">Ubah</button>
+                <button onclick="hapusLokasiPj('${apEscape(r.id)}')" class="text-xs font-bold text-red-600 dark:text-red-400 hover:underline mr-2">Hapus</button>
                 <button onclick="salinTautanPj('${apEscape(r.nama)}')" class="text-xs font-bold text-slate-600 dark:text-slate-300 hover:underline">Salin tautan</button>
             </td>
         </tr>
@@ -100,6 +101,31 @@ function ubahLokasiPj(id) {
     $ap('jamMalamSelesai').value = row.jam_selesai_malam || '00:00';
     $ap('petunjukKode').textContent = 'Kosongkan bila kode akses tidak diganti.';
     window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function hapusLokasiPj(id) {
+    if (!confirm('Yakin menghapus lokasi proyek ini? Aksi ini tidak dapat dibatalkan dan kode akses akan batal digunakan.')) return;
+    
+    const row = (stateAkunPj.daftar || []).find((r) => String(r.id) === String(id));
+    if (!row) return;
+    
+    // Non-aktifkan lokasi (set aktif false) - ini akan menghilangkan dari tampilan daftar
+    const simpan = await callSupabaseRpc('admin_simpan_lokasi', {
+        p_id: row.id,
+        p_nama: row.nama,
+        p_pj_nama: row.pj_nama,
+        p_kode: '',
+        p_aktif: false
+    });
+    
+    if (simpan.status !== 'success') {
+        apToast(simpan.message || 'Gagal menghapus lokasi', 'error');
+        return;
+    }
+    
+    apToast(`Lokasi ${row.nama} telah dihapus (dinonaktifkan)`, 'sukses');
+    resetFormLokasi();
+    await muatLokasiPj();
 }
 
 function acakKode() {
@@ -171,12 +197,103 @@ async function salinTautanPj(nama) {
     }
 }
 
+// ---------- Kode akses zona ----------
+// Kode disimpan sebagai hash di server; halaman ini tidak pernah menerima kode
+// lama. Mengganti kode = kode lama langsung tidak berlaku.
+async function muatZonaKode() {
+    const body = $ap('zonaKodeBody');
+    const res = await callSupabaseRpc('admin_daftar_zona', {});
+    if (res.status !== 'success') {
+        body.innerHTML = '';
+        const kosong = $ap('zonaKodeKosong');
+        kosong.classList.remove('hidden');
+        kosong.textContent = /could not find function|does not exist|PGRST202/i.test(res.message || '')
+            ? 'Fungsi kode zona belum ada di database (migrasi fase35 belum dijalankan).'
+            : (res.message || 'Gagal memuat daftar zona.');
+        $ap('infoJumlahZona').textContent = '';
+        return;
+    }
+
+    const rows = Array.isArray(res.raw) ? res.raw : [];
+    $ap('zonaKodeKosong').classList.toggle('hidden', rows.length > 0);
+    const terpasang = rows.filter((z) => z.ada_kode).length;
+    $ap('infoJumlahZona').textContent = `${terpasang}/${rows.length} zona ada kode`;
+
+    body.innerHTML = rows.map((z) => `
+        <tr>
+            <td class="px-4 py-3">
+                <p class="font-bold">${apEscape(z.label)}</p>
+                <p class="text-xs text-slate-400 font-mono">${apEscape(z.zona)}</p>
+            </td>
+            <td class="px-4 py-3">
+                <input id="kode-${apEscape(z.zona)}" type="text" autocomplete="new-password"
+                       placeholder="${z.ada_kode ? 'ganti kode' : 'belum ada kode'}"
+                       class="px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-600 dark:bg-slate-900 text-xs w-40 font-mono">
+            </td>
+            <td class="px-4 py-3 text-center">
+                ${z.ada_kode
+                    ? '<span class="text-xs font-bold px-2 py-1 rounded-full bg-emerald-100 text-emerald-700">TERPASANG</span>'
+                    : '<span class="text-xs font-bold px-2 py-1 rounded-full bg-amber-100 text-amber-700">BELUM</span>'}
+            </td>
+            <td class="px-4 py-3 text-right whitespace-nowrap">
+                <button onclick="simpanZonaKode('${apEscape(z.zona)}')" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline mr-2">Simpan</button>
+                <button onclick="salinTautanZona('${apEscape(z.zona)}')" class="text-xs font-bold text-slate-600 dark:text-slate-300 hover:underline mr-2">Salin tautan</button>
+                <button onclick="hapusZonaKode('${apEscape(z.zona)}')" class="text-xs font-bold text-red-600 dark:text-red-400 hover:underline">Hapus</button>
+            </td>
+        </tr>
+    `).join('');
+}
+
+async function simpanZonaKode(zona) {
+    const input = $ap(`kode-${zona}`);
+    const kode = input ? input.value.trim() : '';
+    if (kode.length < 6) {
+        apToast('Kode zona minimal 6 karakter', 'error');
+        if (input) input.focus();
+        return;
+    }
+    const res = await callSupabaseRpc('admin_simpan_zona', { p_zona: zona, p_kode: kode });
+    if (res.status !== 'success') {
+        apToast(res.message || 'Gagal menyimpan kode zona', 'error');
+        return;
+    }
+    apToast(`Kode ${zona} disimpan. Kirim tautan dan kode lewat jalur terpisah.`, 'sukses');
+    await muatZonaKode();
+}
+
+async function hapusZonaKode(zona) {
+    if (!confirm(`Hapus kode ${zona}? Ketua zona tidak bisa mengisi masa kerja sampai kode baru disetel.`)) return;
+    const res = await callSupabaseRpc('admin_hapus_zona', { p_zona: zona });
+    if (res.status !== 'success') {
+        apToast(res.message || 'Gagal menghapus kode zona', 'error');
+        return;
+    }
+    apToast(`Kode ${zona} dihapus`, 'sukses');
+    await muatZonaKode();
+}
+
+function tautanZona(zona) {
+    // Kode akses TIDAK pernah masuk URL; hanya penanda zona.
+    return `${window.location.origin}/zona.html?zona=${encodeURIComponent(zona)}`;
+}
+
+async function salinTautanZona(zona) {
+    const tautan = tautanZona(zona);
+    try {
+        await navigator.clipboard.writeText(tautan);
+        apToast('Tautan zona disalin. Kode akses dikirim terpisah.', 'sukses');
+    } catch (e) {
+        prompt('Salin tautan zona:', tautan);
+    }
+}
+
 // ---------- Init ----------
 document.addEventListener('DOMContentLoaded', async () => {
     $ap('formLokasi').addEventListener('submit', simpanLokasi);
     $ap('btnBatalEdit').addEventListener('click', resetFormLokasi);
     $ap('btnAcakKode').addEventListener('click', acakKode);
     $ap('tautanPjContoh').textContent = `${window.location.origin}/pj.html`;
+    $ap('tautanZonaContoh').textContent = `${window.location.origin}/zona.html`;
 
     if (typeof applyAccessUi === 'function') {
         const akses = await getAksesUser();
@@ -189,4 +306,5 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     resetFormLokasi();
     await muatLokasiPj();
+    await muatZonaKode();
 });
