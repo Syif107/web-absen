@@ -127,6 +127,7 @@ function injectFeatureNavigation() {
                 { href: 'riwayat.html', icon: 'fa-clock-rotate-left', label: 'Riwayat Absen' },
                 { href: 'kalender.html', icon: 'fa-calendar-days', label: 'Kalender Absen' },
                 { href: 'laporan.html', icon: 'fa-file-lines', label: 'Laporan Periode' },
+                { href: 'riwayat-tetap.html', icon: 'fa-user-check', label: 'Riwayat Tetap', adminOnly: true },
                 { href: 'statistik.html', icon: 'fa-chart-column', label: 'Statistik' },
                 { href: 'peringkat.html', icon: 'fa-ranking-star', label: 'Peringkat & Reward' }
             ]
