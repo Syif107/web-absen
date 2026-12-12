@@ -46,3 +46,21 @@ test('RPC admin zona hanya untuk admin dan wajib kode 6 karakter', () => {
     assert.match(sql, /REVOKE ALL ON FUNCTION public\.admin_simpan_zona\(text, text\) FROM PUBLIC, anon/);
     assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.admin_simpan_zona\(text, text\) TO authenticated/);
 });
+
+test('halaman zona berdiri sendiri dan hanya memakai RPC berkode', () => {
+    const html = read('zona.html');
+    assert.doesNotMatch(html, /js\/app\.js/, 'zona.html tidak boleh memuat sidebar admin');
+    assert.doesNotMatch(html, /href="(index|master|input|riwayat|akun-pj|pj|absen-tetap)\.html"/);
+    assert.match(html, /id="zonaLock"/);
+    assert.match(html, /id="zonaDaftar"/);
+    assert.match(html, /js\/zona\.js/);
+
+    const js = read('js/zona.js');
+    for (const rpc of ['zona_masuk', 'zona_daftar_relawan', 'zona_simpan_masa_kerja']) {
+        assert.match(js, new RegExp(`'${rpc}'`), `zona.js harus memanggil ${rpc}`);
+    }
+    assert.doesNotMatch(js, /supabaseFetch\(/, 'zona.js tidak boleh membaca tabel langsung');
+    assert.doesNotMatch(js, /\/rest\/v1\/(?!rpc\/)/, 'hanya endpoint rpc yang boleh dipakai');
+    // Tanggal selesai tidak boleh lewat tengah malam lokal (tanggal 31 hilang).
+    assert.match(js, /Date\.UTC|setUTCDate/, 'aritmetika tanggal harus UTC');
+});
