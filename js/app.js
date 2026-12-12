@@ -108,8 +108,8 @@ function injectFeatureNavigation() {
         {
             title: 'Pencatatan & Absensi',
             items: [
-                { href: 'input.html', icon: 'fa-users-viewfinder', label: 'Absen Relawan Temporer' },
-                { href: 'absen-tetap.html', icon: 'fa-clipboard-user', label: 'Absen Relawan Tetap' }
+                { href: 'input.html', icon: 'fa-users-viewfinder', label: 'Absen Temporer / Kerja Bakti' },
+                { href: 'absen-tetap.html', icon: 'fa-clipboard-user', label: 'Absen Tetap (Manual Admin)' }
             ]
         },
         {

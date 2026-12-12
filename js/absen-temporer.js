@@ -236,7 +236,7 @@ async function simpanSemuaAbsenTemporer() {
     const berhasil = await kirimAbsenTemporer(daftar);
     if (!berhasil) return;
 
-    daftar.forEach(b => stateTemporer.absen.set(kunciAbsen(b.nip, b.sesi), b));
+    daftar.forEach(b => stateTemporer.absen.set(kunciAbsen(b.nip, b.tanggal, b.sesi), b));
     stateTemporer.dirty.clear();
     perubahanTemporer.clear();
     segarkanTabelAbsenTemporer();
@@ -326,6 +326,8 @@ function tampilkanInfoSimpanTemporer() {
 
 // 15. Event listener
 document.addEventListener('DOMContentLoaded', () => {
+    // dashboard-temporer.html juga memuat skrip ini tetapi tidak punya form absen.
+    if (!document.getElementById('pilihRelawanTemporer')) return;
     inisialisasiAbsenTemporer();
 });
 
@@ -338,28 +340,4 @@ function escapeHtml(teks) {
         .replace(/>/g, '&gt;')
         .replace(/\"/g, '&quot;')
         .replace(/'/g, '&#039;');
-}
-
-// Helper: ambil akses user (dari app.js)
-function getAksesUser() {
-    // ini akan diisi oleh supabase-config.js dan app.js
-    // return { role: 'admin' | 'koordinator', lokasi: string | null };
-    return { role: 'koordinator', lokasi: null };
-}
-
-// Fallback: jika supabaseFetch belum dimuat
-async function supabaseFetch(query, method) {
-    // ini akan digantikan oleh versi dari app.js
-    return { status: 'success', data: [] };
-}
-
-// Fallback: showToast
-function showToast(message, type) {
-    const container = document.getElementById('toastContainer');
-    if (!container) { alert(message); return; }
-    const toast = document.createElement('div');
-    toast.className = `p-3 rounded-md text-sm ${type === 'success' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`;
-    toast.textContent = message;
-    container.appendChild(toast);
-    setTimeout(() => toast.remove(), 3000);
 }
