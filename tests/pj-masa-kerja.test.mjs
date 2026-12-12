@@ -4,6 +4,26 @@ import { readFileSync } from 'node:fs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
+test('PJ menandai masa kerja menyusul tanpa mematikan tombol absen', () => {
+    const html = read('pj.html');
+    assert.match(html, /id="pjBannerMenyusul"/);
+
+    const js = read('js/pj.js');
+    assert.match(js, /masa_kerja_menyusul/);
+    assert.match(js, /status_masa_kerja/);
+    assert.match(js, /function labelMasaKerja/);
+    assert.match(js, /function renderBannerMenyusul/);
+
+    // tombol absen tidak boleh bergantung pada status masa kerja
+    const tombol = js.match(/function tombolSesi[\s\S]*?\n}/)[0];
+    assert.doesNotMatch(tombol, /masa_kerja/);
+
+    const rekrut = js.match(/async function pjRekrut[\s\S]*?\n}/)[0];
+    assert.match(rekrut, /masa kerja menyusul/);
+    assert.match(rekrut, /masa_kerja_menyusul === true/);
+});
+
+
 test('fase36: pj_cari_master menampilkan status masa kerja tanpa memblokir rekrut', () => {
     const sql = read('db/fase36_pj_masa_kerja_menyusul.sql');
     assert.match(sql, /DROP FUNCTION IF EXISTS public\.pj_cari_master\(text, text, text, integer\)/);
@@ -49,7 +69,7 @@ test('fase36: tindak lanjut lewat RPC admin, bukan trigger penolak absen', () =>
     assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.admin_absen_tetap_tanpa_masa_kerja\(date, date\) TO authenticated/);
 });
 
-test('fase36: grant RPC tidak terbuka untuk PUBLIC', () => {
+test('grant RPC tidak terbuka untuk PUBLIC', () => {
     const sql = read('db/fase36_pj_masa_kerja_menyusul.sql');
     for (const fn of ['pj_cari_master(text, text, text, integer)', 'pj_rekrut(text, text, text, date)', 'pj_daftar_relawan(text, text, date)']) {
         assert.match(sql, new RegExp(`REVOKE ALL ON FUNCTION public\\.${fn.replace(/[().]/g, '\\$&')} FROM PUBLIC, anon, authenticated`));

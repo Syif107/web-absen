@@ -55,6 +55,23 @@ function pjToast(pesan, jenis = 'info') {
     pjToast._t = setTimeout(() => box.classList.add('hidden'), 3200);
 }
 
+// Masa kerja "boleh menyusul" (keputusan K3): PJ tidak diblokir, tetapi
+// ketidaklengkapan harus terlihat supaya bisa ditagih ke ketua zona.
+function labelMasaKerja(status) {
+    const peta = {
+        belum: 'masa kerja belum diisi',
+        berakhir: 'masa kerja berakhir',
+        akan_datang: 'masa kerja belum mulai'
+    };
+    return peta[status] || '';
+}
+
+function badgeMasaKerja(status) {
+    const teks = labelMasaKerja(status);
+    if (!teks) return '';
+    return `<span class="text-xs font-bold bg-amber-100 text-amber-700 px-2 py-1 rounded-full">${pjEscape(teks)}</span>`;
+}
+
 function bacaAksesPj() {
     try {
         const isi = JSON.parse(localStorage.getItem(PJ_LS_KEY) || 'null');
@@ -201,7 +218,8 @@ function renderDaftarRelawan() {
         <div class="flex flex-col sm:flex-row sm:items-center gap-2 p-3">
             <div class="flex-1 min-w-0">
                 <p class="text-sm font-bold truncate">${pjEscape(row.nama)}</p>
-                <p class="text-[11px] text-slate-500">${pjEscape(row.nip)} • ${pjEscape(row.zona || 'zona belum diisi')}</p>
+                <p class="text-xs text-slate-500">${pjEscape(row.nip)} • ${pjEscape(row.zona || 'zona belum diisi')}</p>
+                ${badgeMasaKerja(row.status_masa_kerja)}
             </div>
             <div class="flex items-center gap-2">
                 ${tombolSesi(row, 'Pagi', row.status_pagi, row.jam_masuk_pagi)}
@@ -214,11 +232,27 @@ function renderDaftarRelawan() {
         </div>
     `).join('');
 
+    renderBannerMenyusul(rows);
+
     const pagi = rows.filter((r) => r.status_pagi === 'hadir').length;
     const malam = rows.filter((r) => r.status_malam === 'hadir').length;
     $pj('statAktif').textContent = rows.length.toLocaleString('id-ID');
     $pj('statPagi').textContent = pagi.toLocaleString('id-ID');
     $pj('statMalam').textContent = malam.toLocaleString('id-ID');
+}
+
+function renderBannerMenyusul(rows) {
+    const box = $pj('pjBannerMenyusul');
+    if (!box) return;
+    const menyusul = (rows || []).filter((r) => r.masa_kerja_menyusul).length;
+    if (!menyusul) {
+        box.classList.add('hidden');
+        box.textContent = '';
+        return;
+    }
+    box.classList.remove('hidden');
+    box.textContent = `${menyusul} relawan belum punya masa kerja aktif. Absen tetap bisa dicatat — `
+        + 'minta ketua zona mengisi masa kerja lewat tautan zona.';
 }
 
 async function muatRingkasan() {
@@ -304,8 +338,8 @@ function bukaModalTambah() {
     $pj('modalTambah').classList.remove('hidden');
     $pj('modalTambah').classList.add('flex');
     $pj('cariRelawan').value = '';
-    $pj('hasilCariRelawan').innerHTML = '';
     $pj('cariRelawanKosong').classList.add('hidden');
+    $pj('hasilCariRelawan').innerHTML = '<div class="p-4 text-center text-slate-400 text-xs"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Memuat daftar relawan...</div>';
     setTimeout(() => $pj('cariRelawan').focus(), 50);
     cariRelawan('');
 }
@@ -321,29 +355,48 @@ async function cariRelawan(q) {
             p_lokasi: statePj.slug, p_kode: statePj.kode, p_q: q || '', p_limit: 25
         });
         const daftar = Array.isArray(rows) ? rows : [];
-        $pj('cariRelawanKosong').classList.toggle('hidden', daftar.length > 0);
-        $pj('hasilCariRelawan').innerHTML = daftar.map((r) => {
-            const tombol = r.bisa_direkrut
-                ? `<button onclick="pjRekrut('${pjEscape(r.nip)}')" class="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-lg">Tambah</button>`
-                : `<span class="text-[11px] font-bold text-amber-600 dark:text-amber-400">di ${pjEscape(r.lokasi_sekarang || 'lokasi lain')}</span>`;
-            return `<div class="flex items-center justify-between gap-2 py-2">
-                <div class="min-w-0">
-                    <p class="text-sm font-bold truncate">${pjEscape(r.nama)}</p>
-                    <p class="text-[11px] text-slate-500">${pjEscape(r.nip)} • ${pjEscape(r.zona || 'zona belum diisi')}</p>
-                </div>
-                ${tombol}
-            </div>`;
-        }).join('');
+
+        if (daftar.length === 0) {
+            $pj('cariRelawanKosong').classList.remove('hidden');
+            $pj('cariRelawanKosong').textContent = q
+                ? `Tidak ada relawan tetap yang cocok dengan "${pjEscape(q)}".`
+                : 'Tidak ada relawan tetap yang tersedia. Pastikan relawan sudah diubah statusnya menjadi “Tetap” di Master Data.';
+            $pj('hasilCariRelawan').innerHTML = '';
+        } else {
+            $pj('cariRelawanKosong').classList.add('hidden');
+            $pj('hasilCariRelawan').innerHTML = `<div class="px-2 py-1 text-xs font-bold text-slate-500 mb-1">${daftar.length} relawan ditemukan</div>` + daftar.map((r) => {
+                const tombol = r.bisa_direkrut
+                    ? `<button onclick="pjRekrut('${pjEscape(r.nip)}','${pjEscape(r.nama)}')" class="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-lg">Tambah</button>`
+                    : `<span class="text-xs font-bold text-amber-600 dark:text-amber-400">di ${pjEscape(r.lokasi_sekarang || 'lokasi lain')}</span>`;
+                const catatan = labelMasaKerja(r.status_masa_kerja);
+                return `<div class="flex items-center justify-between gap-2 py-2 border-b border-slate-100 dark:border-slate-700/50 last:border-0">
+                    <div class="min-w-0">
+                        <p class="text-sm font-bold truncate">${pjEscape(r.nama)}</p>
+                        <p class="text-xs text-slate-500">${pjEscape(r.nip)} • ${pjEscape(r.zona || 'zona belum diisi')}</p>
+                        ${catatan ? `<p class="text-xs font-bold text-amber-700">${pjEscape(catatan)}</p>` : ''}
+                    </div>
+                    ${tombol}
+                </div>`;
+            }).join('');
+        }
     } catch (e) {
+        const pesan = /function.*pj_cari_master.*does not exist|procedure.*pj_cari_master.*does not exist|PGRST205|could not find function/.test(e.message)
+            ? 'Fungsi pencarian master belum tersedia di database (migrasi fase31 belum dijalankan). Hubungi admin.'
+            : (e.message || 'Gagal memuat daftar relawan.');
         $pj('cariRelawanKosong').classList.remove('hidden');
-        $pj('cariRelawanKosong').textContent = e.message;
+        $pj('cariRelawanKosong').textContent = pesan;
+        $pj('hasilCariRelawan').innerHTML = '';
     }
 }
 
-async function pjRekrut(nip) {
+async function pjRekrut(nip, nama) {
     try {
-        await pjRpc('pj_rekrut', { p_lokasi: statePj.slug, p_kode: statePj.kode, p_nip: nip });
-        pjToast('Relawan ditambahkan ke lokasi ini', 'sukses');
+        const hasil = await pjRpc('pj_rekrut', { p_lokasi: statePj.slug, p_kode: statePj.kode, p_nip: nip });
+        const menyusul = hasil && hasil.masa_kerja_menyusul === true;
+        pjToast(menyusul
+            ? `${nama || 'Relawan'} ditambahkan, masa kerja menyusul — minta ketua zona mengisi`
+            : `${nama || 'Relawan'} ditambahkan ke lokasi ini`,
+            menyusul ? 'info' : 'sukses');
         tutupModalTambah();
         await muatSemua();
     } catch (e) {
