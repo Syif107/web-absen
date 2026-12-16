@@ -71,3 +71,26 @@ test('master.html menyediakan id yang dibaca js/master.js tanpa guard', () => {
     assert.match(html, new RegExp(`id="${id}"`), `${id} tidak ada di master.html`);
   }
 });
+
+// callSupabaseRpc mengembalikan {status:'error'} tanpa melempar exception, jadi RPC yang
+// namanya tidak pernah dibuat di db/ tampil sebagai "tidak terjadi apa-apa" bagi user.
+// Pernah terjadi: kelola_relawan_penugasan dipanggil js/master.js padahal tidak ada di db/
+// maupun di database produksi (404 PGRST202), dan admin melihat toast "migrasi belum
+// dijalankan" disusul toast sukses.
+test('setiap RPC yang dipanggil js/*.js ada di db/*.sql', () => {
+  const terdefinisi = new Set();
+  for (const file of readdirSync(join(root, 'db')).filter((f) => f.endsWith('.sql'))) {
+    for (const m of read(`db/${file}`).matchAll(/FUNCTION\s+(?:public\.)?([a-z0-9_]+)\s*\(/gi)) {
+      terdefinisi.add(m[1]);
+    }
+  }
+  const hilang = [];
+  for (const file of readdirSync(join(root, 'js')).filter((f) => f.endsWith('.js'))) {
+    read(`js/${file}`).split('\n').forEach((baris, i) => {
+      for (const m of baris.matchAll(/callSupabaseRpc\(\s*['"]([a-z0-9_]+)['"]/g)) {
+        if (!terdefinisi.has(m[1])) hilang.push(`js/${file}:${i + 1} -> ${m[1]}`);
+      }
+    });
+  }
+  assert.deepEqual(hilang, [], `RPC tanpa definisi di db/: ${hilang.join(', ')}`);
+});

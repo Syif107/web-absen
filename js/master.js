@@ -1171,42 +1171,14 @@ async function simpanNoKtaManual(nip, noKta) {
     return res;
 }
 
-// M2: Kelola relawan_penugasan setelah master disimpan
-// - Jika status = tetap + lokasi + tgl mulai: buat/perbarui baris penugasan aktif
-// - Jika status berubah atau lokasi berubah: tutup baris lama, buat baris baru
-// - Jika RPC belum ada (migrasi fase25 belum running), berikan informasi ke user
-function kelolaPenugasan(nip, statusRelawan, lokasiTugas, tglMulai, pjProyek, kategoriTugas) {
-    return new Promise((resolve) => {
-        // Coba panggil RPC terlebih dahulu
-        callSupabaseRpc('kelola_relawan_penugasan', {
-            p_nip: nip,
-            p_status: statusRelawan,
-            p_lokasi_tugas: lokasiTugas,
-            p_tgl_mulai: tglMulai || null,
-            p_pj_proyek: pjProyek || null,
-            p_kategori_tugas: kategoriTugas || null
-        }).then((res) => {
-            // Jika RPC tidak ditemukan di database (migrasi belum dijalankan)
-            if (res.httpStatus === 404 || /could not find the function|schema cache/i.test(String(res.message || ''))) {
-                showToast('Fungsi kelola_penugasan belum tersedia: migrasi fase25 belum dijalankan di database.', 'info');
-                // Coba langsung insert ke relawan_penugasan via REST API fallback
-                // (akan gagal jika database belum memiliki tabel relawan_penugasan)
-                resolve({ status: 'rpc_not_found', message: 'RPC not found, skipping penugasan management.' });
-            } else if (res.status === 'success') {
-                showToast('Data penugasan terupdate.', 'success');
-                resolve(res);
-            } else {
-                showToast('Gagal update penugasan: ' + (res.message || ''), 'error');
-                resolve(res);
-            }
-        }).catch((err) => {
-            // Jika error connection/RPC tidak ada
-            showToast('Error komunikasi database:', 'error');
-            console.error(err);
-            resolve({ status: 'error', message: err.message || 'Unknown error' });
-        });
-    });
-}
+// Penugasan relawan (relawan_penugasan) dipelihara oleh RPC penyimpanan master itu sendiri:
+// simpan_personel_v5 (db/fase26_master_identitas_relawan.sql) dan simpan_personel_v4 (db/fase24)
+// sudah menutup baris penugasan lama lalu upsert baris baru dengan parameter yang sama.
+// Dulu di sini ada panggilan kedua ke RPC 'kelola_relawan_penugasan' yang tidak pernah dibuat di
+// db/ dan tidak ada di database produksi (404 PGRST202). Akibatnya admin melihat toast
+// "migrasi fase25 belum dijalankan" disusul toast "Data penugasan berhasil disimpan", lalu
+// loadMasterData() jalan dua kali. Jangan menambahkan RPC kedua: dua sumber aturan penugasan
+// akan bertabrakan dengan guard yang sudah ada di v5.
 
 function bukaModalTambahPersonel() {
     currentEditMode = 'add';
@@ -1375,28 +1347,11 @@ async function simpanEditMaster() {
                     showToast('No KTA/KTM gagal disimpan: ' + (hasilKta.message || 'tidak diketahui'), 'error');
                 }
             }
-	// M2: Kelola relawan_penugasan setelah master disimpan
-	// - Jika status = tetap + lokasi + tgl mulai: buat/perbarui baris penugasan
-	// - Jika status berubah atau lokasi berubah: tutup baris lama, buat baris baru
-	let penugasanBaru = false;
-	if (statusRelawanBaru === "tetap" && lokasiTugasBaru && tglMulaiTugasBaru) {
-		// Cek apakah sudah ada penugasan aktif untuk nip ini
-		// (logic ini akan dipanggil setelah DB siap)
-		penugasanBaru = true;
-	}
             if (!identitasTersimpan) {
                 showToast('Identitas (NIK/HP/alamat) belum tersimpan: migrasi fase26 belum diterapkan di database.', 'info');
             }
             tutupModalEdit();
-            loadMasterData(); 
-            // M2: Jalankan kelolaPenugasan jika penugasanBaru=true
-            if (penugasanBaru) {
-                kelolaPenugasan(currentEditNip, statusRelawanBaru, lokasiTugasBaru, tglMulaiTugasBaru, pjProyekBaru, kategoriTugasBaru).then(() => {
-                    showToast('Data penugasan berhasil disimpan.', 'success');
-                    tutupModalEdit();
-                    loadMasterData();
-                }).catch((e) => showToast('Gagal menyimpan penugasan: ' + e.message, 'error'));
-            }
+            loadMasterData();
         } else {
             throw new Error(res.message || "Gagal mengupdate ke database.");
         }
