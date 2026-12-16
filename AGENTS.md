@@ -93,3 +93,16 @@ Harus `t` untuk kedua baris. Kalau `simpan_personel_v5` = `f`, **jangan rilis `f
 - **Cache/aset**: versi skrip dinaikkan (`app.js?v=43`, `dashboard.js?v=43`, `riwayat.js?v=4`, `pj.js?v=10`, laporan/kalender/statistik/export-rekap `?v=42`) dan cache SW menjadi `relawansync-v42-self-host-cache`. Test lama disesuaikan dan ditambah `tests/fase48-relawan-terpadu.test.mjs` (uji VM klasifikasi status, pemecahan rentang RPC, merge/dedupe laporan, kalender, statistik, ekspor).
 - **Verifikasi**: `npm test` 126/126 lulus; `node --check` seluruh JS yang diubah lulus; `tools/audit/pindai-halaman.mjs` 22 halaman 0 fatal (hanya ID opsional lama yang memang dinamis), `pindai-rpc.mjs` 37 RPC dipanggil / 107 definisi / 0 tanpa definisi, `muat-halaman.mjs` 22 halaman 0 error. Preview `http://100.73.11.44:5600` sudah menyajikan perubahan `index.html`, `js/dashboard.js`, `riwayat.html`, `js/riwayat.js`, `pj.html`, dan halaman redirect.
 - **Batasan**: tidak ada DDL/DML database baru; seluruh perubahan memakai kolom/view/RPC yang sudah ada. Tidak menyentuh `js/domain.js`, `js/input.js`, maupun file untracked `Microsoft/`, `fix_test.cjs`, `tmp_fix.mjs`.
+
+## Catatan Sesi 2026-12-16 - Perbaikan Koneksi Absen PJ ke Admin (lanjutan)
+
+**Latar / diagnosis:**
+- User membuat 2 akun PJ lokasi dan tes absen di `pj.html` berhasil, tetapi data absen tidak muncul di dashboard/halaman admin.
+- Penyebab utama ada di izin database: `db/fase43_pj_temporer_kerja_bakti.sql:39` mencabut semua izin tabel `public.absen_pj_temporer` dari `authenticated` tanpa pernah memberi `GRANT SELECT`; sementara `db/fase46_dashboard_pj_view.sql` membuat `v_absen_pj_dashboard` dengan `security_invoker = true` sehingga query view oleh akun admin (`authenticated`) gagal membaca tabel dasar `absen_pj_temporer`.
+- `js/dashboard.js` menangkap error view lalu mengembalikan `[]`, sehingga dashboard seolah kosong. RPC PJ (`pj_absen`, `pj_temporer_simpan`, `pj_riwayat`, `pj_temporer_riwayat`) memakai `SECURITY DEFINER`, jadi absen PJ tetap tersimpan dan terlihat di `pj.html`.
+- Produksi `https://absen.kaseban.my.id` masih menyajikan aset sebelum branch ini (`dashboard.js?v=42`, `riwayat.js?v=3`, `pj.js?v=9`); riwayat admin produksi belum memuat PJ tetap (`admin_riwayat_tetap`). Preview `http://100.73.11.44:5600` sudah menyajikan branch (`v=43`, `v=4`, `v=10`) tetapi tetap terkena masalah izin view untuk dashboard/laporan.
+
+**Rencana perbaikan yang akan dikerjakan:**
+1. Tambahkan migrasi SQL baru (tidak mengubah migrasi lama yang sudah diterapkan) untuk memberi `GRANT SELECT ON TABLE public.absen_pj_temporer TO authenticated`, mempertahankan RLS `absen_pj_temporer_admin_select` (anon tetap ditolak, hanya admin yang lolos), dan memastikan view tetap dapat diakses `authenticated`. Sertakan komentar verifikasi izin.
+2. Tambahkan test regresi yang memastikan migrasi baru memberi grant SELECT ke `authenticated` dan view memakai `security_invoker = true` dengan dukungan grant tersebut; jalankan seluruh `npm test` dan audit halaman/RPC.
+3. Perbarui AGENTS.md dengan hasil akhir, commit, dan push branch. Penerapan migrasi ke database produksi Pustaka5 dan deploy frontend produksi tetap menunggu perintah `post/deploy` dari user.
