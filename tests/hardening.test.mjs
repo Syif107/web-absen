@@ -60,7 +60,7 @@ test('frontend memakai CSS produksi lokal dan cache pencocokan nama versi 36', (
         assert.doesNotMatch(html, /cdn\.tailwindcss\.com/, `${file} masih memakai Tailwind CDN`);
         assert.doesNotMatch(html, /tailwind\.config/, `${file} masih membawa konfigurasi runtime`);
     }
-    assert.match(read('sw.js'), /relawansync-v41-self-host-cache/);
+    assert.match(read('sw.js'), /relawansync-v42-self-host-cache/);
     assert.match(read('package.json'), /build:css/);
 });
 
@@ -585,7 +585,7 @@ test('fase 19 memulihkan router cepat peringkat tanpa memasukkan personel khusus
     assert.match(source, /NOTIFY pgrst, 'reload schema'/);
     assert.doesNotMatch(peringkat, /Terapkan migrasi Fase 14/);
     assert.match(peringkat, /statement timeout\|57014/);
-    assert.match(sw, /relawansync-v41-self-host-cache/);
+    assert.match(sw, /relawansync-v42-self-host-cache/);
 });
 
 test('fase 20 menyeragamkan profil, zona, seragam, sumber frontend, dan export', () => {

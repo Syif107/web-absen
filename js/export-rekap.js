@@ -148,6 +148,21 @@ function perbaruiInfoExportRekap() {
 // 4. MESIN REKAP UTAMA (MURNI, TANPA SIDE-EFFECT)
 // ==========================================
 
+function kunciBarisRekap(row) {
+    const sesi = String(row.sesi || '').trim().toUpperCase();
+    const sesiNormal = (sesi === 'PAGI' || sesi === 'SIANG') ? 'Pagi' : sesi;
+    const identitas = String(row.nip || '').trim() || `NAMA:${normalizeNama(row.nama || '')}`;
+    return [String(row.tanggal || '').slice(0, 10), sesiNormal, String(row.lokasi || '').trim(), identitas].join('|');
+}
+
+function gabungLogPjRekap(logRows, pjRows) {
+    const reguler = (logRows || []).map(row => ({ ...row, _sumber: 'log' }));
+    const pj = (pjRows || []).map(row => ({ ...row, _sumber: 'log_pj', kategori: row.kategori || 'tetap' }));
+    const dilihat = new Set(reguler.map(kunciBarisRekap));
+    const tambahan = pj.filter(row => !dilihat.has(kunciBarisRekap(row)));
+    return [...reguler, ...tambahan];
+}
+
 function bangunRekap(logs, masters, tglAwal, tglAkhir, lokasi, sortBasis) {
     const masterByNip = new Map();
     (masters || []).forEach(m => {
@@ -158,7 +173,8 @@ function bangunRekap(logs, masters, tglAwal, tglAkhir, lokasi, sortBasis) {
         if (!l.tanggal) return false;
         if (String(l.tanggal) < tglAwal || String(l.tanggal) > tglAkhir) return false;
         if (lokasi !== 'Semua' && String(l.lokasi || '').trim() !== lokasi) return false;
-        if (l.nip && !masterByNip.has(String(l.nip))) return false;
+        const isPj = l.kategori === 'tetap' || l.kategori === 'temporer';
+        if (l.nip && !masterByNip.has(String(l.nip)) && !isPj) return false;
         return true;
     });
 
@@ -183,7 +199,9 @@ function bangunRekap(logs, masters, tglAwal, tglAkhir, lokasi, sortBasis) {
                 bidang: master ? (master.jabatan || '') : (l.bidang || ''),
                 daerah: master ? (master.kabupaten_normalisasi || master.asal_daerah || '') : '',
                 zona: master ? (master.zona_label || window.RelawanDomain?.labelZona(master.zona_asal) || '') : '',
-                jenis: master ? (master.jenis_personel_label || 'Reguler') : 'Belum terhubung',
+                jenis: master
+                    ? (master.jenis_personel_label || 'Reguler')
+                    : (l.kategori === 'tetap' ? 'PJ Tetap' : l.kategori === 'temporer' ? 'PJ Temporer' : 'Belum terhubung'),
                 total: 0,
                 hariSet: new Set()
             };
@@ -317,17 +335,22 @@ async function exportRekapExcel() {
     try {
         let urlLog = `v_log_absensi_operasional?select=*&terhubung=eq.true&order=nama.asc,id.asc&tanggal=gte.${tglAwal}&tanggal=lte.${tglAkhir}${queryLokasi}`;
         urlLog = await terapkanFilterLokasi(urlLog);
+        let urlPj = `v_absen_pj_dashboard?select=tanggal,sesi,lokasi,nip,nama,bidang,organisasi,kategori&order=tanggal.asc&tanggal=gte.${tglAwal}&tanggal=lte.${tglAkhir}${queryLokasi}`;
+        urlPj = await terapkanFilterLokasi(urlPj);
 
-        const [logRes, masterRes] = await Promise.all([
+        const [logRes, pjRes, masterRes] = await Promise.all([
             supabaseFetchAll(urlLog),
+            supabaseFetchAll(urlPj).catch(() => ({ status: 'error', data: [] })),
             supabaseFetchAll('v_personel_terpadu_v3?select=nip,nama,jabatan,asal_organisasi,kabupaten_normalisasi,asal_daerah,zona_asal,zona_label,kategori_personel,jenis_personel_label&kategori_personel=eq.reguler&order=nip.asc')
         ]);
 
         if (logRes.status !== "success" || masterRes.status !== "success") {
             throw new Error("Gagal mengambil data dari server.");
         }
+        if (pjRes.status !== 'success') console.warn('Export rekap tanpa data PJ:', pjRes.message || 'error');
 
-        const hasil = bangunRekap(logRes.data || [], masterRes.data || [], tglAwal, tglAkhir, lokasi, sortBasis);
+        const logsGabungan = gabungLogPjRekap(logRes.data || [], pjRes.status === 'success' ? (pjRes.data || []) : []);
+        const hasil = bangunRekap(logsGabungan, masterRes.data || [], tglAwal, tglAkhir, lokasi, sortBasis);
 
         if (hasil.rows.length === 0) {
             showToast("Tidak ada data pada periode & lokasi tersebut.", "error");

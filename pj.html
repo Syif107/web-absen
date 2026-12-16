@@ -246,11 +246,12 @@
             <div class="p-4 border-b border-slate-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h2 class="text-sm font-bold">Riwayat absen</h2>
-                    <p class="text-[11px] text-slate-500">Tetap atau temporer/kerja bakti.</p>
+                    <p class="text-[11px] text-slate-500">Semua absen tetap dan temporer/kerja bakti.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <select id="pjJenisRiwayat" class="text-xs font-bold px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900">
-                        <option value="tetap" selected>Relawan Tetap</option>
+                        <option value="semua" selected>Semua (Tetap + Temporer)</option>
+                        <option value="tetap">Relawan Tetap</option>
                         <option value="temporer">Temporer / Kerja Bakti</option>
                     </select>
                     <select id="pjPeriodeRiwayat" class="text-xs font-bold px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900">
@@ -356,7 +357,7 @@
     <div id="toastPj" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-xl text-white text-sm font-bold shadow-lg"></div>
 
     <script src="js/supabase-config.js?v=41"></script>
-    <script src="js/pj.js?v=9"></script>
+    <script src="js/pj.js?v=10"></script>
 </body>
 </html>
 

@@ -392,15 +392,19 @@ async function muatLaporan() {
 
         let urlLog = `v_log_absensi_operasional?select=id,tanggal,sesi,lokasi,nip,nama,bidang,organisasi,terhubung&terhubung=eq.true&order=tanggal.asc,id.asc&tanggal=gte.${encodeURIComponent(awal)}&tanggal=lte.${encodeURIComponent(akhir)}`;
         urlLog = await terapkanFilterLokasi(urlLog);
+        let urlPj = `v_absen_pj_dashboard?select=tanggal,sesi,lokasi,nip,nama,bidang,organisasi,kategori&order=tanggal.asc&tanggal=gte.${encodeURIComponent(awal)}&tanggal=lte.${encodeURIComponent(akhir)}`;
+        urlPj = await terapkanFilterLokasi(urlPj);
         if (lokasi !== 'Semua') {
             urlLog += `&lokasi=eq.${encodeURIComponent(lokasi)}`;
+            urlPj += `&lokasi=eq.${encodeURIComponent(lokasi)}`;
         }
 
         const urlMaster = 'v_personel_terpadu_v3?select=nip,nama,jabatan,asal_organisasi,kabupaten_normalisasi,asal_daerah,zona_asal,zona_label,kategori_personel,jenis_personel_label&kategori_personel=eq.reguler&order=nip.asc';
 
-        const [logRes, masterRes] = await Promise.all([
+        const [logRes, masterRes, pjRes] = await Promise.all([
             supabaseFetchAll(urlLog),
-            supabaseFetchAll(urlMaster)
+            supabaseFetchAll(urlMaster),
+            supabaseFetchAll(urlPj).catch(() => ({ status: 'error', data: [] }))
         ]);
 
         if (requestId !== lapState.requestId) return;
@@ -408,8 +412,12 @@ async function muatLaporan() {
         if (logRes.status !== 'success' || masterRes.status !== 'success') {
             throw new Error(logRes.message || masterRes.message || 'Gagal mengambil data laporan.');
         }
+        if (pjRes.status !== 'success') {
+            console.warn('Laporan tidak bisa memuat absen PJ:', pjRes.message || 'error');
+        }
 
-        const hasil = bangunLaporan(logRes.data || [], masterRes.data || [], awal, akhir, lokasi);
+        const logsGabungan = gabungLogPjLaporan(logRes.data || [], pjRes.status === 'success' ? (pjRes.data || []) : []);
+        const hasil = bangunLaporan(logsGabungan, masterRes.data || [], awal, akhir, lokasi);
         lapHasil = hasil;
         lapMeta = { start: awal, end: akhir, lokasi };
 
@@ -518,6 +526,25 @@ function buatSeriTrenLaporan(logs, tglAwal, tglAkhir) {
     };
 }
 
+function kunciBarisLaporan(row) {
+    const sesi = normalisasiSesiLaporan(row.sesi);
+    const identitas = String(row.nip || '').trim() || `NAMA:${normalisasiNamaLaporan(row.nama)}`;
+    return [String(row.tanggal || '').slice(0, 10), sesi, String(row.lokasi || '').trim(), identitas].join('|');
+}
+
+function gabungLogPjLaporan(logRows, pjRows) {
+    const reguler = (logRows || []).map(row => ({ ...row, _sumber: 'log' }));
+    const pj = (pjRows || []).map(row => ({
+        ...row,
+        _sumber: 'log_pj',
+        _dariPj: true,
+        kategori: row.kategori || 'tetap'
+    }));
+    const dilihat = new Set(reguler.map(kunciBarisLaporan));
+    const tambahan = pj.filter(row => !dilihat.has(kunciBarisLaporan(row)));
+    return [...reguler, ...tambahan];
+}
+
 function bangunLaporan(logs, masters, tglAwal, tglAkhir, lokasi) {
     const awal = normalisasiTanggalLaporan(tglAwal);
     const akhir = normalisasiTanggalLaporan(tglAkhir);
@@ -546,7 +573,7 @@ function bangunLaporan(logs, masters, tglAwal, tglAkhir, lokasi) {
         if (lokasi && lokasi !== 'Semua' && lokasiLog !== lokasi) return;
 
         const nip = String(logMentah.nip || '').trim();
-        if (nip && !masterByNip.has(nip)) {
+        if (nip && !masterByNip.has(nip) && !logMentah._dariPj) {
             diabaikan += 1;
             return;
         }
@@ -578,13 +605,18 @@ function bangunLaporan(logs, masters, tglAwal, tglAkhir, lokasi) {
 
         let personel = personelMap.get(identitas);
         if (!personel) {
+            const jenisFallback = logMentah.kategori === 'tetap'
+                ? 'PJ Tetap'
+                : logMentah.kategori === 'temporer'
+                    ? 'PJ Temporer'
+                    : 'Reguler';
             personel = {
                 nip,
                 nama,
                 organisasi,
                 bidang,
                 zona: labelZonaLaporan(master),
-                jenis: String(master?.jenis_personel_label || 'Reguler').trim() || 'Reguler',
+                jenis: String(master?.jenis_personel_label || jenisFallback).trim() || jenisFallback,
                 pagi: 0,
                 malam: 0,
                 total: 0,

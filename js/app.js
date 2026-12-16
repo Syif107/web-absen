@@ -100,9 +100,7 @@ function injectFeatureNavigation() {
         {
             title: 'Dashboard & Ringkasan',
             items: [
-                { href: 'index.html', icon: 'fa-chart-pie', label: 'Executive Dashboard' },
-                { href: 'dashboard-tetap.html', icon: 'fa-house-user', label: 'Dashboard Tetap' },
-                { href: 'dashboard-temporer.html', icon: 'fa-user-clock', label: 'Dashboard Temporer' }
+                { href: 'index.html', icon: 'fa-chart-pie', label: 'Executive Dashboard' }
             ]
         },
         {
@@ -127,7 +125,6 @@ function injectFeatureNavigation() {
                 { href: 'riwayat.html', icon: 'fa-clock-rotate-left', label: 'Riwayat Absen' },
                 { href: 'kalender.html', icon: 'fa-calendar-days', label: 'Kalender Absen' },
                 { href: 'laporan.html', icon: 'fa-file-lines', label: 'Laporan Periode' },
-                { href: 'riwayat-tetap.html', icon: 'fa-user-check', label: 'Riwayat Tetap', adminOnly: true },
                 { href: 'statistik.html', icon: 'fa-chart-column', label: 'Statistik' },
                 { href: 'peringkat.html', icon: 'fa-ranking-star', label: 'Peringkat & Reward' }
             ]

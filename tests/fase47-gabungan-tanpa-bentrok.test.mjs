@@ -53,8 +53,12 @@ test('absen-temporer.js memakai nama konstanta sesinya sendiri', () => {
 });
 
 test('halaman pemilik absen-temporer.js memakai penanda versi', () => {
-  for (const file of ['absen-temporer.html', 'dashboard-temporer.html', 'dashboard-gabungan.html']) {
-    assert.match(read(file), /js\/absen-temporer\.js\?v=2/, `${file} belum v=2`);
+  assert.match(read('absen-temporer.html'), /js\/absen-temporer\.js\?v=2/, 'absen-temporer.html belum v=2');
+  for (const file of ['dashboard-temporer.html', 'dashboard-gabungan.html']) {
+    const html = read(file);
+    assert.match(html, /http-equiv="refresh"/, `${file} harus mengalihkan ke dashboard terpadu`);
+    assert.match(html, /index\.html\?status=/, `${file} harus mengarah ke index.html?status=`);
+    assert.doesNotMatch(html, /js\/absen-temporer\.js/, `${file} tidak boleh lagi memuat skrip absen temporer`);
   }
 });
 

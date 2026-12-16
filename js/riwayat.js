@@ -6,6 +6,7 @@ let riwayatData = [];
 let koreksiMasterData = [];
 let koreksiAwal = new Set();
 let riwayatMasterNips = new Set();
+let riwayatMasterByNip = new Map();
 let riwayatFilteredData = [];
 let riwayatCurrentPage = 1;
 let riwayatRowsPerPage = 50;
@@ -16,6 +17,7 @@ const LOKASI_UTAMA_KOREKSI = window.RelawanDomain?.PROYEK_KHUSUS || [];
 document.addEventListener("DOMContentLoaded", async () => {
     await getAksesUser();
     document.getElementById('filterTanggal').valueAsDate = new Date();
+    bacaFilterSumberDariUrl();
     muatIdentitasLaporan();
     loadRiwayatData();
 
@@ -372,6 +374,9 @@ function muatMasterRiwayat() {
                 if (res.status === 'success') {
                     koreksiMasterData = res.data || [];
                     riwayatMasterNips = new Set(koreksiMasterData.map(row => String(row.nip || '')));
+                    riwayatMasterByNip = new Map(koreksiMasterData
+                        .map(row => [String(row.nip || '').trim(), row])
+                        .filter(([nip]) => nip));
                 }
                 return res;
             })
@@ -399,8 +404,40 @@ async function ambilLogPeriodeRiwayat(periode) {
     return rows;
 }
 
+function bacaFilterSumberDariUrl() {
+    const sumber = new URLSearchParams(window.location.search).get('sumber');
+    const select = document.getElementById('filterSumber');
+    if (select && ['semua', 'log', 'tetap_pj', 'temporer_pj'].includes(sumber)) select.value = sumber;
+}
+
 function sumberRiwayatDipilih() {
-    return document.getElementById('filterSumber')?.value || 'log';
+    const nilai = document.getElementById('filterSumber')?.value || 'semua';
+    return ['semua', 'log', 'tetap_pj', 'temporer_pj'].includes(nilai) ? nilai : 'semua';
+}
+
+function barisHasilRpc(res) {
+    if (Array.isArray(res)) return res;
+    if (Array.isArray(res?.raw)) return res.raw;
+    if (Array.isArray(res?.data)) return res.data;
+    return [];
+}
+
+// admin_riwayat_tetap membatasi satu panggilan maksimal 93 hari (selisih tanggal).
+// Riwayat admin bisa memilih satu bulan/tahun penuh, jadi rentang dipecah aman.
+function pecahRentangRiwayat(mulai, selesai, maksHari = 93) {
+    if (!mulai || !selesai || String(mulai) > String(selesai)) return [];
+    const satuHari = 86400000;
+    const potongan = [];
+    let awal = String(mulai);
+    const batasAkhir = String(selesai);
+    while (awal <= batasAkhir) {
+        const batas = new Date(Date.parse(awal + 'T00:00:00Z') + maksHari * satuHari).toISOString().slice(0, 10);
+        const akhir = batas < batasAkhir ? batas : batasAkhir;
+        potongan.push({ mulai: awal, selesai: akhir });
+        if (akhir >= batasAkhir) break;
+        awal = new Date(Date.parse(akhir + 'T00:00:00Z') + satuHari).toISOString().slice(0, 10);
+    }
+    return potongan;
 }
 
 function normalisasiTemporerPj(row) {
@@ -415,37 +452,151 @@ function normalisasiTemporerPj(row) {
         bidang: row.bidang || row.keterangan || '',
         keterangan: row.keterangan || '',
         oleh_pj: row.oleh_pj || '',
+        status_kehadiran: row.status || 'hadir',
         _sumber: 'temporer_pj'
     };
 }
 
+function normalisasiTetapPj(row) {
+    const nip = String(row.nip || '').trim();
+    const master = nip ? riwayatMasterByNip.get(nip) : null;
+    return {
+        id: `tetap_pj:${row.tanggal || ''}-${row.sesi || ''}-${row.lokasi_tugas || row.lokasi || ''}-${nip}`,
+        tanggal: row.tanggal,
+        sesi: row.sesi,
+        lokasi: row.lokasi_tugas || row.lokasi || '',
+        nip,
+        nama: row.nama || master?.nama || nip || '-',
+        organisasi: master?.asal_organisasi || 'Relawan Tetap',
+        bidang: master?.jabatan || 'Relawan Tetap',
+        status_kehadiran: row.status || 'hadir',
+        jam_masuk: row.jam_masuk || '',
+        jam_keluar: row.jam_keluar || '',
+        zona: row.zona || '',
+        _sumber: 'tetap_pj'
+    };
+}
+
+function lengkapiTetapDariMaster(rows) {
+    return (rows || []).map(row => {
+        const master = riwayatMasterByNip.get(String(row.nip || '').trim());
+        if (!master) return row;
+        return {
+            ...row,
+            nama: row.nama || master.nama || row.nip || '-',
+            organisasi: master.asal_organisasi || row.organisasi,
+            bidang: master.jabatan || row.bidang
+        };
+    });
+}
+
 async function ambilTemporerPjPeriode(periode) {
-    if (typeof callSupabaseRpc !== 'function') return [];
+    const admin = typeof userIsAdmin === 'function' && userIsAdmin();
+    if (admin) {
+        if (typeof callSupabaseRpc !== 'function') return [];
+        try {
+            const res = await callSupabaseRpc('admin_riwayat_pj_temporer', {
+                p_dari: periode.mulai,
+                p_sampai: periode.selesai,
+                p_lokasi: null,
+                p_sesi: null
+            });
+            if (res && res.status && res.status !== 'success') throw new Error(res.message || 'Gagal mengambil riwayat temporer PJ.');
+            return barisHasilRpc(res).map(normalisasiTemporerPj);
+        } catch (err) {
+            console.warn('Gagal memuat temporer PJ:', err);
+            showToast('Riwayat temporer PJ belum bisa dimuat: ' + (err.message || 'error'), 'error');
+            return [];
+        }
+    }
+
+    // Koordinator: view security_invoker + filter lokasi (bukan RPC khusus admin).
     try {
-        const res = await callSupabaseRpc('admin_riwayat_pj_temporer', {
-            p_dari: periode.dari,
-            p_sampai: periode.sampai,
-            p_lokasi: document.getElementById('filterLokasi')?.value || null,
-            p_sesi: null
-        });
-        const rows = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
-        return rows.map(normalisasiTemporerPj);
+        let url = 'v_absen_pj_dashboard?select=tanggal,sesi,lokasi,nip,nama,bidang,organisasi,kategori&kategori=eq.temporer' +
+            `&tanggal=gte.${encodeURIComponent(periode.mulai)}&tanggal=lte.${encodeURIComponent(periode.selesai)}&order=tanggal.desc`;
+        url = await terapkanFilterLokasi(url);
+        const res = await supabaseFetchAll(url);
+        if (res.status !== 'success') return [];
+        return (res.data || []).map(row => normalisasiTemporerPj({
+            id: `temporer_pj:${row.tanggal || ''}-${row.sesi || ''}-${row.lokasi || ''}-${row.nama || ''}`,
+            tanggal: row.tanggal,
+            sesi: row.sesi,
+            lokasi_tugas: row.lokasi,
+            nip: row.nip,
+            nama: row.nama,
+            bidang: row.bidang,
+            organisasi: row.organisasi,
+            keterangan: ''
+        }));
     } catch (err) {
-        console.warn('Gagal memuat temporer PJ:', err);
-        showToast('Riwayat temporer PJ belum bisa dimuat: ' + (err.message || 'error'), 'error');
+        console.warn('Gagal memuat temporer PJ (view):', err);
+        return [];
+    }
+}
+
+async function ambilTetapPjPeriode(periode) {
+    const admin = typeof userIsAdmin === 'function' && userIsAdmin();
+    if (admin) {
+        if (typeof callSupabaseRpc !== 'function') return [];
+        try {
+            const potongan = pecahRentangRiwayat(periode.mulai, periode.selesai, 93);
+            const hasil = await Promise.all(potongan.map(bagian =>
+                callSupabaseRpc('admin_riwayat_tetap', {
+                    p_dari: bagian.mulai,
+                    p_sampai: bagian.selesai,
+                    p_lokasi: null
+                })
+            ));
+            const rows = [];
+            for (const res of hasil) {
+                if (res && res.status && res.status !== 'success') throw new Error(res.message || 'Gagal mengambil riwayat relawan tetap.');
+                rows.push(...barisHasilRpc(res));
+            }
+            return rows.map(normalisasiTetapPj);
+        } catch (err) {
+            console.warn('Gagal memuat riwayat tetap PJ:', err);
+            showToast('Riwayat relawan tetap belum bisa dimuat: ' + (err.message || 'error'), 'error');
+            return [];
+        }
+    }
+
+    // Koordinator: hanya baris hadir pada lokasi proyeknya lewat view security_invoker.
+    try {
+        let url = 'v_absen_pj_dashboard?select=tanggal,sesi,lokasi,nip,nama,bidang,organisasi,kategori&kategori=eq.tetap' +
+            `&tanggal=gte.${encodeURIComponent(periode.mulai)}&tanggal=lte.${encodeURIComponent(periode.selesai)}&order=tanggal.desc`;
+        url = await terapkanFilterLokasi(url);
+        const res = await supabaseFetchAll(url);
+        if (res.status !== 'success') return [];
+        return (res.data || []).map(row => normalisasiTetapPj({
+            ...row,
+            lokasi_tugas: row.lokasi,
+            status: 'hadir'
+        }));
+    } catch (err) {
+        console.warn('Gagal memuat tetap PJ (view):', err);
         return [];
     }
 }
 
 async function muatRiwayatGabungan(periode) {
     const sumber = sumberRiwayatDipilih();
-    const jobs = [];
-    if (sumber === 'log' || sumber === 'semua') jobs.push(ambilLogPeriodeRiwayat(periode).then(rows => (rows || []).map(r => ({...r, _sumber: 'log'}))));
-    else jobs.push(Promise.resolve([]));
-    if (sumber === 'temporer_pj' || sumber === 'semua') jobs.push(ambilTemporerPjPeriode(periode));
-    else jobs.push(Promise.resolve([]));
-    const [logRows, temporerRows] = await Promise.all(jobs);
-    return [...logRows, ...temporerRows];
+    const jobLog = (sumber === 'log' || sumber === 'semua')
+        ? ambilLogPeriodeRiwayat(periode).then(rows => (rows || []).map(r => ({ ...r, _sumber: 'log' })))
+        : Promise.resolve([]);
+    const jobTetap = (sumber === 'tetap_pj' || sumber === 'semua')
+        ? ambilTetapPjPeriode(periode)
+        : Promise.resolve([]);
+    const jobTemporer = (sumber === 'temporer_pj' || sumber === 'semua')
+        ? ambilTemporerPjPeriode(periode)
+        : Promise.resolve([]);
+
+    const [logRows, tetapRows, temporerRows] = await Promise.all([
+        jobLog,
+        jobTetap,
+        jobTemporer,
+        muatMasterRiwayat().catch(() => null)
+    ]);
+    return [...logRows, ...lengkapiTetapDariMaster(tetapRows), ...temporerRows];
 }
 
 async function terapkanFilterRiwayat() {
@@ -514,7 +665,7 @@ function resetFilter() {
     const filterYatim = document.getElementById('filterYatim');
     if (filterYatim) filterYatim.checked = false;
     const filterSumber = document.getElementById('filterSumber');
-    if (filterSumber) filterSumber.value = 'log';
+    if (filterSumber) filterSumber.value = 'semua';
     activeExcelFilters = {};
     activeSortColumn = null;
     activeSortDirection = 'asc';
@@ -559,7 +710,7 @@ function jalankanFilterDanSortRiwayat() {
         let matchGlobal = globalKey ? [r.nama, r.nip, r.organisasi, r.lokasi, r.sesi]
             .some(value => String(value || '').toLowerCase().includes(globalKey)) : true;
 
-        const matchYatim = hanyaYatim ? !riwayatMasterNips.has(String(r.nip || '')) : true;
+        const matchYatim = hanyaYatim ? (r._sumber === 'log' && !riwayatMasterNips.has(String(r.nip || ''))) : true;
 
         return matchTgl && matchBln && matchThn && matchLok && matchOrg && matchGlobal && matchYatim;
     });
@@ -613,7 +764,7 @@ function ubahHalamanRiwayat(delta) {
 function updateSummaryCards(data) {
     // Total data
     document.getElementById('summaryTotal').textContent = data.length.toLocaleString('id-ID');
-    const yatim = data.filter(row => !riwayatMasterNips.has(String(row.nip || ''))).length;
+    const yatim = data.filter(row => row._sumber === 'log' && !riwayatMasterNips.has(String(row.nip || ''))).length;
     const summaryYatim = document.getElementById('summaryYatim');
     if (summaryYatim) summaryYatim.textContent = yatim.toLocaleString('id-ID');
 
@@ -694,28 +845,43 @@ function renderTabelRiwayat(data, tampilkanSemua = false) {
         const nipAttr = escapeAttribute(r.nip || '');
         const namaAttr = escapeAttribute(r.nama || '');
         const isTemporerPj = r._sumber === 'temporer_pj';
-        const belumTerhubung = !isTemporerPj && !riwayatMasterNips.has(String(r.nip || ''));
+        const isTetapPj = r._sumber === 'tetap_pj';
+        const isPj = isTemporerPj || isTetapPj;
+        const belumTerhubung = !isPj && !riwayatMasterNips.has(String(r.nip || ''));
         const tanggalTampil = escapeHTML(r.tanggal);
         const sesiTampil = escapeHTML(sesiNormal);
         const namaTampil = escapeHTML(r.nama);
         const lokasiTampil = escapeHTML(r.lokasi);
         const orgTampil = escapeHTML(r.organisasi);
+        const badgeSumber = isTetapPj
+            ? '<span class="ml-2 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[9px] font-black">TETAP PJ</span>'
+            : isTemporerPj
+                ? '<span class="ml-2 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[9px] font-black">TEMPORER PJ</span>'
+                : '<span class="ml-2 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 text-[9px] font-black">LOG</span>';
+        const statusKehadiran = String(r.status_kehadiran || '').toLowerCase();
+        const labelStatus = {
+            hadir: 'Hadir', izin: 'Izin', sakit: 'Sakit', alpha: 'Alpha',
+            dinas_luar: 'Dinas Luar', setengah_hari: 'Setengah Hari'
+        }[statusKehadiran] || '';
+        const badgeKehadiran = isPj && labelStatus
+            ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[9px] font-black">${escapeHTML(labelStatus.toUpperCase())}</span>`
+            : '';
 
         html += `
             <tr class="${belumTerhubung ? 'bg-rose-50/70 dark:bg-rose-500/5' : ''} hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
                 <td class="admin-only no-print px-4 py-3 text-center bg-slate-50 dark:bg-slate-800/50 border-r border-slate-100 dark:border-slate-700/50">
-                    ${isTemporerPj
-                        ? '<span class="text-[10px] font-bold text-amber-500" title="Data temporer PJ dikelola dari halaman PJ">PJ</span>'
+                    ${isPj
+                        ? '<span class="text-[10px] font-bold text-indigo-500" title="Data PJ dikelola dari halaman PJ">PJ</span>'
                         : '<input type="checkbox" class="log-checkbox w-4 h-4 accent-primary cursor-pointer" value="' + idAttr + '" onchange="toggleBulkActionBanner()">'}
                 </td>
                 <td class="px-4 py-3 text-center font-bold text-slate-400 bg-slate-50 dark:bg-slate-800/50 border-r border-slate-100 dark:border-slate-700/50">${noUrut}</td>
                 <td class="px-4 py-3 text-xs text-slate-500 font-mono">${tanggalTampil}</td>
-                <td class="px-4 py-3 font-bold text-slate-800 dark:text-slate-100">${namaTampil}${belumTerhubung ? '<span class="ml-2 px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[9px] font-black">BELUM TERHUBUNG</span>' : ''}${isTemporerPj ? '<span class="ml-2 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[9px] font-black">TEMPORER PJ</span>' : ''}</td>
+                <td class="px-4 py-3 font-bold text-slate-800 dark:text-slate-100">${namaTampil}${belumTerhubung ? '<span class="ml-2 px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[9px] font-black">BELUM TERHUBUNG</span>' : ''}${badgeSumber}${badgeKehadiran}</td>
                 <td class="px-4 py-3 font-bold ${(r.sesi === 'Pagi' || r.sesi === 'Siang') ? 'text-orange-500' : 'text-indigo-600'}">${sesiTampil}</td>
                 <td class="px-4 py-3 text-slate-600 dark:text-slate-300 text-xs">${lokasiTampil}</td>
                 <td class="px-4 py-3 text-slate-600 dark:text-slate-300 text-xs font-semibold">${orgTampil}</td>
                 <td class="admin-only no-print px-4 py-3 text-center">
-                    ${isTemporerPj
+                    ${isPj
                         ? '<span class="text-[10px] text-slate-400 font-semibold">Kelola di PJ</span>'
                         : `<div class="flex items-center justify-center gap-2">
                         <button onclick="bukaModalEditLogDariTombol(this)" data-id="${idAttr}" data-nip="${nipAttr}" data-nama="${namaAttr}" data-tanggal="${tanggalAttr}" data-sesi="${sesiAttr}" data-lokasi="${lokasiAttr}" data-org="${orgAttr}" class="bg-blue-100 text-blue-700 hover:bg-blue-200 text-xs font-bold p-2 rounded-lg transition-colors shadow-sm" title="Edit atau hubungkan personel">

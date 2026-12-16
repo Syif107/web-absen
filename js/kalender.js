@@ -26,16 +26,41 @@ function akhirBulanKalender(kunci) {
     return new Date(Date.UTC(tahun, bulan, 0)).toISOString().slice(0, 10);
 }
 
+function kunciBarisKalender(row) {
+    const sesi = row.sesi === 'Siang' ? 'Pagi' : String(row.sesi || '');
+    const identitas = String(row.nip || '').trim() || String(row.nama || '').trim().toUpperCase();
+    return [String(row.tanggal || '').slice(0, 10), sesi, String(row.lokasi || '').trim(), identitas].join('|');
+}
+
+function gabungLogPjKalender(logRows, pjRows) {
+    const reguler = (logRows || []).map(row => ({ ...row, _sumber: 'log' }));
+    const pj = (pjRows || []).map(row => ({ ...row, _sumber: 'log_pj', kategori: row.kategori || 'tetap' }));
+    const dilihat = new Set(reguler.map(kunciBarisKalender));
+    const tambahan = pj.filter(row => !dilihat.has(kunciBarisKalender(row)));
+    return [...reguler, ...tambahan];
+}
+
 async function ambilLogBulanKalender(kunci) {
     if (kalenderBulanCache.has(kunci)) return kalenderBulanCache.get(kunci);
     const url = await terapkanFilterLokasi(
-        'v_log_absensi_operasional?select=tanggal,sesi,lokasi,nama,organisasi' +
+        'v_log_absensi_operasional?select=tanggal,sesi,lokasi,nip,nama,organisasi' +
         `&terhubung=eq.true&tanggal=gte.${kunci}-01&tanggal=lte.${akhirBulanKalender(kunci)}` +
         '&order=tanggal.asc'
     );
-    const res = await supabaseFetchAll(url);
+    const urlPj = await terapkanFilterLokasi(
+        'v_absen_pj_dashboard?select=tanggal,sesi,lokasi,nip,nama,bidang,organisasi,kategori' +
+        `&tanggal=gte.${kunci}-01&tanggal=lte.${akhirBulanKalender(kunci)}` +
+        '&order=tanggal.asc'
+    );
+    const [res, resPj] = await Promise.all([
+        supabaseFetchAll(url),
+        supabaseFetchAll(urlPj).catch(() => ({ status: 'error', data: [] }))
+    ]);
     if (res.status !== 'success') throw new Error(res.message || 'Gagal memuat data kalender.');
-    const rows = res.data || [];
+    const rows = gabungLogPjKalender(
+        res.data || [],
+        resPj.status === 'success' ? (resPj.data || []) : []
+    ).sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)));
     kalenderBulanCache.set(kunci, rows);
     return rows;
 }
@@ -53,10 +78,18 @@ async function loadKalenderData() {
     try {
         let rows = await ambilLogBulanKalender(kunciBulanKalender(currentYear, currentMonth));
         if (!rows.length) {
-            const probe = await supabaseFetchAll(await terapkanFilterLokasi(
-                'v_log_absensi_operasional?select=tanggal&terhubung=eq.true&order=tanggal.desc&limit=1'
-            ));
-            const terbaru = probe.status === 'success' ? String(probe.data?.[0]?.tanggal || '').slice(0, 7) : '';
+            const [probe, probePj] = await Promise.all([
+                supabaseFetchAll(await terapkanFilterLokasi(
+                    'v_log_absensi_operasional?select=tanggal&terhubung=eq.true&order=tanggal.desc&limit=1'
+                )),
+                supabaseFetchAll(await terapkanFilterLokasi(
+                    'v_absen_pj_dashboard?select=tanggal&order=tanggal.desc&limit=1'
+                )).catch(() => ({ status: 'error', data: [] }))
+            ]);
+            const kandidatTanggal = [];
+            if (probe.status === 'success' && probe.data?.[0]?.tanggal) kandidatTanggal.push(String(probe.data[0].tanggal).slice(0, 7));
+            if (probePj.status === 'success' && probePj.data?.[0]?.tanggal) kandidatTanggal.push(String(probePj.data[0].tanggal).slice(0, 7));
+            const terbaru = kandidatTanggal.sort().reverse()[0] || '';
             if (/^\d{4}-\d{2}$/.test(terbaru) && terbaru !== kunciBulanKalender(currentYear, currentMonth)) {
                 currentYear = Number(terbaru.slice(0, 4));
                 currentMonth = Number(terbaru.slice(5, 7)) - 1;

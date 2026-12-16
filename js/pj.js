@@ -932,7 +932,7 @@ async function pjTemporerSubmit() {
         const skipped = hasil?.skipped ?? 0;
         pjToast(`Tersimpan ${inserted} nama${skipped ? ', ' + skipped + ' duplikat dilewati' : ''}.`, 'sukses');
         await pjMuatTemporer();
-        if (($pj('pjJenisRiwayat')?.value || 'tetap') === 'temporer') muatRiwayat();
+        if (($pj('pjJenisRiwayat')?.value || 'semua') !== 'tetap') muatRiwayat();
     } catch (e) {
         pjToast(e.message, 'error');
     } finally {
@@ -1010,7 +1010,7 @@ async function pjHapusTemporer(id, nama) {
         });
         pjToast('Data temporer dihapus.', 'sukses');
         await pjMuatTemporer();
-        if (($pj('pjJenisRiwayat')?.value || 'tetap') === 'temporer') muatRiwayat();
+        if (($pj('pjJenisRiwayat')?.value || 'semua') !== 'tetap') muatRiwayat();
     } catch (e) {
         pjToast(e.message, 'error');
     }
@@ -1370,43 +1370,58 @@ function rentangPeriode(pilihan) {
     return { dari: awalBulan(akhir), sampai: akhir };
 }
 
+function badgeJenisRiwayatPj(jenis) {
+    return jenis === 'temporer'
+        ? '<span class="inline-flex ml-1.5 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold">Temporer</span>'
+        : '<span class="inline-flex ml-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">Tetap</span>';
+}
+
 async function muatRiwayat() {
     const pilihan = $pj('pjPeriodeRiwayat').value || 'bulan';
-    const jenis = $pj('pjJenisRiwayat')?.value || 'tetap';
+    const jenis = $pj('pjJenisRiwayat')?.value || 'semua';
     const { dari, sampai } = rentangPeriode(pilihan);
     try {
-        if (jenis === 'temporer') {
-            const rows = await pjRpc('pj_temporer_riwayat', {
-                p_lokasi: statePj.slug, p_kode: statePj.kode, p_dari: dari, p_sampai: sampai
-            });
-            const daftar = Array.isArray(rows) ? rows : [];
-            $pj('pjRiwayatKosong').classList.toggle('hidden', daftar.length > 0);
-            $pj('pjTabelRiwayat').innerHTML = daftar.map((r) => `
+        const ambilTetap = jenis !== 'temporer';
+        const ambilTemporer = jenis !== 'tetap';
+        const [hasilTetap, hasilTemporer] = await Promise.allSettled([
+            ambilTetap
+                ? pjRpc('pj_riwayat', {
+                    p_lokasi: statePj.slug, p_kode: statePj.kode, p_dari: dari, p_sampai: sampai
+                }).then((rows) => (Array.isArray(rows) ? rows : []).map((r) => ({ ...r, _jenis: 'tetap' })))
+                : Promise.resolve([]),
+            ambilTemporer
+                ? pjRpc('pj_temporer_riwayat', {
+                    p_lokasi: statePj.slug, p_kode: statePj.kode, p_dari: dari, p_sampai: sampai
+                }).then((rows) => (Array.isArray(rows) ? rows : []).map((r) => ({ ...r, _jenis: 'temporer' })))
+                : Promise.resolve([])
+        ]);
+        const rowsTetap = hasilTetap.status === 'fulfilled' ? hasilTetap.value : [];
+        const rowsTemporer = hasilTemporer.status === 'fulfilled' ? hasilTemporer.value : [];
+        if (hasilTetap.status === 'rejected' && hasilTemporer.status === 'rejected') throw hasilTetap.reason;
+        if (hasilTetap.status === 'rejected') pjToast('Riwayat relawan tetap gagal dimuat: ' + (hasilTetap.reason?.message || 'error'), 'error');
+        if (hasilTemporer.status === 'rejected') pjToast('Riwayat temporer gagal dimuat: ' + (hasilTemporer.reason?.message || 'error'), 'error');
+        const daftar = [...rowsTetap, ...rowsTemporer].sort((a, b) =>
+            String(b.tanggal || '').localeCompare(String(a.tanggal || '')) ||
+            String(a.sesi || '').localeCompare(String(b.sesi || ''))
+        );
+        $pj('pjRiwayatKosong').classList.toggle('hidden', daftar.length > 0);
+        $pj('pjTabelRiwayat').innerHTML = daftar.map((r) => {
+            const isTemporer = r._jenis === 'temporer';
+            const detail = isTemporer
+                ? [r.bidang, r.organisasi, r.keterangan].filter(Boolean).map(pjEscape).join(' · ')
+                : '';
+            return `
                 <tr>
                     <td class="px-3 py-2 font-mono text-[11px]">${pjEscape(String(r.tanggal || '').slice(0, 10))}</td>
-                    <td class="px-3 py-2 font-bold">${pjEscape(r.nama || '-')}${r.keterangan ? ' <span class="text-[10px] text-slate-400 font-normal">• ' + pjEscape(r.keterangan) + '</span>' : ''}</td>
+                    <td class="px-3 py-2 font-bold">${pjEscape(r.nama || '-')}${badgeJenisRiwayatPj(r._jenis)}${detail ? ' <span class="block text-[10px] text-slate-400 font-normal">' + detail + '</span>' : ''}</td>
                     <td class="px-3 py-2">${pjEscape(r.sesi || '-')}</td>
-                    <td class="px-3 py-2 text-slate-400">-</td>
-                    <td class="px-3 py-2"><span class="inline-flex px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold">Temporer</span></td>
+                    <td class="px-3 py-2">${isTemporer ? '<span class="text-slate-400">-</span>' : pjEscape(String(r.jam_masuk || '').slice(0, 5))}</td>
+                    <td class="px-3 py-2">${isTemporer
+                        ? '<span class="inline-flex px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold">Temporer</span>'
+                        : pjEscape(r.status || '-')}</td>
                 </tr>
-            `).join('');
-            return;
-        }
-
-        const rows = await pjRpc('pj_riwayat', {
-            p_lokasi: statePj.slug, p_kode: statePj.kode, p_dari: dari, p_sampai: sampai
-        });
-        const daftar = Array.isArray(rows) ? rows : [];
-        $pj('pjRiwayatKosong').classList.toggle('hidden', daftar.length > 0);
-        $pj('pjTabelRiwayat').innerHTML = daftar.map((r) => `
-            <tr>
-                <td class="px-3 py-2 font-mono text-[11px]">${pjEscape(String(r.tanggal).slice(0, 10))}</td>
-                <td class="px-3 py-2 font-bold">${pjEscape(r.nama)}</td>
-                <td class="px-3 py-2">${pjEscape(r.sesi)}</td>
-                <td class="px-3 py-2">${pjEscape(String(r.jam_masuk || '').slice(0, 5))}</td>
-                <td class="px-3 py-2">${pjEscape(r.status)}</td>
-            </tr>
-        `).join('');
+            `;
+        }).join('');
     } catch (e) {
         pjToast(e.message, 'error');
     }

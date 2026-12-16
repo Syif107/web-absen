@@ -18,15 +18,23 @@ test('fase37 hanya membaca absen_relawan_tetap dan dijaga admin', () => {
     assert.match(sql, /p_sampai > p_dari \+ 93/, 'rentang dibatasi 93 hari di server');
 });
 
-test('riwayat-tetap.html memuat sesi admin, filter, dan tabel', () => {
+test('riwayat-tetap.html dialihkan ke riwayat admin terpadu', () => {
     const html = read('riwayat-tetap.html');
     assert.match(html, /js\/theme\.js/);
-    assert.match(html, /js\/app\.js/);
-    assert.match(html, /js\/riwayat-tetap\.js/);
-    for (const id of ['rttDari', 'rttSampai', 'rttLokasi', 'rttBody', 'btnUnduhCsv', 'rttTotal']) {
-        assert.match(html, new RegExp(`id="${id}"`), `harus punya #${id}`);
-    }
-    assert.match(read('js/app.js'), /href: 'riwayat-tetap\.html'.*adminOnly: true/);
+    assert.match(html, /http-equiv="refresh"/);
+    assert.match(html, /riwayat\.html\?sumber=tetap_pj/);
+    assert.doesNotMatch(html, /js\/riwayat-tetap\.js/);
+    const riwayatHtml = read('riwayat.html');
+    assert.match(riwayatHtml, /option value="tetap_pj"/);
+    assert.match(riwayatHtml, /option value="temporer_pj"/);
+    assert.match(riwayatHtml, /option value="log"/);
+    assert.match(riwayatHtml, /option value="semua"/);
+    const app = read('js/app.js');
+    assert.doesNotMatch(app, /href: 'riwayat-tetap\.html'/);
+    const riwayat = read('js/riwayat.js');
+    assert.match(riwayat, /admin_riwayat_tetap/);
+    assert.match(riwayat, /admin_riwayat_pj_temporer/);
+    assert.match(riwayat, /_sumber === 'tetap_pj'/);
 });
 
 test('riwayat-tetap.js memakai RPC admin dan CSV bertanda sep=;', () => {

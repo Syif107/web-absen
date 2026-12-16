@@ -69,6 +69,24 @@ function rentangDuaBelasBulanStatistik() {
     };
 }
 
+function barisAbsenPjStatistik(row) {
+    return row && (row.kategori === 'tetap' || row.kategori === 'temporer');
+}
+
+function kunciBarisAbsenStatistik(row) {
+    const sesi = row.sesi === 'Siang' ? 'Pagi' : String(row.sesi || '');
+    const identitas = String(row.nip || '').trim() || String(row.nama || '').trim().toUpperCase();
+    return [String(row.tanggal || '').slice(0, 10), sesi, String(row.lokasi || '').trim(), identitas].join('|');
+}
+
+function gabungLogPjStatistik(logRows, pjRows) {
+    const reguler = (logRows || []).map(row => ({ ...row, _sumber: 'log' }));
+    const pj = (pjRows || []).map(row => ({ ...row, _sumber: 'log_pj', kategori: row.kategori || 'tetap' }));
+    const dilihat = new Set(reguler.map(kunciBarisAbsenStatistik));
+    const tambahan = pj.filter(row => !dilihat.has(kunciBarisAbsenStatistik(row)));
+    return [...reguler, ...tambahan].sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)));
+}
+
 async function loadStatistikData() {
     const overlay = document.getElementById('loadingOverlay');
     overlay.classList.remove('hidden');
@@ -80,16 +98,26 @@ async function loadStatistikData() {
             `&terhubung=eq.true&tanggal=gte.${rentang.mulai}&tanggal=lte.${rentang.selesai}` +
             '&order=tanggal.asc'
         );
-        const [masterRes, logRes] = await Promise.all([
+        const pjUrl = await terapkanFilterLokasi(
+            'v_absen_pj_dashboard?select=tanggal,sesi,lokasi,nip,nama,bidang,organisasi,kategori' +
+            `&tanggal=gte.${rentang.mulai}&tanggal=lte.${rentang.selesai}` +
+            '&order=tanggal.asc'
+        );
+        const [masterRes, logRes, pjRes] = await Promise.all([
             supabaseFetchAll('v_personel_terpadu_v3?select=nip,nama,jabatan,asal_organisasi,zona_asal,zona_label,kategori_personel&kategori_personel=eq.reguler&order=nip.asc'),
-            supabaseFetchAll(logUrl)
+            supabaseFetchAll(logUrl),
+            supabaseFetchAll(pjUrl).catch(() => ({ status: 'error', data: [] }))
         ]);
 
         if (masterRes.status === "success" && logRes.status === "success") {
             const akses = await getAksesUser();
-            allMasterData = batasiPersonelKeLogTerlihat(masterRes.data, logRes.data, akses);
+            const logsGabungan = gabungLogPjStatistik(
+                logRes.data || [],
+                pjRes.status === 'success' ? (pjRes.data || []) : []
+            );
+            allMasterData = batasiPersonelKeLogTerlihat(masterRes.data, logsGabungan, akses);
             const nipReguler = new Set(allMasterData.map(row => row.nip).filter(Boolean));
-            allLogData = (logRes.data || []).filter(row => nipReguler.has(row.nip));
+            allLogData = logsGabungan.filter(row => nipReguler.has(row.nip) || barisAbsenPjStatistik(row));
             computeAll();
         } else {
             showToast("Gagal menarik data dari server", "error");

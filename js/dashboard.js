@@ -7,6 +7,7 @@ let chartOrgInst = null;
 let chartLokasiInst = null;
 
 let globalMasterData = [];
+let globalMasterByNip = new Map();
 let globalLogData = [];
 let globalTodayLogs = [];
 let logsThisMonth = []; 
@@ -31,6 +32,7 @@ if (document.documentElement.classList.contains('dark')) {
 
 document.addEventListener("DOMContentLoaded", () => {
     siapkanFilterWaktu();
+    bacaFilterKeaktifanDariUrl();
     loadDashboardData();
 });
 
@@ -52,11 +54,66 @@ function siapkanFilterWaktu() {
     document.getElementById('filterTahun').value = yyyy;
 }
 
+function bacaFilterKeaktifanDariUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const status = String(params.get('status') || params.get('kategori') || 'semua').toLowerCase();
+    const select = document.getElementById('filterKeaktifan');
+    if (select && ['semua', 'tetap', 'temporer'].includes(status)) select.value = status;
+}
+
+function statusKeaktifanDipilih() {
+    const nilai = document.getElementById('filterKeaktifan')?.value || 'semua';
+    return ['semua', 'tetap', 'temporer'].includes(nilai) ? nilai : 'semua';
+}
+
+// Status keaktifan tetap/temporer: baris PJ memakai kategori view (tetap/temporer),
+// sedangkan log manual/Google Form mengikuti master_relawan.status_relawan.
+// Personel yang belum terdaftar / statusnya bukan tetap otomatis dianggap temporer.
+function statusKeaktifanBaris(row) {
+    if (barisAbsenPj(row)) return row.kategori === 'tetap' ? 'tetap' : 'temporer';
+    const nip = String(row?.nip || '').trim();
+    const master = nip ? globalMasterByNip.get(nip) : null;
+    return String(master?.status_relawan || 'temporer').toLowerCase() === 'tetap' ? 'tetap' : 'temporer';
+}
+
+function filterLogKeaktifan(rows) {
+    const status = statusKeaktifanDipilih();
+    if (status === 'semua') return rows || [];
+    return (rows || []).filter(row => statusKeaktifanBaris(row) === status);
+}
+
+function labelStatusKeaktifan(row) {
+    return statusKeaktifanBaris(row) === 'tetap' ? 'TETAP' : 'TEMPORER';
+}
+
+function badgeStatusKeaktifan(row) {
+    const tetap = statusKeaktifanBaris(row) === 'tetap';
+    const kelas = tetap
+        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+        : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300';
+    return `<span class="inline-block ml-1 px-1.5 py-0.5 rounded text-[9px] font-black ${kelas}">${labelStatusKeaktifan(row)}</span>`;
+}
+
 function resetFilterDashboard() {
     const now = new Date();
     document.getElementById('filterBulan').value = String(now.getMonth() + 1).padStart(2, '0');
     document.getElementById('filterTahun').value = now.getFullYear();
+    const filterStatus = document.getElementById('filterKeaktifan');
+    if (filterStatus) filterStatus.value = 'semua';
+    if (window.history && window.history.replaceState) window.history.replaceState(null, '', window.location.pathname);
     ubahPeriodeDashboard();
+}
+
+function ubahFilterKeaktifanDashboard() {
+    if (window.history && window.history.replaceState) {
+        const status = statusKeaktifanDipilih();
+        const url = new URL(window.location.href);
+        if (status === 'semua') url.searchParams.delete('status');
+        else url.searchParams.set('status', status);
+        url.searchParams.delete('kategori');
+        window.history.replaceState(null, '', url);
+    }
+    terapkanFilterDashboard();
 }
 
 // Kunci bulan "YYYY-MM" dan tanggal akhir bulan untuk filter server.
@@ -160,7 +217,7 @@ async function loadDashboardData() {
         const bulanAktif = kunciBulanDashboard(document.getElementById('filterTahun').value, document.getElementById('filterBulan').value);
 
         const [masterRes, logBulanIni] = await Promise.all([
-            supabaseFetchAll('v_personel_terpadu_v3?select=nip,nama,jabatan,asal_organisasi,kategori_personel,zona_asal&kategori_personel=eq.reguler&order=nip.asc'),
+            supabaseFetchAll('v_personel_terpadu_v3?select=nip,nama,jabatan,asal_organisasi,kategori_personel,zona_asal,status_relawan&kategori_personel=eq.reguler&order=nip.asc'),
             muatLogBulanDashboard(bulanIni)
         ]);
 
@@ -172,6 +229,7 @@ async function loadDashboardData() {
         const akses = await getAksesUser();
         const logVisibilitas = await muatNipVisibilitasDashboard(akses);
         globalMasterData = batasiPersonelKeLogTerlihat(masterRes.data, logVisibilitas, akses);
+        globalMasterByNip = new Map(globalMasterData.map(row => [String(row.nip || '').trim(), row]).filter(([nip]) => nip));
         const nipReguler = new Set(globalMasterData.map(row => row.nip).filter(Boolean));
 
         globalTodayLogs = logBulanIni.filter(row =>
@@ -262,8 +320,8 @@ function terapkanFilterDashboard() {
     const namaBulan = document.getElementById('filterBulan').options[document.getElementById('filterBulan').selectedIndex].text;
     document.getElementById('headerDateText').innerText = `DATA UPDATE TERAKHIR: ${currentTodayStr} | TAMPILAN: ${namaBulan.toUpperCase()} ${selectedYear}`;
 
-    logsThisMonth = globalLogData.filter(r => r.tanggal && r.tanggal.startsWith(filterPrefix));
-    const logsToday = globalTodayLogs;
+    logsThisMonth = filterLogKeaktifan(globalLogData.filter(r => r.tanggal && r.tanggal.startsWith(filterPrefix)));
+    const logsToday = filterLogKeaktifan(globalTodayLogs);
 
     const uniqueDaysThisMonth = new Set(logsThisMonth.map(r => r.tanggal)).size;
     const avgDaily = uniqueDaysThisMonth > 0 ? Math.round(logsThisMonth.length / uniqueDaysThisMonth) : 0;
@@ -523,7 +581,7 @@ function renderLiveFeed(logsToday) {
             <li class="flex items-start gap-3">
                 <div class="w-10 h-10 shrink-0 rounded-full border ${bgIcon} flex items-center justify-center text-lg">${icon}</div>
                 <div class="flex-1 min-w-0">
-                    <p class="text-sm font-bold text-slate-800 truncate">${escapeHTML(row.nama)}</p>
+                    <p class="text-sm font-bold text-slate-800 truncate">${escapeHTML(row.nama)}${badgeStatusKeaktifan(row)}</p>
                     <p class="text-[11px] text-slate-500 font-medium truncate">${escapeHTML(row.organisasi)} • ${escapeHTML(row.lokasi)}</p>
                 </div>
                 <div class="text-right shrink-0">
@@ -559,16 +617,17 @@ function bukaModalRincian(tipe, judul, sub, parameter = null) {
             { className: 'px-4 py-2 text-slate-600', render: row => escapeHTML(row.jabatan) }
         ];
     } else {
+        const logTerfilter = filterLogKeaktifan(globalLogData);
         if (tipe === 'hari_ini') {
-            dataSumber = globalTodayLogs;
+            dataSumber = filterLogKeaktifan(globalTodayLogs);
         } else if (tipe === 'bulan_ini') {
-            dataSumber = globalLogData.filter(r => r.tanggal && r.tanggal.startsWith(filterPrefix));
+            dataSumber = logTerfilter.filter(r => r.tanggal && r.tanggal.startsWith(filterPrefix));
         } else if (tipe === 'tanggal') {
-            dataSumber = globalLogData.filter(r => r.tanggal === parameter);
+            dataSumber = logTerfilter.filter(r => r.tanggal === parameter);
         } else if (tipe === 'instansi') {
-            dataSumber = globalLogData.filter(r => r.tanggal && r.tanggal.startsWith(filterPrefix) && r.organisasi === parameter);
+            dataSumber = logTerfilter.filter(r => r.tanggal && r.tanggal.startsWith(filterPrefix) && r.organisasi === parameter);
         } else if (tipe === 'lokasi') {
-            dataSumber = globalLogData.filter(r => r.tanggal && r.tanggal.startsWith(filterPrefix) && r.lokasi === parameter);
+            dataSumber = logTerfilter.filter(r => r.tanggal && r.tanggal.startsWith(filterPrefix) && r.lokasi === parameter);
         }
 
         htmlHead = `<tr><th class="px-4 py-3 w-12 text-center">No</th><th class="px-4 py-3">Tanggal & Sesi</th><th class="px-4 py-3">Nama Personel</th><th class="px-4 py-3">Organisasi</th><th class="px-4 py-3">Bidang</th><th class="px-4 py-3">Lokasi</th></tr>`;
@@ -578,7 +637,7 @@ function bukaModalRincian(tipe, judul, sub, parameter = null) {
                 className: 'px-4 py-2 text-sm',
                 render: row => `<span class="font-bold text-slate-700">${escapeHTML(row.tanggal)}</span> <span class="text-xs bg-slate-100 border border-slate-200 px-1 rounded ml-1">${escapeHTML(row.sesi === 'Siang' ? 'Pagi' : row.sesi)}</span>`
             },
-            { className: 'px-4 py-2 font-bold text-primary', render: row => escapeHTML(row.nama) },
+            { className: 'px-4 py-2 font-bold text-primary', render: row => `${escapeHTML(row.nama)}${badgeStatusKeaktifan(row)}` },
             { className: 'px-4 py-2 text-slate-600', render: row => escapeHTML(row.organisasi) },
             { className: 'px-4 py-2 text-slate-600', render: row => escapeHTML(row.bidang) },
             { className: 'px-4 py-2 text-slate-600', render: row => escapeHTML(row.lokasi) }
@@ -636,18 +695,23 @@ async function generateRekapHarian() {
     preview.value = "Menyusun rekap...";
     try {
         const urlLog = await terapkanFilterLokasi(
-            `v_log_absensi_operasional?select=nama,sesi,lokasi,organisasi&terhubung=eq.true&tanggal=eq.${tgl}&order=sesi.asc,lokasi.asc`
+            `v_log_absensi_operasional?select=nip,nama,sesi,lokasi,organisasi&terhubung=eq.true&tanggal=eq.${tgl}&order=sesi.asc,lokasi.asc`
         );
         const urlPj = await terapkanFilterLokasi(
-            `v_absen_pj_dashboard?select=nama,sesi,lokasi,organisasi&tanggal=eq.${tgl}&order=sesi.asc,lokasi.asc`
+            `v_absen_pj_dashboard?select=nama,sesi,lokasi,organisasi,nip,kategori&tanggal=eq.${tgl}&order=sesi.asc,lokasi.asc`
         );
         const [res, resPj] = await Promise.all([supabaseFetch(urlLog, 'GET'), supabaseFetch(urlPj, 'GET')]);
         if (res.status !== "success") {
             preview.value = 'Gagal memuat data rekap.';
             return;
         }
-        const logPj = resPj.status === 'success' && Array.isArray(resPj.data) ? resPj.data : [];
-        preview.value = susunPesanRekap([...(res.data || []), ...logPj], tgl, sertakanNama);
+        const logReguler = (res.data || []).map(r => ({ ...r, kategori: 'reguler' }));
+        const semuaPj = resPj.status === 'success' && Array.isArray(resPj.data)
+            ? resPj.data.map(r => ({ ...r, kategori: r.kategori || 'tetap' }))
+            : [];
+        const dilihat = new Set(logReguler.map(kunciBarisAbsen));
+        const logPj = semuaPj.filter(r => !dilihat.has(kunciBarisAbsen(r)));
+        preview.value = susunPesanRekap(filterLogKeaktifan([...logReguler, ...logPj]), tgl, sertakanNama);
     } catch (err) {
         preview.value = 'Terjadi kesalahan jaringan.';
     }
