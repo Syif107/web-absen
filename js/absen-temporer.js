@@ -20,7 +20,7 @@ let stateTemporer = {
     dirty: new Set()  // key yang berubah, belum disimpan
 };
 
-const SESI_TETAP = 'Pagi'; // sesi tunggal untuk temporer juga
+const SESI_TEMPORER = 'Pagi'; // sesi tunggal untuk temporer juga
 
 function kunciAbsen(nip, tanggal, sesi) {
     return `${nip}|${tanggal}|${sesi}`;
@@ -62,7 +62,7 @@ async function muatDataAbsenTemporer() {
 
     stateTemporer.absen = new Map();
     (Array.isArray(res.data) ? res.data : []).forEach(row => {
-        stateTemporer.absen.set(kunciAbsen(row.nip, row.tanggal, row.sesi || SESI_TETAP), row);
+        stateTemporer.absen.set(kunciAbsen(row.nip, row.tanggal, row.sesi || SESI_TEMPORER), row);
     });
     stateTemporer.dirty.clear();
     isiSelectRelawan();
@@ -157,7 +157,7 @@ function labelStatus(kode) {
 // 7. Ubah baris absen (client-side cache)
 let perubahanTemporer = new Map(); // key -> {status, jam_masuk, jam_keluar, catatan}
 function ubahBarisAbsenTemporer(nip, kolom, nilai) {
-    const kunci = kunciAbsen(nip, document.getElementById('filterTanggalTemporer')?.value || tanggalHariIni(), SESI_TETAP);
+    const kunci = kunciAbsen(nip, document.getElementById('filterTanggalTemporer')?.value || tanggalHariIni(), SESI_TEMPORER);
     const dasar = perubahanTemporer.get(kunci) || (() => {
         const row = Array.from(stateTemporer.absen.values()).find(p => p.nip === nip);
         return row ? { status: row.status, jam_masuk: row.jam_masuk ? String(row.jam_masuk).slice(0,5) : '', jam_keluar: row.jam_keluar ? String(row.jam_keluar).slice(0,5) : '', catatan: row.catatan || '' } : { status: 'hadir', jam_masuk: '', jam_keluar: '', catatan: '' };
@@ -170,7 +170,7 @@ function ubahBarisAbsenTemporer(nip, kolom, nilai) {
 
 // 8. Konverter ke format untuk simpan ke database
 function barisUntukDisimpanTemporer(nip) {
-    const kunci = kunciAbsen(nip, document.getElementById('filterTanggalTemporer')?.value || tanggalHariIni(), SESI_TETAP);
+    const kunci = kunciAbsen(nip, document.getElementById('filterTanggalTemporer')?.value || tanggalHariIni(), SESI_TEMPORER);
     const dariCache = perubahanTemporer.get(kunci);
     const dariDb = stateTemporer.absen.get(kunci);
     const nilai = dariCache || (dariDb ? { status: dariDb.status, jam_masuk: dariDb.jam_masuk ? String(dariDb.jam_masuk).slice(0,5) : '', jam_keluar: dariDb.jam_keluar ? String(dariDb.jam_keluar).slice(0,5) : '', catatan: dariDb.catatan || '' } : { status: 'hadir', jam_masuk: '', jam_keluar: '', catatan: '' });
@@ -178,7 +178,7 @@ function barisUntukDisimpanTemporer(nip) {
     return {
         nip: nip,
         tanggal: document.getElementById('filterTanggalTemporer')?.value || tanggalHariIni(),
-        sesi: SESI_TETAP,
+        sesi: SESI_TEMPORER,
         status: nilai.status || 'hadir',
         jam_masuk: nilai.jam_masuk || '',
         jam_keluar: nilai.jam_keluar || '',
@@ -226,7 +226,7 @@ async function simpanBarisAbsenTemporer(nip) {
 async function simpanSemuaAbsenTemporer() {
     const daftar = [];
     stateTemporer.relawan.forEach(p => {
-        const kunci = kunciAbsen(p.nip, document.getElementById('filterTanggalTemporer')?.value || tanggalHariIni(), SESI_TETAP);
+        const kunci = kunciAbsen(p.nip, document.getElementById('filterTanggalTemporer')?.value || tanggalHariIni(), SESI_TEMPORER);
         if (stateTemporer.dirty.has(kunci) || !stateTemporer.absen.has(kunci)) {
             const baris = barisUntukDisimpanTemporer(p.nip);
             if (baris) daftar.push(baris);
@@ -264,7 +264,7 @@ function simpanAbsenTemporer() {
     kirimAbsenTemporer([{
         nip: nip,
         tanggal: tanggal,
-        sesi: SESI_TETAP,
+        sesi: SESI_TEMPORER,
         status: status,
         jam_masuk: '',
         jam_keluar: '',
@@ -281,7 +281,7 @@ function simpanAbsenTemporer() {
 // 13. Hitung statistik
 function hitungStatistikTemporer() {
     const daftar = stateTemporer.relawan.map(p => {
-        const kunci = kunciAbsen(p.nip, document.getElementById('filterTanggalTemporer')?.value || tanggalHariIni(), SESI_TETAP);
+        const kunci = kunciAbsen(p.nip, document.getElementById('filterTanggalTemporer')?.value || tanggalHariIni(), SESI_TEMPORER);
         const nilai = stateTemporer.absen.has(kunci) ? { status: stateTemporer.absen.get(kunci).status || 'hadir' } : { status: 'hadir' };
         return nilai;
     });

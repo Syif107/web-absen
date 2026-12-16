@@ -1,5 +1,8 @@
 node_modules/
 
+# Rencana & laporan kerja agen (jangan di-commit)
+.hermes/
+
 # Rahasia dan hasil backup server database kantor
 deploy/.env
 deploy/backup/
