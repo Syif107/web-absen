@@ -57,3 +57,17 @@ test('halaman pemilik absen-temporer.js memakai penanda versi', () => {
     assert.match(read(file), /js\/absen-temporer\.js\?v=2/, `${file} belum v=2`);
   }
 });
+
+// js/master.js membaca dua id ini tanpa optional chaining dan tanpa guard:
+//   perbaruiRingkasanDuplikat()  -> ringkasanMasterDuplikat
+//   isiFormIdentitasEdit()       -> editIdentitasFields (details.open)
+// Kalau id-nya tidak ada di halaman, guard `if (blok)` membuat kodenya diam saja:
+// angka duplikat tidak pernah tampil dan blok identitas tidak pernah auto-terbuka.
+test('master.html menyediakan id yang dibaca js/master.js tanpa guard', () => {
+  const html = read('master.html');
+  const js = read('js/master.js');
+  for (const id of ['ringkasanMasterDuplikat', 'editIdentitasFields']) {
+    assert.match(js, new RegExp(`getElementById\\('${id}'\\)`), `${id} tidak dibaca js/master.js`);
+    assert.match(html, new RegExp(`id="${id}"`), `${id} tidak ada di master.html`);
+  }
+});

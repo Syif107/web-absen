@@ -369,7 +369,11 @@
                     <button onclick="tutupModalRapikanMaster()" class="w-9 h-9 rounded-lg hover:bg-amber-100 dark:hover:bg-amber-500/20 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
                 </div>
                 <div class="p-5 border-b border-slate-100 dark:border-slate-700/50 flex items-center justify-between gap-3">
-                    <span id="jumlahGrupDuplikat" class="text-sm font-black text-slate-600 dark:text-slate-300">0 kelompok aman</span>
+                    <div class="flex items-center gap-3">
+                        <span class="text-xs font-bold text-slate-400">Profil duplikat</span>
+                        <span id="ringkasanMasterDuplikat" class="text-sm font-black text-amber-600 dark:text-amber-400">0</span>
+                        <span id="jumlahGrupDuplikat" class="text-sm font-black text-slate-600 dark:text-slate-300">0 kelompok aman</span>
+                    </div>
                     <button id="btnGabungSemuaDuplikat" onclick="gabungkanSemuaDuplikat()" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-black disabled:opacity-50 disabled:cursor-not-allowed"><i class="fa-solid fa-bolt mr-1"></i>Gabungkan Semua Aman</button>
                 </div>
                 <div class="flex-1 overflow-y-auto custom-scroll">
@@ -536,7 +540,7 @@
                                         <!-- Fields will be populated by JavaScript based on selected type -->
                                     </div>
                     
-                                    <details class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/25 overflow-hidden">
+                                    <details id="editIdentitasFields" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/25 overflow-hidden">
                                         <summary class="cursor-pointer px-4 py-3 font-black text-slate-700 dark:text-slate-200 text-xs uppercase tracking-wide flex items-center gap-2"><i class="fa-solid fa-id-card text-slate-400"></i> Identitas Relawan <span class="text-[10px] font-bold text-slate-400 normal-case tracking-normal">(opsional)</span></summary>
                                         <div class="p-4 pt-0 space-y-3">
                                             <div><label class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1">Alamat</label><textarea id="editAlamat" rows="2" placeholder="Alamat domisili" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5"></textarea></div>
