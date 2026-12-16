@@ -13,6 +13,7 @@ let logHariIniTanggal = null;
 
 document.addEventListener("DOMContentLoaded", () => {
     document.getElementById('inputTanggal').valueAsDate = new Date();
+    isiDropdownLokasiInput();
     muatDaftarPreset();
     muatPengaturanGelar();
     pulihkanDraft();
@@ -110,6 +111,32 @@ function pulihkanDraft() {
     if (custom && lok && lok.value === 'Lainnya') custom.classList.remove('hidden');
 
     perluPulihkanPreview = draft.view === 'review' && !!draft.text;
+}
+
+
+function isiDropdownLokasiInput(selectedValue) {
+    const dropdown = document.getElementById('inputLokasi');
+    if (!dropdown || !window.RelawanDomain) return;
+    const D = window.RelawanDomain;
+    dropdown.innerHTML = '';
+    (D.LOKASI_PROYEK_UTAMA || []).forEach(nama => {
+        const o = document.createElement('option');
+        o.value = nama; o.textContent = nama; dropdown.appendChild(o);
+    });
+    if (D.LOKASI_PROYEK_LAINNYA && D.LOKASI_PROYEK_LAINNYA.length) {
+        const g = document.createElement('optgroup');
+        g.label = 'Proyek Lainnya';
+        D.LOKASI_PROYEK_LAINNYA.forEach(nama => {
+            const o = document.createElement('option');
+            o.value = nama; o.textContent = nama; g.appendChild(o);
+        });
+        dropdown.appendChild(g);
+    }
+    const oLain = document.createElement('option');
+    oLain.value = D.LOKASI_PROYEK_LAINNYA_NILAI || 'Lainnya';
+    oLain.textContent = D.LOKASI_PROYEK_LAINNYA_LABEL || 'Lainnya... (Ketik Manual)';
+    dropdown.appendChild(oLain);
+    if (selectedValue) dropdown.value = selectedValue;
 }
 
 function hapusDraft() {

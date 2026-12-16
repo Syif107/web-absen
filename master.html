@@ -93,9 +93,6 @@
                 <button onclick="bukaModalTambahPersonel()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-2 rounded-lg transition-colors shadow-sm flex items-center gap-1.5 whitespace-nowrap">
                     <i class="fa-solid fa-user-plus"></i> Tambah Personel
                 </button>
-                <button onclick="bukaModalImportCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-lg transition-colors shadow-sm flex items-center gap-1.5 whitespace-nowrap">
-                    <i class="fa-solid fa-file-import"></i> Import CSV
-                </button>
                 <button id="btnImportDaftarUlang" onclick="bukaModalImportDaftarUlang()" class="hidden bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-3 py-2 rounded-lg transition-colors shadow-sm flex items-center gap-1.5 whitespace-nowrap" title="Hanya tersedia pada Data Relawan Tetap">
                     <i class="fa-solid fa-user-check"></i> Import Daftar Ulang
                 </button>
@@ -702,7 +699,8 @@
                                             <th class="px-4 py-3 text-xs uppercase">Jabatan</th>
                                             <th class="px-4 py-3 text-xs uppercase">Organisasi</th>
                                             <th class="px-4 py-3 text-center text-xs uppercase">Status</th>
-                                        </tr>
+                                            <th class="px-4 py-3 text-center text-xs uppercase">Aksi</th>
+                                            </tr>
                                     </thead>
                                     <tbody id="importPreviewBody" class="divide-y divide-slate-100 dark:divide-slate-700/50"></tbody>
                                 </table>
@@ -736,7 +734,7 @@
                     </button>
                 </div>
 
-                <div class="flex-1 overflow-auto bg-white dark:bg-slate-800 p-5 custom-scroll">
+                <div class="flex-1 overflow-auto bg-white dark:bg-slate-800 p-5 custom-scroll max-h-[80vh]">
                     <div id="duStepUpload">
                         <div class="border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-xl p-8 text-center hover:border-teal-400 dark:hover:border-teal-500 transition-colors cursor-pointer" onclick="document.getElementById('fileDaftarUlang').click()">
                             <i class="fa-solid fa-cloud-arrow-up text-4xl text-slate-300 dark:text-slate-500 mb-3"></i>
@@ -769,26 +767,52 @@
                         <div id="duPetaKolom" class="flex flex-wrap gap-1.5 mb-3"></div>
                         <div id="duPeringatanPanel" class="hidden bg-slate-50 dark:bg-slate-700/30 border border-slate-200 dark:border-slate-600 rounded-xl p-3 mb-3"></div>
                         <div id="duDilewatiPanel" class="hidden bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-xl p-3 mb-3"></div>
-                        <div class="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden mb-4 shadow-sm">
-                            <div class="max-h-[48vh] overflow-auto custom-scroll">
-                                <table class="w-full text-left text-sm whitespace-nowrap min-w-max">
-                                    <thead class="bg-slate-100 dark:bg-slate-700/50 text-slate-600 dark:text-slate-300 font-bold sticky top-0 shadow-sm z-10 border-b border-slate-200 dark:border-slate-600">
-                                        <tr>
-                                            <th class="px-3 py-3 text-xs">Baris</th>
-                                            <th class="px-3 py-3 text-xs">Nama</th>
-                                            <th class="px-3 py-3 text-xs">Alamat</th>
-                                            <th class="px-3 py-3 text-xs">Zona</th>
-                                            <th class="px-3 py-3 text-xs">DPD/Otonom</th>
-                                            <th class="px-3 py-3 text-xs">No. HP</th>
-                                            <th class="px-3 py-3 text-xs">No. KTA/KTM</th>
-                                            <th class="px-3 py-3 text-xs">Keahlian</th>
-                                            <th class="px-3 py-3 text-xs">Foto</th>
-                                            <th class="px-3 py-3 text-xs">Periksa</th>
-                                            <th class="px-3 py-3 text-xs">Status</th>
+                        <div class="border border-slate-200 dark:border-slate-700 rounded-xl mb-4 shadow-sm">
+                            <div class="flex items-center justify-between gap-2 px-3 py-2 bg-slate-50 dark:bg-slate-700/50 border-b border-slate-200 dark:border-slate-700">
+                                <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">Pratinjau Data</span>
+                                <button onclick="togglePengaturanKolomDaftarUlang()" class="text-[10px] bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700"><i class="fa-solid fa-columns mr-1"></i>Atur Kolom</button>
+                            </div>
+                            <div id="pengaturanKolomDaftarUlang" class="hidden p-3 bg-slate-50 dark:bg-slate-700/30 border-b border-slate-200 dark:border-slate-700 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                                <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked data-col="baris" class="kolomDaftarUlangToggle accent-teal-600"><span>Baris</span></label>
+                                <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked data-col="nama" class="kolomDaftarUlangToggle accent-teal-600"><span>Nama</span></label>
+                                <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked data-col="alamat" class="kolomDaftarUlangToggle accent-teal-600"><span>Alamat</span></label>
+                                <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked data-col="zona_asal" class="kolomDaftarUlangToggle accent-teal-600"><span>Zona</span></label>
+                                <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked data-col="asal_organisasi" class="kolomDaftarUlangToggle accent-teal-600"><span>DPD/Otonom</span></label>
+                                <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked data-col="no_hp" class="kolomDaftarUlangToggle accent-teal-600"><span>No. HP</span></label>
+                                <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked data-col="no_kta" class="kolomDaftarUlangToggle accent-teal-600"><span>No. KTA/KTM</span></label>
+                                <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked data-col="keterampilan" class="kolomDaftarUlangToggle accent-teal-600"><span>Keahlian</span></label>
+                                <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked data-col="foto_url" class="kolomDaftarUlangToggle accent-teal-600"><span>Foto</span></label>
+                                <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked data-col="periksa" class="kolomDaftarUlangToggle accent-teal-600"><span>Periksa</span></label>
+                                <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked data-col="status" class="kolomDaftarUlangToggle accent-teal-600"><span>Status</span></label>
+                                <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked data-col="aksi" class="kolomDaftarUlangToggle accent-teal-600"><span>Aksi</span></label>
+                            </div>
+                            <div class="overflow-x-auto custom-scroll">
+                                <table class="min-w-full text-left text-sm whitespace-nowrap">
+                                    <thead class="bg-slate-100 dark:bg-slate-700/50 text-slate-600 dark:text-slate-300 font-bold sticky top-0 z-10 border-b border-slate-200 dark:border-slate-600">
+                                        <tr id="duTabelHeader">
+                                            <th class="px-2 py-2 text-center text-xs" data-col="baris">Baris</th>
+                                            <th class="px-2 py-2 text-xs" data-col="nama">Nama</th>
+                                            <th class="px-2 py-2 text-xs" data-col="alamat">Alamat</th>
+                                            <th class="px-2 py-2 text-xs" data-col="zona_asal">Zona</th>
+                                            <th class="px-2 py-2 text-xs" data-col="asal_organisasi">DPD/Otonom</th>
+                                            <th class="px-2 py-2 text-xs" data-col="no_hp">No. HP</th>
+                                            <th class="px-2 py-2 text-xs" data-col="no_kta">No. KTA/KTM</th>
+                                            <th class="px-2 py-2 text-xs" data-col="keterampilan">Keahlian</th>
+                                            <th class="px-2 py-2 text-xs" data-col="foto_url">Foto</th>
+                                            <th class="px-2 py-2 text-xs" data-col="periksa">Periksa</th>
+                                            <th class="px-2 py-2 text-xs" data-col="status">Status</th>
+                                            <th class="px-2 py-2 text-center text-xs uppercase" data-col="aksi">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody id="duPreviewBody" class="divide-y divide-slate-100 dark:divide-slate-700/50"></tbody>
                                 </table>
+                            </div>
+                        </div>
+                        <div id="duPaginationWrap" class="flex flex-wrap items-center justify-between gap-2 px-2 py-2 bg-slate-50 dark:bg-slate-700/30 rounded-b border-t border-slate-200 dark:border-slate-700">
+                            <div id="duPaginationInfo" class="text-[10px] text-slate-500 dark:text-slate-400 font-bold">Menampilkan 0 data</div>
+                            <div class="flex gap-1">
+                                <button onclick="duPrevPage()" id="duBtnPrev" class="px-2.5 py-1 rounded bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed">Prev</button>
+                                <button onclick="duNextPage()" id="duBtnNext" class="px-2.5 py-1 rounded bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed">Next</button>
                             </div>
                         </div>
                     </div>

@@ -52,6 +52,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById('filterYatim')?.addEventListener('change', () => {
         jalankanFilterDanSortRiwayat();
     });
+    // Sumber riwayat (log absensi / temporer PJ) memuat periode dari server.
+    document.getElementById('filterSumber')?.addEventListener('change', () => {
+        terapkanFilterRiwayat();
+    });
 });
 
 // ==========================================
@@ -395,6 +399,55 @@ async function ambilLogPeriodeRiwayat(periode) {
     return rows;
 }
 
+function sumberRiwayatDipilih() {
+    return document.getElementById('filterSumber')?.value || 'log';
+}
+
+function normalisasiTemporerPj(row) {
+    return {
+        id: row.id,
+        tanggal: row.tanggal,
+        sesi: row.sesi,
+        lokasi: row.lokasi_tugas || row.lokasi || '',
+        nama: row.nama || '',
+        nip: row.nip || '',
+        organisasi: row.organisasi || 'Temporer / Kerja Bakti',
+        bidang: row.bidang || row.keterangan || '',
+        keterangan: row.keterangan || '',
+        oleh_pj: row.oleh_pj || '',
+        _sumber: 'temporer_pj'
+    };
+}
+
+async function ambilTemporerPjPeriode(periode) {
+    if (typeof callSupabaseRpc !== 'function') return [];
+    try {
+        const res = await callSupabaseRpc('admin_riwayat_pj_temporer', {
+            p_dari: periode.dari,
+            p_sampai: periode.sampai,
+            p_lokasi: document.getElementById('filterLokasi')?.value || null,
+            p_sesi: null
+        });
+        const rows = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
+        return rows.map(normalisasiTemporerPj);
+    } catch (err) {
+        console.warn('Gagal memuat temporer PJ:', err);
+        showToast('Riwayat temporer PJ belum bisa dimuat: ' + (err.message || 'error'), 'error');
+        return [];
+    }
+}
+
+async function muatRiwayatGabungan(periode) {
+    const sumber = sumberRiwayatDipilih();
+    const jobs = [];
+    if (sumber === 'log' || sumber === 'semua') jobs.push(ambilLogPeriodeRiwayat(periode).then(rows => (rows || []).map(r => ({...r, _sumber: 'log'}))));
+    else jobs.push(Promise.resolve([]));
+    if (sumber === 'temporer_pj' || sumber === 'semua') jobs.push(ambilTemporerPjPeriode(periode));
+    else jobs.push(Promise.resolve([]));
+    const [logRows, temporerRows] = await Promise.all(jobs);
+    return [...logRows, ...temporerRows];
+}
+
 async function terapkanFilterRiwayat() {
     const periode = periodeRiwayatDariFilter();
     const token = ++riwayatPermintaanTerakhir;
@@ -403,7 +456,7 @@ async function terapkanFilterRiwayat() {
 
     try {
         const [rows] = await Promise.all([
-            ambilLogPeriodeRiwayat(periode),
+            muatRiwayatGabungan(periode),
             muatMasterRiwayat().catch(() => null)
         ]);
         if (token !== riwayatPermintaanTerakhir) return;
@@ -429,7 +482,7 @@ async function loadRiwayatData() {
 
     try {
         const [rows] = await Promise.all([
-            ambilLogPeriodeRiwayat(periode),
+            muatRiwayatGabungan(periode),
             muatMasterRiwayat().catch(() => null)
         ]);
         riwayatData = rows;
@@ -460,6 +513,8 @@ function resetFilter() {
     if (limit) limit.value = '50';
     const filterYatim = document.getElementById('filterYatim');
     if (filterYatim) filterYatim.checked = false;
+    const filterSumber = document.getElementById('filterSumber');
+    if (filterSumber) filterSumber.value = 'log';
     activeExcelFilters = {};
     activeSortColumn = null;
     activeSortDirection = 'asc';
@@ -638,7 +693,8 @@ function renderTabelRiwayat(data, tampilkanSemua = false) {
         const orgAttr = escapeAttribute(r.organisasi);
         const nipAttr = escapeAttribute(r.nip || '');
         const namaAttr = escapeAttribute(r.nama || '');
-        const belumTerhubung = !riwayatMasterNips.has(String(r.nip || ''));
+        const isTemporerPj = r._sumber === 'temporer_pj';
+        const belumTerhubung = !isTemporerPj && !riwayatMasterNips.has(String(r.nip || ''));
         const tanggalTampil = escapeHTML(r.tanggal);
         const sesiTampil = escapeHTML(sesiNormal);
         const namaTampil = escapeHTML(r.nama);
@@ -648,23 +704,27 @@ function renderTabelRiwayat(data, tampilkanSemua = false) {
         html += `
             <tr class="${belumTerhubung ? 'bg-rose-50/70 dark:bg-rose-500/5' : ''} hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
                 <td class="admin-only no-print px-4 py-3 text-center bg-slate-50 dark:bg-slate-800/50 border-r border-slate-100 dark:border-slate-700/50">
-                    <input type="checkbox" class="log-checkbox w-4 h-4 accent-primary cursor-pointer" value="${idAttr}" onchange="toggleBulkActionBanner()">
+                    ${isTemporerPj
+                        ? '<span class="text-[10px] font-bold text-amber-500" title="Data temporer PJ dikelola dari halaman PJ">PJ</span>'
+                        : '<input type="checkbox" class="log-checkbox w-4 h-4 accent-primary cursor-pointer" value="' + idAttr + '" onchange="toggleBulkActionBanner()">'}
                 </td>
                 <td class="px-4 py-3 text-center font-bold text-slate-400 bg-slate-50 dark:bg-slate-800/50 border-r border-slate-100 dark:border-slate-700/50">${noUrut}</td>
                 <td class="px-4 py-3 text-xs text-slate-500 font-mono">${tanggalTampil}</td>
-                <td class="px-4 py-3 font-bold text-slate-800 dark:text-slate-100">${namaTampil}${belumTerhubung ? '<span class="ml-2 px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[9px] font-black">BELUM TERHUBUNG</span>' : ''}</td>
+                <td class="px-4 py-3 font-bold text-slate-800 dark:text-slate-100">${namaTampil}${belumTerhubung ? '<span class="ml-2 px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[9px] font-black">BELUM TERHUBUNG</span>' : ''}${isTemporerPj ? '<span class="ml-2 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[9px] font-black">TEMPORER PJ</span>' : ''}</td>
                 <td class="px-4 py-3 font-bold ${(r.sesi === 'Pagi' || r.sesi === 'Siang') ? 'text-orange-500' : 'text-indigo-600'}">${sesiTampil}</td>
                 <td class="px-4 py-3 text-slate-600 dark:text-slate-300 text-xs">${lokasiTampil}</td>
                 <td class="px-4 py-3 text-slate-600 dark:text-slate-300 text-xs font-semibold">${orgTampil}</td>
                 <td class="admin-only no-print px-4 py-3 text-center">
-                    <div class="flex items-center justify-center gap-2">
+                    ${isTemporerPj
+                        ? '<span class="text-[10px] text-slate-400 font-semibold">Kelola di PJ</span>'
+                        : `<div class="flex items-center justify-center gap-2">
                         <button onclick="bukaModalEditLogDariTombol(this)" data-id="${idAttr}" data-nip="${nipAttr}" data-nama="${namaAttr}" data-tanggal="${tanggalAttr}" data-sesi="${sesiAttr}" data-lokasi="${lokasiAttr}" data-org="${orgAttr}" class="bg-blue-100 text-blue-700 hover:bg-blue-200 text-xs font-bold p-2 rounded-lg transition-colors shadow-sm" title="Edit atau hubungkan personel">
                             <i class="fa-solid fa-pen-to-square"></i>
                         </button>
                         <button onclick="deleteSingleLogDariTombol(this)" data-id="${idAttr}" class="bg-red-100 text-red-700 hover:bg-red-200 text-xs font-bold p-2 rounded-lg transition-colors shadow-sm" title="Hapus">
                             <i class="fa-solid fa-trash"></i>
                         </button>
-                    </div>
+                    </div>`}
                 </td>
             </tr>
         `;

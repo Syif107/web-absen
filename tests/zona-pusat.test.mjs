@@ -57,11 +57,11 @@ test('fase27 dan fase28 mengganti v4 dengan drop lebih dulu', () => {
     }
 });
 
-test('artefak rilis fase26-29 tersedia', () => {
-    assert.match(read('deploy/scripts/rilis-fase26-29.sh'), /--jalankan/);
-    assert.match(read('deploy/scripts/rilis-fase26-29.sh'), /verifikasi-rilis-fase26-29\.sql/);
-    assert.match(read('deploy/scripts/verifikasi-rilis-fase26-29.sql'), /zona_pusat_otonom/);
-    assert.match(read('deploy/RILIS-FASE26-29.md'), /Rollback/);
+test('artefak rilis fase26-30 tersedia', () => {
+    assert.match(read('deploy/scripts/rilis-fase26-30.sh'), /--jalankan/);
+    assert.match(read('deploy/scripts/rilis-fase26-30.sh'), /verifikasi-rilis-fase26-30\.sql/);
+    assert.match(read('deploy/scripts/verifikasi-rilis-fase26-30.sql'), /zona_pusat_otonom/);
+    assert.match(read('deploy/RILIS-FASE26-30.md'), /Rollback/);
 });
 
 test('fase29 menjaga zona pusat dari resolver wilayah otomatis', () => {

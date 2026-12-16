@@ -13,6 +13,24 @@
         'Gapura Syukur'
     ]);
 
+    const LOKASI_PROYEK_UTAMA = Object.freeze([
+        'Monumen Semboyan Sang Mursyid',
+        "Kanal Ta'at",
+        'Perpustakaan Tashawwuf',
+        "Masjid Raya Fatchan Mubiina Chaddun 'Adhiim",
+        'Gapura Syukur'
+    ]);
+    const LOKASI_PROYEK_LAINNYA = Object.freeze([
+        'Kerja Bakti',
+        'Pembesian',
+        'Paving',
+        'Maqom Bapak Wali Talqin',
+        'Muat Genteng',
+        'Gudang Keramik'
+    ]);
+    const LOKASI_PROYEK_LAINNYA_NILAI = 'Lainnya';
+    const LOKASI_PROYEK_LAINNYA_LABEL = 'Lainnya... (Ketik Manual)';
+
     const SESI = Object.freeze(['Pagi', 'Malam']);
     const ZONA = Object.freeze({
         zona_1: Object.freeze({ label: 'Zona 1 — Jawa Timur & Bali', wilayah: 'Jawa Timur, Bali' }),
@@ -41,7 +59,7 @@
     const UKURAN_BAWAHAN = Object.freeze(['20', '22', '24', '26', '28', '30', '32', '34', '36', '38', '40', 'Khusus']);
 
     function normalisasiKunci(value) {
-        return String(value || '').trim().replace(/\s+/g, ' ').toUpperCase();
+        return String(value || '').trim().replace(/s+/g, ' ').toUpperCase();
     }
 
     function normalisasiSesi(value) {
@@ -72,13 +90,13 @@
         });
 
         function peringkatAtasan(value) {
-            const key = normalisasiKunci(value).replace(/\s+/g, '');
+            const key = normalisasiKunci(value).replace(/s+/g, '');
             if (key === 'XS') return 10;
             if (key === 'S') return 20;
             if (key === 'M') return 30;
             if (key === 'L') return 40;
             if (/^X+L$/.test(key)) return 40 + ((key.length - 1) * 10);
-            const angkaXL = key.match(/^(\d+)XL$/);
+            const angkaXL = key.match(/^(d+)XL$/);
             if (angkaXL) return 40 + (Number(angkaXL[1]) * 10);
             return 500;
         }
@@ -90,8 +108,8 @@
             if (keyB === 'KHUSUS') return -1;
 
             if (jenis === 'bawahan') {
-                const angkaA = /^\d+(?:[.,]\d+)?$/.test(keyA) ? Number(keyA.replace(',', '.')) : null;
-                const angkaB = /^\d+(?:[.,]\d+)?$/.test(keyB) ? Number(keyB.replace(',', '.')) : null;
+                const angkaA = /^d+(?:[.,]d+)?$/.test(keyA) ? Number(keyA.replace(',', '.')) : null;
+                const angkaB = /^d+(?:[.,]d+)?$/.test(keyB) ? Number(keyB.replace(',', '.')) : null;
                 if (angkaA !== null && angkaB !== null && angkaA !== angkaB) return angkaA - angkaB;
                 if (angkaA !== null && angkaB === null) return -1;
                 if (angkaA === null && angkaB !== null) return 1;
@@ -107,6 +125,10 @@
 
     global.RelawanDomain = Object.freeze({
         PROYEK_KHUSUS,
+        LOKASI_PROYEK_UTAMA,
+        LOKASI_PROYEK_LAINNYA,
+        LOKASI_PROYEK_LAINNYA_NILAI,
+        LOKASI_PROYEK_LAINNYA_LABEL,
         SESI,
         ZONA,
         STATUS_SERAGAM,

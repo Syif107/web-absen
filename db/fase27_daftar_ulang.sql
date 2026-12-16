@@ -7,7 +7,7 @@
 --
 -- KEPUTUSAN PEMILIK PROYEK:
 --   - Import tidak mengisi tgl_mulai_tugas / lokasi_tugas. Data masuk dulu
---     dengan status_relawan = 'temporer' dan status_pendaftaran = 'daftar_ulang'.
+--     dengan status_relawan = 'tetap' dan status_pendaftaran = 'daftar_ulang'.
 --     Penugasan massal menyusul sebagai tahap terpisah.
 --   - KTA dan KTM memakai SATU kolom no_kta (pembedanya ada pada pola nomor).
 --   - Foto diunduh ke server oleh layanan /foto; yang disimpan di sini foto_path.
@@ -113,6 +113,7 @@ BEGIN
                 no_hp             = nullif(btrim(coalesce(v_row->>'no_hp', '')), ''),
                 keterampilan      = nullif(btrim(coalesce(v_row->>'keterampilan', '')), ''),
                 status_pendaftaran = 'daftar_ulang',
+                status_relawan = 'tetap',
                 kategori_tugas    = CASE WHEN kategori_tugas IS NULL THEN 'google_form' ELSE kategori_tugas END,
                 foto_url          = nullif(btrim(coalesce(v_row->>'foto_url', '')), ''),
                 foto_path         = nullif(btrim(coalesce(v_row->>'foto_path', '')), '')
@@ -133,7 +134,7 @@ BEGIN
                      WHEN v_zona IS NOT NULL THEN 'luar_jombang'
                      ELSE 'belum_dilengkapi' END,
                 v_zona, 'reguler',
-                'temporer', 'daftar_ulang', 'google_form',
+                'tetap', 'daftar_ulang', 'google_form',
                 v_no_kta,
                 nullif(btrim(coalesce(v_row->>'alamat', '')), ''),
                 nullif(btrim(coalesce(v_row->>'no_hp', '')), ''),

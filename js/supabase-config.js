@@ -42,15 +42,33 @@ function hapusTokenRelawan() {
  * Melempar Error bila kredensial salah.
  */
 async function supabaseLogin(email, password) {
-    const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
-        method: 'POST',
-        headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email, password: password })
-    });
-    const data = await response.json();
+    let response;
+    try {
+        response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+            method: 'POST',
+            headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: email, password: password })
+        });
+    } catch (e) {
+        const err = new Error('Tidak dapat terhubung ke server.');
+        err.code = 'NETWORK';
+        throw err;
+    }
+
+    let data = {};
+    try {
+        data = await response.json();
+    } catch (e) {
+        // Balasan bukan JSON (mis. halaman error Cloudflare 5xx).
+        const err = new Error(`Server tidak dapat dihubungi (HTTP ${response.status}).`);
+        err.code = 'SERVER';
+        throw err;
+    }
 
     if (!response.ok) {
-        throw new Error(data.error_description || data.error || "Login Gagal");
+        const err = new Error(data.error_description || data.error || "Login Gagal");
+        err.code = response.status >= 500 ? 'SERVER' : 'AUTH';
+        throw err;
     }
 
     simpanTokenRelawan(data.access_token);
@@ -176,7 +194,7 @@ async function callSupabaseRpc(namaFungsi, params = {}) {
 // tetap dapat dipakai, tetapi simpan relawan baru + absensi dan import CSV
 // belum atomik.
 // ==============================================
-const FASE5_ENABLED = true;
+const FASE5_ENABLED = false;
 
 // Fase 14 menyatukan sumber laporan, kalender, ranking, dan seragam ke data
 // operasional kanonik tanpa menghapus arsip mentah.

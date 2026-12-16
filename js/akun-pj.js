@@ -25,6 +25,61 @@ function apToast(pesan, jenis) {
     }
 }
 
+function isiDropdownLokasiAkunPj() {
+    const sel = document.getElementById('lokasiNamaSelect');
+    if (!sel) return;
+    const D = window.RelawanDomain;
+    sel.innerHTML = '';
+    if (D && D.LOKASI_PROYEK_UTAMA) {
+        (D.LOKASI_PROYEK_UTAMA || []).forEach(nama => {
+            const o = document.createElement('option');
+            o.value = nama; o.textContent = nama; sel.appendChild(o);
+        });
+        if (D.LOKASI_PROYEK_LAINNYA && D.LOKASI_PROYEK_LAINNYA.length) {
+            const g = document.createElement('optgroup');
+            g.label = 'Proyek Lainnya';
+            D.LOKASI_PROYEK_LAINNYA.forEach(nama => {
+                const o = document.createElement('option');
+                o.value = nama; o.textContent = nama; g.appendChild(o);
+            });
+            sel.appendChild(g);
+        }
+        const oLain = document.createElement('option');
+        oLain.value = D.LOKASI_PROYEK_LAINNYA_NILAI || 'Lainnya';
+        oLain.textContent = D.LOKASI_PROYEK_LAINNYA_LABEL || 'Lainnya... (Ketik Manual)';
+        sel.appendChild(oLain);
+    } else {
+        // Fallback if domain not loaded
+        const fallback = ['Monumen Semboyan Sang Mursyid', "Kanal Ta'at", 'Perpustakaan Tashawwuf', "Masjid Raya Fatchan Mubiina Chaddun 'Adhiim", 'Gapura Syukur', 'Kerja Bakti', 'Pembesian', 'Paving', 'Maqom Bapak Wali Talqin', 'Muat Genteng', 'Gudang Keramik', 'Lainnya'];
+        fallback.forEach(v => {
+            const o = document.createElement('option');
+            o.value = v === 'Lainnya' ? 'Lainnya' : v;
+            o.textContent = v === 'Lainnya' ? 'Lainnya... (Ketik Manual)' : v;
+            sel.appendChild(o);
+        });
+    }
+}
+
+function toggleCustomLokasiNama() {
+    const sel = document.getElementById('lokasiNamaSelect');
+    const custom = document.getElementById('lokasiNamaCustom');
+    if (!sel || !custom) return;
+    const isCustom = sel.value === (window.RelawanDomain?.LOKASI_PROYEK_LAINNYA_NILAI || 'Lainnya');
+    custom.classList.toggle('hidden', !isCustom);
+    if (isCustom) custom.focus();
+}
+
+function ambilNamaLokasiDariForm() {
+    const sel = document.getElementById('lokasiNamaSelect');
+    const custom = document.getElementById('lokasiNamaCustom');
+    if (!sel) return '';
+    if (sel.value === (window.RelawanDomain?.LOKASI_PROYEK_LAINNYA_NILAI || 'Lainnya')) {
+        return (custom?.value || '').trim();
+    }
+    return (sel.value || '').trim();
+}
+
+
 // ---------- Muat daftar ----------
 async function muatLokasiPj() {
     const res = await callSupabaseRpc('admin_daftar_lokasi', {});
@@ -62,7 +117,8 @@ function renderTabelLokasi() {
             </td>
             <td class="px-4 py-3 text-right whitespace-nowrap">
                 <button onclick="ubahLokasiPj('${apEscape(r.id)}')" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline mr-2">Ubah</button>
-                <button onclick="hapusLokasiPj('${apEscape(r.id)}')" class="text-xs font-bold text-red-600 dark:text-red-400 hover:underline mr-2">Hapus</button>
+                <button onclick="hapusLokasiPj('${apEscape(r.id)}')" class="text-xs font-bold text-red-600 dark:text-red-400 hover:underline mr-2">Nonaktifkan</button>
+                <button data-pj-hapus-id="${apEscape(r.id)}" data-pj-hapus-nama="${apEscape(r.nama)}" onclick="hapusPermanenLokasiPj(this)" class="text-xs font-bold text-red-700 dark:text-red-300 hover:underline mr-2">Hapus Permanen</button>
                 <button onclick="salinTautanPj('${apEscape(r.nama)}')" class="text-xs font-bold text-slate-600 dark:text-slate-300 hover:underline">Salin tautan</button>
             </td>
         </tr>
@@ -74,13 +130,19 @@ function resetFormLokasi() {
     stateAkunPj.editId = null;
     $ap('judulFormLokasi').textContent = 'Tambah lokasi proyek';
     $ap('btnBatalEdit').classList.add('hidden');
-    $ap('formLokasi').reset();
+    if (typeof isiDropdownLokasiAkunPj === 'function') isiDropdownLokasiAkunPj();
+    const sel = document.getElementById('lokasiNamaSelect');
+    if (sel && sel.options.length) sel.selectedIndex = 0;
+    const custom = document.getElementById('lokasiNamaCustom');
+    if (custom) { custom.value = ''; custom.classList.add('hidden'); }
+    $ap('lokasiPj').value = '';
     $ap('lokasiAktif').value = '1';
+    $ap('lokasiKode').value = '';
+    $ap('lokasiKode').placeholder = 'minimal 6 karakter';
     $ap('jamPagiMulai').value = '08:00';
     $ap('jamPagiSelesai').value = '16:00';
     $ap('jamMalamMulai').value = '19:00';
     $ap('jamMalamSelesai').value = '00:00';
-    $ap('lokasiKode').placeholder = 'minimal 6 karakter';
     $ap('petunjukKode').textContent = 'Wajib untuk lokasi baru. Saat mengubah, kosongkan bila kode tidak diganti.';
 }
 
@@ -90,7 +152,22 @@ function ubahLokasiPj(id) {
     stateAkunPj.editId = row.id;
     $ap('judulFormLokasi').textContent = `Ubah lokasi: ${row.nama}`;
     $ap('btnBatalEdit').classList.remove('hidden');
-    $ap('lokasiNama').value = row.nama || '';
+    if (typeof isiDropdownLokasiAkunPj === 'function') isiDropdownLokasiAkunPj();
+    const sel = document.getElementById('lokasiNamaSelect');
+    const custom = document.getElementById('lokasiNamaCustom');
+    const namaRow = row.nama || '';
+    let found = false;
+    if (sel) {
+        for (let i = 0; i < sel.options.length; i++) {
+            if (sel.options[i].value === namaRow) { sel.selectedIndex = i; found = true; break; }
+        }
+    }
+    if (found) {
+        if (custom) { custom.value = ''; custom.classList.add('hidden'); }
+    } else {
+        if (sel && sel.options.length) sel.value = (window.RelawanDomain?.LOKASI_PROYEK_LAINNYA_NILAI || 'Lainnya');
+        if (custom) { custom.value = namaRow; custom.classList.remove('hidden'); }
+    }
     $ap('lokasiPj').value = row.pj_nama || '';
     $ap('lokasiKode').value = '';
     $ap('lokasiKode').placeholder = 'kosongkan bila tidak diganti';
@@ -128,6 +205,21 @@ async function hapusLokasiPj(id) {
     await muatLokasiPj();
 }
 
+async function hapusPermanenLokasiPj(btn) {
+    const id = btn.dataset.pjHapusId;
+    const nama = btn.dataset.pjHapusNama;
+    if (!confirm(`Yakin menghapus permanen lokasi "${nama}"? Semua data terkait (kode akses) akan hilang dan tidak dapat dikembalikan.`)) return;
+    const simpan = await callSupabaseRpc('admin_hapus_lokasi', {
+        p_id: id
+    });
+    if (simpan.status !== 'success') {
+        return apToast(simpan.message || 'Gagal menghapus lokasi permanen', 'error');
+    }
+    apToast(`Lokasi ${nama} telah dihapus permanen`, 'sukses');
+    resetFormLokasi();
+    await muatLokasiPj();
+}
+
 function acakKode() {
     const alfabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let kode = '';
@@ -141,7 +233,7 @@ function acakKode() {
 
 async function simpanLokasi(event) {
     event.preventDefault();
-    const nama = $ap('lokasiNama').value.trim();
+    const nama = (typeof ambilNamaLokasiDariForm === 'function') ? ambilNamaLokasiDariForm() : '';
     const pjNama = $ap('lokasiPj').value.trim();
     const kode = $ap('lokasiKode').value.trim();
     const aktif = $ap('lokasiAktif').value === '1';
@@ -308,3 +400,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     await muatLokasiPj();
     await muatZonaKode();
 });
+
+document.addEventListener("DOMContentLoaded", function() {
+    if (typeof isiDropdownLokasiAkunPj === "function") isiDropdownLokasiAkunPj();
+});
+
+if (document.readyState !== "loading") { try { isiDropdownLokasiAkunPj(); } catch(e){} }

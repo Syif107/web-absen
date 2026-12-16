@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daftar Absensi Relawan Sektor - RelawanSync V2</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#4F46E5">
+    <link rel="apple-touch-icon" href="assets/icon.png">
+    <link rel="icon" type="image/png" href="assets/favicon.png">
+    <link rel="stylesheet" href="css/tailwind.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/theme.js"></script>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-sans antialiased flex h-[100dvh] overflow-hidden">
+
+    <div id="mobileOverlay" class="fixed inset-0 bg-slate-900/60 z-40 hidden md:hidden transition-opacity backdrop-blur-sm" onclick="toggleSidebar()"></div>
+
+    <aside id="sidebar" class="w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-700/50 fixed md:relative inset-y-0 left-0 transform -translate-x-full md:translate-x-0 z-50 flex flex-col shadow-xl md:shadow-sm shrink-0 transition-all duration-300">
+        <div class="h-16 flex items-center px-6 border-b border-slate-100 dark:border-slate-700/50 justify-between">
+            <div class="flex items-center gap-2 text-primary font-bold text-xl tracking-tight whitespace-nowrap">
+                <i class="fa-solid fa-fingerprint nav-icon"></i><span class="sidebar-text">RelawanSync V2</span>
+            </div>
+            <button onclick="toggleSidebar()" class="md:hidden text-slate-400 hover:text-red-500 text-xl"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <nav class="flex-1 px-4 py-6 space-y-2 overflow-y-auto custom-scroll">
+            <a href="index.html" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl font-medium transition-colors text-left">
+                <i class="fa-solid fa-chart-pie w-6 text-center nav-icon"></i><span class="sidebar-text">Executive Dashboard</span>
+            </a>
+            <a href="input.html" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl font-medium transition-colors text-left">
+                <i class="fa-solid fa-users-viewfinder w-6 text-center nav-icon"></i><span class="sidebar-text">Absen Relawan Temporer</span>
+            </a>
+            <a href="absen-tetap.html" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl font-medium transition-colors text-left">
+                <i class="fa-solid fa-user-clock w-6 text-center nav-icon"></i><span class="sidebar-text">Absensi Relawan Tetap</span>
+            </a>
+            <a href="absen-sektor.html" class="nav-btn w-full flex items-center gap-3 px-4 py-3 bg-indigo-50 dark:bg-indigo-500/10 text-primary rounded-xl font-medium transition-colors text-left">
+                <i class="fa-solid fa-users-gear w-6 text-center nav-icon"></i><span class="sidebar-text">Daftar Seluruh Relawan</span>
+            </a>
+            <a href="riwayat.html" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl font-medium transition-colors text-left">
+                <i class="fa-solid fa-clipboard-list w-6 text-center nav-icon"></i><span class="sidebar-text">Riwayat Absen</span>
+            </a>
+            <a href="kalender.html" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl font-medium transition-colors text-left">
+                <i class="fa-solid fa-calendar-days w-6 text-center nav-icon"></i><span class="sidebar-text">Kalender Absen</span>
+            </a>
+            <a href="master.html" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl font-medium transition-colors text-left">
+                <i class="fa-solid fa-database w-6 text-center nav-icon"></i><span class="sidebar-text">Master Data</span>
+            </a>
+            <a href="panduan.html" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl font-medium transition-colors text-left">
+                <i class="fa-solid fa-book-open w-6 text-center nav-icon"></i><span class="sidebar-text">Panduan</span>
+            </a>
+        </nav>
+        <div class="p-4 bg-slate-50 dark:bg-slate-800/50 m-2 rounded-xl border border-slate-100 dark:border-slate-700/50 flex flex-col gap-2">
+            <button onclick="toggleDarkMode()" class="w-full flex items-center justify-center gap-2 text-slate-600 dark:text-slate-300 font-bold text-sm hover:bg-slate-200 dark:hover:bg-slate-700 py-2 rounded-lg transition-colors border border-slate-200 dark:border-slate-600 shadow-sm">
+                <i class="fa-solid fa-circle-half-stroke"></i><span class="sidebar-text" id="darkModeLabel">Mode Gelap</span>
+            </button>
+            <button onclick="backupEverything()" class="w-full flex items-center justify-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold text-sm hover:bg-indigo-50 dark:hover:bg-indigo-500/10 py-2 rounded-lg transition-colors border border-indigo-100 dark:border-indigo-500/20 shadow-sm">
+                <i class="fa-solid fa-cloud-arrow-down"></i><span class="sidebar-text">Backup Data</span>
+            </button>
+            <button onclick="logoutSystem()" class="w-full flex items-center justify-center gap-2 text-red-600 dark:text-red-400 font-bold text-sm hover:bg-red-50 dark:hover:bg-red-500/10 py-2 rounded-lg transition-colors">
+                <i class="fa-solid fa-power-off"></i><span class="sidebar-text">Keluar (Lock)</span>
+            </button>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col h-[100dvh] overflow-hidden relative bg-slate-100/50 dark:bg-slate-900">
+        <div class="bg-indigo-900/5 dark:bg-indigo-500/5 border-b border-indigo-100/60 dark:border-indigo-500/10 py-1 px-4 text-center shrink-0">
+            <span class="text-[9px] font-black text-indigo-700 dark:text-indigo-400 tracking-[0.25em] uppercase">Atas Berkat Rochmat Alloh Yang Maha Kuasa</span>
+        </div>
+        <header class="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700/50 flex items-center justify-between px-4 lg:px-6 shadow-sm shrink-0 z-10">
+            <div class="flex items-center gap-4">
+                <button id="btnToggleSidebar" onclick="toggleSidebar()" class="text-slate-500 dark:text-slate-400 hover:text-primary hover:bg-slate-100 dark:hover:bg-slate-800 w-10 h-10 rounded-lg transition-colors flex items-center justify-center">
+                    <i class="fa-solid fa-bars text-lg"></i>
+                </button>
+                <div>
+                    <h1 class="text-lg font-extrabold text-slate-800 dark:text-slate-100 hidden sm:block leading-none mt-1">Daftar Seluruh Relawan Sektor</h1>
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider hidden sm:block" id="headerDateText">Sektor Aktif: SEMUA SEKTOR</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <div class="relative">
+                    <input type="date" id="filterTanggalSektor" onchange="muatDataSektor()" class="data-control bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all w-40">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11h18M3 7h17M3 3h15"/></svg>
+                </div>
+                <div class="relative w-64">
+                    <input type="text" id="cariRelawanSektor" onkeyup="filterSektor()" placeholder="Cari nama, NIP, jabatan, sektor..." class="data-control bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-3 py-2 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all w-full">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 21l-5-5m0-5l-5 5M13 2l1.5 1.5M2 13l1.5 1.5M14.5 14.5l1.5 1.5"/></svg>
+                </div>
+            </div>
+        </header>
+
+        <div class="flex-1 overflow-y-auto p-4 lg:p-6 custom-scroll relative">
+            <div class="max-w-[1600px] mx-auto space-y-6">
+
+                <!-- FILTER BAR -->
+                <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700/50 pb-2 px-4 fade-in">
+                    <div class="grid grid-cols-1 md:grid-cols-6 gap-4 items-center">
+                        <div class="col-span-2 md:col-span-1">
+                            <select id="filterSektor" onchange="muatDataSektor()" class="data-control bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-3 py-2 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all w-full">
+                                <option value="">Semua Sektor</option>
+                                <option value="zona_1">Zona 1</option>
+                                <option value="zona_2">Zona 2</option>
+                                <option value="zona_3">Zona 3</option>
+                                <option value="zona_4">Zona 4</option>
+                                <option value="zona_5">Zona 5</option>
+                                <option value="zona_pusat_otonom">Zona Pusat Otonom</option>
+                            </select>
+                        </div>
+                        <div class="col-span-2 md:col-span-1">
+                            <select id="filterStatusSektor" onchange="muatDataSektor()" class="data-control bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-3 py-2 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all w-full">
+                                <option value="">Semua Status</option>
+                                <option value="belum">Belum Absen</option>
+                                <option value="pagi">Masuk Pagi</option>
+                                <option value="malam">Masuk Malam</option>
+                                <option value="lengkap">Lengkap</option>
+                            </select>
+                        </div>
+                        <div class="col-span-2 md:col-span-1 text-right">
+                            <span class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">Jumlah:</span>
+                            <span id="jumlahTotalSektor" class="text-2xl font-bold text-primary dark:text-primary-400">0</span> relawan
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TABS KATEGORI -->
+                <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700/50 overflow-hidden fade-in">
+                    <div class="flex border-b border-slate-200 dark:border-slate-700/50">
+                        <button id="tabBelumSektor" class="tab-btn w-1/4 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-sm font-medium transition-colors py-3 px-2 border-b-2 border-indigo-500 dark:border-indigo-500/10 select-none" data-tab="belum">Belum Ada Absen <span id="badgeBelumSektor">0</span></button>
+                        <button id="tabPagiSektor" class="tab-btn w-1/4 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-sm font-medium transition-colors py-3 px-2 border-b-2 border-emerald-500 dark:border-emerald-500/10 select-none" data-tab="pagi">Relawan Masuk Pagi <span id="badgePagiSektor">0</span></button>
+                        <button id="tabMalamSektor" class="tab-btn w-1/4 bg-violet-50 dark:bg-violet-500/10 text-violet-600 dark:text-violet-400 text-sm font-medium transition-colors py-3 px-2 border-b-2 border-violet-500 dark:border-violet-500/10 select-none" data-tab="malam">Relawan Masuk Malam <span id="badgeMalamSektor">0</span></button>
+                        <button id="tabLengkapSektor" class="tab-btn w-1/4 bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 text-sm font-medium transition-colors py-3 px-2 border-b-2 border-amber-500 dark:border-amber-500/10 select-none" data-tab="lengkap">Lengkap <span id="badgeLengkapSektor">0</span></button>
+                    </div>
+                </div>
+
+                <!-- CARDS GRID -->
+                <div id="gridSektor" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 fade-in">
+                    <!-- Diisi oleh JavaScript -->
+                </div>
+
+            </div>
+        </div>
+
+        <div id="toastContainer" class="fixed top-20 right-6 z-50 flex flex-col gap-3 pointer-events-none"></div>
+    </main>
+
+    <nav class="mobile-bottom-nav no-print">
+        <a href="index.html" class="mobile-nav-item"><i class="fa-solid fa-chart-pie"></i><span>Dashboard</span></a>
+        <a href="input.html" class="mobile-nav-item"><i class="fa-solid fa-users-viewfinder"></i><span>Input</span></a>
+        <a href="absen-tetap.html" class="mobile-nav-item"><i class="fa-solid fa-user-clock"></i><span>Absen Tetap</span></a>
+        <a href="absen-sektor.html" class="mobile-nav-item active"><i class="fa-solid fa-users-gear"></i><span>Daftar Seluruh</span></a>
+        <a href="riwayat.html" class="mobile-nav-item"><i class="fa-solid fa-clipboard-list"></i><span>Riwayat</span></a>
+        <a href="kalender.html" class="mobile-nav-item"><i class="fa-solid fa-calendar-days"></i><span>Kalender</span></a>
+        <a href="master.html" class="mobile-nav-item"><i class="fa-solid fa-database"></i><span>Master</span></a>
+        <a href="panduan.html" class="mobile-nav-item"><i class="fa-solid fa-book-open"></i><span>Panduan</span></a>
+    </nav>
+
+    <script src="js/supabase-config.js?v=41"></script>
+    <script src="js/domain.js"></script>
+    <script src="js/app.js?v=41"></script>
+    <script src="js/table-core.js"></script>
+    <script src="js/absen-sektor.js"></script>
+</body>
+</html>

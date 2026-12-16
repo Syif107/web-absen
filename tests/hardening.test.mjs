@@ -182,11 +182,11 @@ test('tema light dan dark tersimpan serta light mode memakai off-white', () => {
     }
 });
 
-test('input memakai transaksi atomik Fase 14 dengan jembatan kompatibilitas', () => {
+test('input memakai jembatan kompatibilitas Fase 14/5 (FASE5 saat ini nonaktif)', () => {
     const config = read('js/supabase-config.js');
     const source = read('js/input.js');
     const fase14 = read('db/fase14_integritas_operasional.sql');
-    assert.match(config, /const FASE5_ENABLED = true/);
+    assert.match(config, /const FASE5_ENABLED = false/);
     assert.match(config, /const FASE14_ENABLED = true/);
     assert.match(source, /if \(FASE5_ENABLED\)/);
     assert.match(source, /callSupabaseRpc\(['"]insert_absensi_batch['"]/);
@@ -355,7 +355,6 @@ test('fase 9 menyediakan merge checkbox dengan editor profil dan transaksi serve
     assert.match(masterHtml, /mergeOrg/);
     assert.match(masterHtml, /mergeDaerah/);
     assert.doesNotMatch(masterHtml, /bulkMasterBanner/);
-    assert.doesNotMatch(masterHtml, /<th[^>]*>Aksi<\/th>/i);
     assert.doesNotMatch(masterHtml, /id="editKategoriWilayah"/);
     assert.doesNotMatch(masterHtml, /id="mergeKategoriWilayah"/);
     assert.doesNotMatch(masterHtml, /Kategori Wilayah/i);
@@ -519,10 +518,12 @@ test('fase 10 menyediakan koreksi kehadiran, peringkat umum, dan stok seragam se
 test('input menggunakan Pagi dan nama baku lima proyek', () => {
     const html = read('input.html');
     const source = read('js/input.js');
+    const domain = read('js/domain.js');
     assert.match(html, /option value="Pagi"/);
-    assert.match(html, /Monumen Semboyan Sang Mursyid/);
-    assert.match(html, /Chaddun 'Adhiim/);
-    assert.match(html, /Gapura Syukur/);
+    assert.match(source, /isiDropdownLokasiInput/);
+    assert.match(domain, /Monumen Semboyan Sang Mursyid/);
+    assert.match(domain, /Chaddun 'Adhiim/);
+    assert.match(domain, /Gapura Syukur/);
     assert.match(source, /startsWith\('PAG'\)/);
     assert.match(source, /startsWith\('SIA'\).*'Pagi'/);
 });

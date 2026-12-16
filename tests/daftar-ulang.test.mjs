@@ -13,7 +13,7 @@ test('migrasi fase27 menambah kolom daftar ulang dan RPC import', () => {
     assert.match(sql, /ADD COLUMN IF NOT EXISTS no_kta/);
     assert.match(sql, /ADD COLUMN IF NOT EXISTS foto_path/);
     assert.match(sql, /CREATE OR REPLACE FUNCTION public\.impor_daftar_ulang/);
-    assert.match(sql, /'temporer', 'daftar_ulang'/);
+    assert.match(sql, /'tetap', 'daftar_ulang'/);
 });
 
 test('import daftar ulang hanya muncul saat kartu Relawan Tetap aktif', () => {

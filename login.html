@@ -97,7 +97,12 @@
                 await supabaseLogin(email, password);
                 window.location.href = 'index.html';
             } catch (err) {
-                errorMsg.innerText = "Kredensial tidak valid atau akun tidak ditemukan.";
+                const pesan = err && err.code === 'SERVER'
+                    ? 'Server tidak dapat dihubungi. Coba lagi beberapa saat lagi.'
+                    : err && err.code === 'NETWORK'
+                        ? 'Tidak dapat terhubung ke server. Periksa koneksi internet.'
+                        : 'Kredensial tidak valid atau akun tidak ditemukan.';
+                errorMsg.innerText = pesan;
                 errorMsg.classList.remove('hidden');
                 btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Masuk Ke Sistem';
                 btn.disabled = false;

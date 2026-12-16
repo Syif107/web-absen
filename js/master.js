@@ -1198,9 +1198,9 @@ function bukaModalTambahPersonel() {
     isiOpsiUkuranMaster('editUkuranSeragam', 'atasan', '');
     isiOpsiUkuranMaster('editUkuranBawahan', 'bawahan', '');
     document.getElementById('editKategoriPersonel').value = 'reguler';
-    document.getElementById('editStatusRelawan').value = 'temporer';
+    document.getElementById('editStatusRelawan').value = 'tetap';
     ubahKategoriPersonelEdit();
-    pilihTipeRelawan('temporer');
+    pilihTipeRelawan('tetap');
     document.getElementById('modalEdit').classList.remove('hidden');
     setTimeout(() => document.getElementById('editNama')?.focus(), 50);
 }
@@ -1253,12 +1253,10 @@ async function simpanEditMaster() {
     const identitasBaru = bacaFormIdentitasEdit();
     
     if(!namaBaru) {
-        showToast("Nama personel tidak boleh kosong!", "error");
-        return;
+        namaBaru = `(Tanpa Nama ${Math.floor(1000 + Math.random() * 9000)})`;
     }
     if (statusRelawanBaru === 'tetap' && (!tglMulaiTugasBaru || !lokasiTugasBaru)) {
-        showToast('Relawan Tetap wajib memiliki Tanggal Mulai dan Lokasi Tugas.', 'error');
-        return;
+        showToast('Peringatan: Relawan Tetap sebaiknya memiliki Tanggal Mulai dan Lokasi Tugas. Data tetap akan disimpan, tetapi penugasan belum bisa dibuat.', 'info');
     }
     if (tglMulaiTugasBaru && tglSelesaiTugasBaru && tglSelesaiTugasBaru < tglMulaiTugasBaru) {
         showToast('Tanggal selesai tidak boleh sebelum tanggal mulai.', 'error');
@@ -1718,9 +1716,11 @@ async function pisahkanMerge(batchId) {
 // ZONA IMPORT CSV
 // ==========================================
 let importCSVData = [];
+let editingImportIndex = null;
 
 function bukaModalImportCSV() {
     importCSVData = [];
+    editingImportIndex = null;
     document.getElementById('importStepUpload').classList.remove('hidden');
     document.getElementById('importStepPreview').classList.add('hidden');
     document.getElementById('fileCSV').value = '';
@@ -1732,10 +1732,12 @@ function bukaModalImportCSV() {
 function tutupModalImportCSV() {
     document.getElementById('modalImportCSV').classList.add('hidden');
     importCSVData = [];
+    editingImportIndex = null;
 }
 
 function resetImportCSV() {
     importCSVData = [];
+    editingImportIndex = null;
     document.getElementById('importStepUpload').classList.remove('hidden');
     document.getElementById('importStepPreview').classList.add('hidden');
     document.getElementById('fileCSV').value = '';
@@ -1834,7 +1836,9 @@ function parseCSV(content) {
             organisasi = '';
         }
         
-        if (!nama || nama === '') continue;
+        if (!nama || nama === '') {
+            nama = `(Tanpa Nama ${Math.floor(1000 + Math.random() * 9000)})`;
+        }
         
         nama = rapikanNamaMaster(nama);
         organisasi = rapikanOrganisasiMaster(organisasi);
@@ -1877,19 +1881,79 @@ function renderImportPreview() {
             ? '<span class="bg-amber-100 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[10px] px-2 py-0.5 rounded font-bold">Sudah Ada</span>'
             : '<span class="bg-emerald-100 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-[10px] px-2 py-0.5 rounded font-bold">Baru</span>';
         
-        html += `
-            <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
-                <td class="px-4 py-2 text-center text-slate-400 font-bold">${idx + 1}</td>
-                <td class="px-4 py-2 font-mono text-xs text-slate-500 dark:text-slate-400">${escapeHTML(row.nip)}</td>
-                <td class="px-4 py-2 font-bold text-slate-800 dark:text-slate-100">${escapeHTML(row.nama)}</td>
-                <td class="px-4 py-2 text-slate-600 dark:text-slate-300">${escapeHTML(row.jabatan)}</td>
-                <td class="px-4 py-2 text-slate-600 dark:text-slate-300">${escapeHTML(row.asal_organisasi)}</td>
-                <td class="px-4 py-2 text-center">${statusBadge}</td>
-            </tr>
-        `;
+        const isEditing = editingImportIndex === idx;
+        
+        if (isEditing) {
+            html += `
+                <tr class="bg-blue-50 dark:bg-blue-500/5 border border-blue-200 dark:border-blue-500/20">
+                    <td class="px-4 py-2 text-center text-slate-400 font-bold">${idx + 1}</td>
+                    <td class="px-4 py-2 font-mono text-xs text-slate-500 dark:text-slate-400">
+                        <input type="text" value="${escapeHTML(row.nip || '')}" class="edit-import-input w-full bg-transparent border-none text-xs font-mono text-slate-700 dark:text-slate-300 focus:ring-0 outline-none" data-field="nip" data-idx="${idx}">
+                    </td>
+                    <td class="px-4 py-2 font-bold text-slate-800 dark:text-slate-100">
+                        <input type="text" value="${escapeHTML(row.nama || '')}" class="edit-import-input w-full bg-transparent border-none text-sm font-bold text-slate-800 dark:text-slate-100 focus:ring-0 outline-none" data-field="nama" data-idx="${idx}">
+                    </td>
+                    <td class="px-4 py-2 text-slate-600 dark:text-slate-300">
+                        <input type="text" value="${escapeHTML(row.jabatan || '')}" class="edit-import-input w-full bg-transparent border-none text-sm text-slate-700 dark:text-slate-300 focus:ring-0 outline-none" data-field="jabatan" data-idx="${idx}">
+                    </td>
+                    <td class="px-4 py-2 text-slate-600 dark:text-slate-300">
+                        <input type="text" value="${escapeHTML(row.asal_organisasi || '')}" class="edit-import-input w-full bg-transparent border-none text-sm text-slate-700 dark:text-slate-300 focus:ring-0 outline-none" data-field="asal_organisasi" data-idx="${idx}">
+                    </td>
+                    <td class="px-4 py-2 text-center">${statusBadge}</td>
+                    <td class="px-4 py-2 text-center">
+                        <button onclick="simpanEditBarisImport(${idx})" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-1 rounded font-bold">Simpan</button>
+                        <button onclick="batalEditBarisImport(${idx})" class="text-xs bg-slate-400 hover:bg-slate-500 text-white px-2 py-1 rounded font-bold ml-1">Batal</button>
+                    </td>
+                </tr>
+            `;
+        } else {
+            html += `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
+                    <td class="px-4 py-2 text-center text-slate-400 font-bold">${idx + 1}</td>
+                    <td class="px-4 py-2 font-mono text-xs text-slate-500 dark:text-slate-400">${escapeHTML(row.nip)}</td>
+                    <td class="px-4 py-2 font-bold text-slate-800 dark:text-slate-100">${escapeHTML(row.nama)}</td>
+                    <td class="px-4 py-2 text-slate-600 dark:text-slate-300">${escapeHTML(row.jabatan)}</td>
+                    <td class="px-4 py-2 text-slate-600 dark:text-slate-300">${escapeHTML(row.asal_organisasi)}</td>
+                    <td class="px-4 py-2 text-center">${statusBadge}</td>
+                    <td class="px-4 py-2 text-center">
+                        <button onclick="editBarisImport(${idx})" class="text-xs bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded font-bold">Edit</button>
+                        <button onclick="hapusBarisImport(${idx})" class="text-xs bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded font-bold ml-1">Hapus</button>
+                    </td>
+                </tr>
+            `;
+        }
     });
     
     tbody.innerHTML = html;
+}
+
+function hapusBarisImport(idx) {
+    importCSVData.splice(idx, 1);
+    if (editingImportIndex !== null && editingImportIndex > idx) editingImportIndex--;
+    if (editingImportIndex === idx) editingImportIndex = null;
+    renderImportPreview();
+}
+
+function editBarisImport(idx) {
+    editingImportIndex = idx;
+    renderImportPreview();
+}
+
+function batalEditBarisImport(idx) {
+    editingImportIndex = null;
+    renderImportPreview();
+}
+
+function simpanEditBarisImport(idx) {
+    const row = importCSVData[idx];
+    if (!row) return;
+    const inputs = document.querySelectorAll(`[data-idx="${idx}"].edit-import-input`);
+    inputs.forEach(input => {
+        const field = input.getAttribute('data-field');
+        row[field] = input.value.trim();
+    });
+    editingImportIndex = null;
+    renderImportPreview();
 }
 
 async function submitImportCSV() {
@@ -2119,6 +2183,9 @@ function exportDetailPersonelPdf() {
 // ==========================================
 let duData = [];
 let duDetail = { rows: [], dilewati: [], header: [], peta: {}, adaHeader: false, jumlahKosong: 0 };
+let editingDaftarUlangIndex = null;
+let duPreviewPage = 1;
+const DU_PREVIEW_PAGE_SIZE = 10;
 
 const DU_ALIAS = {
     nama: ['nama', 'name', 'nama_lengkap'],
@@ -2263,11 +2330,17 @@ function bukaModalImportDaftarUlang() {
 
 function tutupModalImportDaftarUlang() {
     document.getElementById('modalImportDaftarUlang').classList.add('hidden');
+    duData = [];
+    duDetail = { rows: [], dilewati: [], header: [], peta: {}, adaHeader: false, jumlahKosong: 0 };
+    editingDaftarUlangIndex = null;
 }
 
 function resetImportDaftarUlang() {
     duData = [];
     duDetail = { rows: [], dilewati: [], header: [], peta: {}, adaHeader: false, jumlahKosong: 0 };
+    editingDaftarUlangIndex = null;
+    duPreviewPage = 1;
+    inisialisasiToggleKolomDaftarUlang();
     const file = document.getElementById('fileDaftarUlang');
     if (file) file.value = '';
     const tempel = document.getElementById('tempelDaftarUlang');
@@ -2463,7 +2536,25 @@ function renderPratinjauDaftarUlang() {
     duRenderDilewati();
     const diBatch = new Set();
     let html = '';
-    duData.forEach((row) => {
+
+    // Urutkan nama A-Z supaya data ganda mudah dikenali
+    duData.sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || ''), 'id', { sensitivity: 'base' }));
+
+    // Pagination preview: 10 baris per halaman
+    const totalRows = duData.length;
+    const totalPages = Math.ceil(totalRows / DU_PREVIEW_PAGE_SIZE);
+    if (duPreviewPage > totalPages) duPreviewPage = totalPages || 1;
+    if (duPreviewPage < 1) duPreviewPage = 1;
+
+    const start = (duPreviewPage - 1) * DU_PREVIEW_PAGE_SIZE;
+    const pageRows = duData.slice(start, start + DU_PREVIEW_PAGE_SIZE);
+
+    // Clear editing jika baris yang diedit tidak ada di halaman ini
+    if (editingDaftarUlangIndex !== null && !pageRows.some(r => r.baris === editingDaftarUlangIndex)) {
+        editingDaftarUlangIndex = null;
+    }
+
+    pageRows.forEach((row) => {
         const kta = String(row.no_kta || '').trim().toUpperCase();
         const sudah = !!kta && (ktaMaster.has(kta) || diBatch.has(kta));
         if (kta) diBatch.add(kta);
@@ -2474,21 +2565,74 @@ function renderPratinjauDaftarUlang() {
             ? '<span class="text-teal-600 dark:text-teal-400" title="' + escapeAttribute(row.foto_url) + '"><i class="fa-solid fa-image"></i></span>'
             : '<span class="text-slate-300">-</span>';
         const zona = duLabelZona(row.zona_asal) || (row.zona_teks ? row.zona_teks + ' (?)' : '-');
-        html += '<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">'
-            + '<td class="px-3 py-2 text-center text-slate-400 font-bold" title="Baris di file">' + row.baris + '</td>'
-            + '<td class="px-3 py-2 font-bold text-slate-800 dark:text-slate-100">' + escapeHTML(row.nama) + '</td>'
-            + '<td class="px-3 py-2 text-slate-600 dark:text-slate-300">' + escapeHTML(row.alamat) + '</td>'
-            + '<td class="px-3 py-2 text-slate-600 dark:text-slate-300">' + escapeHTML(zona) + '</td>'
-            + '<td class="px-3 py-2 text-slate-600 dark:text-slate-300">' + escapeHTML(row.asal_organisasi || '-') + '</td>'
-            + '<td class="px-3 py-2 text-slate-600 dark:text-slate-300">' + escapeHTML(row.no_hp || '-') + '</td>'
-            + '<td class="px-3 py-2 font-mono text-xs text-slate-600 dark:text-slate-300">' + escapeHTML(row.no_kta || '-') + '</td>'
-            + '<td class="px-3 py-2 text-slate-600 dark:text-slate-300">' + escapeHTML(row.keterampilan || '-') + '</td>'
-            + '<td class="px-3 py-2 text-center">' + foto + '</td>'
-            + '<td class="px-3 py-2 text-center">' + duPeringatanBaris(row, analisis) + '</td>'
-            + '<td class="px-3 py-2 text-center">' + status + '</td>'
-            + '</tr>';
+        const isEditing = editingDaftarUlangIndex === row.baris;
+
+        if (isEditing) {
+            html += '<tr class="bg-blue-50 dark:bg-blue-500/5 border border-blue-200 dark:border-blue-500/20">'
+                + '<td data-col="baris" class="px-3 py-2 text-center text-slate-400 font-bold" title="Baris di file">' + row.baris + '</td>'
+                + '<td data-col="nama" class="px-3 py-2 font-bold text-slate-800 dark:text-slate-100">'
+                + '<input type="text" value="' + escapeHTML(row.nama || '') + '" class="edit-du-input w-full bg-transparent border-none text-sm font-bold text-slate-800 dark:text-slate-100 focus:ring-0 outline-none" data-field="nama" data-baris="' + row.baris + '">'
+                + '</td>'
+                + '<td data-col="alamat" class="px-3 py-2 text-slate-600 dark:text-slate-300">'
+                + '<input type="text" value="' + escapeHTML(row.alamat || '') + '" class="edit-du-input w-full bg-transparent border-none text-sm text-slate-700 dark:text-slate-300 focus:ring-0 outline-none" data-field="alamat" data-baris="' + row.baris + '">'
+                + '</td>'
+                + '<td data-col="zona_asal" class="px-3 py-2 text-slate-600 dark:text-slate-300">'
+                + '<input type="text" value="' + escapeHTML(row.zona_asal || '') + '" class="edit-du-input w-full bg-transparent border-none text-sm text-slate-700 dark:text-slate-300 focus:ring-0 outline-none" data-field="zona_asal" data-baris="' + row.baris + '">'
+                + '</td>'
+                + '<td data-col="asal_organisasi" class="px-3 py-2 text-slate-600 dark:text-slate-300">'
+                + '<input type="text" value="' + escapeHTML(row.asal_organisasi || '') + '" class="edit-du-input w-full bg-transparent border-none text-sm text-slate-700 dark:text-slate-300 focus:ring-0 outline-none" data-field="asal_organisasi" data-baris="' + row.baris + '">'
+                + '</td>'
+                + '<td data-col="no_hp" class="px-3 py-2 text-slate-600 dark:text-slate-300">'
+                + '<input type="text" value="' + escapeHTML(row.no_hp || '') + '" class="edit-du-input w-full bg-transparent border-none text-sm text-slate-700 dark:text-slate-300 focus:ring-0 outline-none" data-field="no_hp" data-baris="' + row.baris + '">'
+                + '</td>'
+                + '<td data-col="no_kta" class="px-3 py-2 font-mono text-xs text-slate-600 dark:text-slate-300">'
+                + '<input type="text" value="' + escapeHTML(row.no_kta || '') + '" class="edit-du-input w-full bg-transparent border-none text-xs font-mono text-slate-600 dark:text-slate-300 focus:ring-0 outline-none uppercase" data-field="no_kta" data-baris="' + row.baris + '">'
+                + '</td>'
+                + '<td data-col="keterampilan" class="px-3 py-2 text-slate-600 dark:text-slate-300">'
+                + '<input type="text" value="' + escapeHTML(row.keterampilan || '') + '" class="edit-du-input w-full bg-transparent border-none text-sm text-slate-700 dark:text-slate-300 focus:ring-0 outline-none" data-field="keterampilan" data-baris="' + row.baris + '">'
+                + '</td>'
+                + '<td data-col="foto_url" class="px-3 py-2 text-center">'
+                + '<input type="text" value="' + escapeHTML(row.foto_url || '') + '" class="edit-du-input w-full bg-transparent border-none text-xs text-slate-600 dark:text-slate-300 focus:ring-0 outline-none" data-field="foto_url" data-baris="' + row.baris + '">'
+                + '</td>'
+                + '<td data-col="periksa" class="px-3 py-2 text-center">' + duPeringatanBaris(row, analisis) + '</td>'
+                + '<td data-col="status" class="px-3 py-2 text-center">' + status + '</td>'
+                + '<td data-col="aksi" class="px-3 py-2 text-center">'
+                + '<button onclick="simpanEditBarisDaftarUlang(' + row.baris + ')" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-1 rounded font-bold">Simpan</button>'
+                + '<button onclick="batalEditBarisDaftarUlang(' + row.baris + ')" class="text-xs bg-slate-400 hover:bg-slate-500 text-white px-2 py-1 rounded font-bold ml-1">Batal</button>'
+                + '</td>'
+                + '</tr>';
+        } else {
+            html += '<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">'
+                + '<td data-col="baris" class="px-3 py-2 text-center text-slate-400 font-bold" title="Baris di file">' + row.baris + '</td>'
+                + '<td data-col="nama" class="px-3 py-2 font-bold text-slate-800 dark:text-slate-100">' + escapeHTML(row.nama) + '</td>'
+                + '<td data-col="alamat" class="px-3 py-2 text-slate-600 dark:text-slate-300">' + escapeHTML(row.alamat) + '</td>'
+                + '<td data-col="zona_asal" class="px-3 py-2 text-slate-600 dark:text-slate-300">' + escapeHTML(zona) + '</td>'
+                + '<td data-col="asal_organisasi" class="px-3 py-2 text-slate-600 dark:text-slate-300">' + escapeHTML(row.asal_organisasi || '-') + '</td>'
+                + '<td data-col="no_hp" class="px-3 py-2 text-slate-600 dark:text-slate-300">' + escapeHTML(row.no_hp || '-') + '</td>'
+                + '<td data-col="no_kta" class="px-3 py-2 font-mono text-xs text-slate-600 dark:text-slate-300">' + escapeHTML(row.no_kta || '-') + '</td>'
+                + '<td data-col="keterampilan" class="px-3 py-2 text-slate-600 dark:text-slate-300">' + escapeHTML(row.keterampilan || '-') + '</td>'
+                + '<td data-col="foto_url" class="px-3 py-2 text-center">' + foto + '</td>'
+                + '<td data-col="periksa" class="px-3 py-2 text-center">' + duPeringatanBaris(row, analisis) + '</td>'
+                + '<td data-col="status" class="px-3 py-2 text-center">' + status + '</td>'
+                + '<td data-col="aksi" class="px-3 py-2 text-center">'
+                + '<button onclick="editBarisDaftarUlang(' + row.baris + ')" class="text-xs bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded font-bold">Edit</button>'
+                + '<button onclick="hapusBarisDaftarUlang(' + row.baris + ')" class="text-xs bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded font-bold ml-1">Hapus</button>'
+                + '</td>'
+                + '</tr>';
+        }
     });
     document.getElementById('duPreviewBody').innerHTML = html;
+    terapkanVisibilitasKolomDaftarUlang();
+
+    // Kontrol pagination preview
+    const paginationWrap = document.getElementById('duPaginationWrap');
+    if (paginationWrap) {
+        const from = totalRows === 0 ? 0 : start + 1;
+        const to = Math.min(start + pageRows.length, totalRows);
+        document.getElementById('duPaginationInfo').textContent = `Menampilkan ${from}-${to} dari ${totalRows} data`;
+        document.getElementById('duBtnPrev').disabled = duPreviewPage <= 1;
+        document.getElementById('duBtnNext').disabled = duPreviewPage >= totalPages || totalPages === 0;
+    }
     const dilewati = duDetail.dilewati.length;
     document.getElementById('duInfo').textContent = duData.length + ' baris siap disimpan'
         + (dilewati ? ', ' + dilewati + ' baris dilewati' : '')
@@ -2496,6 +2640,116 @@ function renderPratinjauDaftarUlang() {
     document.getElementById('duTotalInfo').textContent = duData.length + ' data ditemukan'
         + (dilewati ? ' • ' + dilewati + ' dilewati' : '');
     document.getElementById('btnSubmitDaftarUlang').disabled = duData.length === 0;
+}
+
+function hapusBarisDaftarUlang(baris) {
+    duData = duData.filter(r => r.baris !== baris);
+    if (editingDaftarUlangIndex === baris) editingDaftarUlangIndex = null;
+    renderPratinjauDaftarUlang();
+}
+
+function editBarisDaftarUlang(baris) {
+    editingDaftarUlangIndex = baris;
+    renderPratinjauDaftarUlang();
+}
+
+function batalEditBarisDaftarUlang(baris) {
+    editingDaftarUlangIndex = null;
+    renderPratinjauDaftarUlang();
+}
+
+function duPrevPage() {
+    if (duPreviewPage > 1) {
+        editingDaftarUlangIndex = null;
+        duPreviewPage--;
+        renderPratinjauDaftarUlang();
+    }
+}
+
+function duNextPage() {
+    const totalPages = Math.ceil(duData.length / DU_PREVIEW_PAGE_SIZE);
+    if (duPreviewPage < totalPages) {
+        editingDaftarUlangIndex = null;
+        duPreviewPage++;
+        renderPratinjauDaftarUlang();
+    }
+}
+
+let kolomDaftarUlangVisible = {};
+
+function muatPengaturanKolomDaftarUlang() {
+    try {
+        const simpan = localStorage.getItem('duKolomVisible');
+        if (simpan) kolomDaftarUlangVisible = JSON.parse(simpan);
+    } catch (e) { kolomDaftarUlangVisible = {}; }
+    // Default semua visible
+    const semuaKolom = ['baris','nama','alamat','zona_asal','asal_organisasi','no_hp','no_kta','keterampilan','foto_url','periksa','status','aksi'];
+    semuaKolom.forEach(k => { if (kolomDaftarUlangVisible[k] === undefined) kolomDaftarUlangVisible[k] = true; });
+}
+
+function simpanPengaturanKolomDaftarUlang() {
+    try { localStorage.setItem('duKolomVisible', JSON.stringify(kolomDaftarUlangVisible)); } catch (e) {}
+}
+
+function togglePengaturanKolomDaftarUlang() {
+    const panel = document.getElementById('pengaturanKolomDaftarUlang');
+    if (!panel) return;
+    const hidden = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden');
+    if (hidden) {
+        // Sinkronkan checkbox dengan state saat ini
+        document.querySelectorAll('.kolomDaftarUlangToggle').forEach(cb => {
+            cb.checked = kolomDaftarUlangVisible[cb.getAttribute('data-col')] !== false;
+        });
+    }
+    terapkanVisibilitasKolomDaftarUlang();
+}
+
+function terapkanVisibilitasKolomDaftarUlang() {
+    // Header
+    document.querySelectorAll('#duTabelHeader th').forEach(th => {
+        const col = th.getAttribute('data-col');
+        th.style.display = kolomDaftarUlangVisible[col] !== false ? '' : 'none';
+    });
+    // Body cells
+    document.querySelectorAll('#duPreviewBody tr').forEach(tr => {
+        tr.querySelectorAll('td').forEach(td => {
+            const col = td.getAttribute('data-col');
+            td.style.display = kolomDaftarUlangVisible[col] !== false ? '' : 'none';
+        });
+    });
+    // Edit mode inputs also have data-field; map them
+    document.querySelectorAll('.edit-du-input').forEach(input => {
+        const field = input.getAttribute('data-field');
+        const td = input.closest('td');
+        if (td) {
+            td.style.display = kolomDaftarUlangVisible[field] !== false ? '' : 'none';
+        }
+    });
+}
+
+function inisialisasiToggleKolomDaftarUlang() {
+    muatPengaturanKolomDaftarUlang();
+    document.querySelectorAll('.kolomDaftarUlangToggle').forEach(cb => {
+        cb.addEventListener('change', () => {
+            const col = cb.getAttribute('data-col');
+            kolomDaftarUlangVisible[col] = cb.checked;
+            simpanPengaturanKolomDaftarUlang();
+            terapkanVisibilitasKolomDaftarUlang();
+        });
+    });
+}
+
+function simpanEditBarisDaftarUlang(baris) {
+    const row = duData.find(r => r.baris === baris);
+    if (!row) return;
+    const inputs = document.querySelectorAll('.edit-du-input[data-baris="' + baris + '"]');
+    inputs.forEach(input => {
+        const field = input.getAttribute('data-field');
+        row[field] = input.value.trim();
+    });
+    editingDaftarUlangIndex = null;
+    renderPratinjauDaftarUlang();
 }
 
 async function duUnduhFoto(url) {

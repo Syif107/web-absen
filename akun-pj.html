@@ -71,7 +71,8 @@
                     </div>
                     <form id="formLokasi" class="p-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <label class="text-xs font-bold text-slate-600 dark:text-slate-300">Nama lokasi proyek
-                            <input id="lokasiNama" required placeholder="Masjid Raya" class="mt-1 w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm">
+                            <select id="lokasiNamaSelect" onchange="toggleCustomLokasiNama()" class="mt-1 w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm"></select>
+                            <input id="lokasiNamaCustom" type="text" placeholder="Ketik lokasi spesifik..." style="text-transform:none!important" class="hidden mt-2 w-full px-3 py-2 rounded-lg border border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 text-sm">
                         </label>
                         <label class="text-xs font-bold text-slate-600 dark:text-slate-300">Nama PJ
                             <input id="lokasiPj" placeholder="Nama penanggung jawab" class="mt-1 w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm">
@@ -179,6 +180,6 @@
     <script src="js/supabase-config.js?v=41"></script>
     <script src="js/domain.js"></script>
     <script src="js/app.js?v=41"></script>
-    <script src="js/akun-pj.js?v=2"></script>
+    <script src="js/akun-pj.js?v=4"></script>
 </body>
 </html>

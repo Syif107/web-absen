@@ -78,6 +78,8 @@
                 </div>
             </div>
             <div class="flex items-center gap-2">
+                <a href="kalender.html" class="hidden lg:inline-flex text-xs font-bold px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-primary"><i class="fa-solid fa-calendar-days mr-1"></i> Kalender</a>
+                <a href="riwayat-tetap.html" class="admin-only hidden xl:inline-flex text-xs font-bold px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-primary"><i class="fa-solid fa-user-check mr-1"></i> Khusus Tetap</a>
                 <button onclick="bukaModalKelolaKehadiran()" class="admin-only text-sm bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-bold transition-colors flex items-center gap-2 shadow-sm" title="Tambahkan atau koreksi kehadiran per personel">
                     <i class="fa-solid fa-calendar-check"></i> <span class="hidden md:inline">Kelola Kehadiran</span>
                 </button>
@@ -129,6 +131,11 @@
                             </select>
                         <select id="filterLokasi" class="data-control" aria-label="Filter lokasi">
                                 <option value="">Semua Lokasi</option>
+                            </select>
+                        <select id="filterSumber" class="data-control" aria-label="Filter sumber data">
+                                <option value="log" selected>Log Absensi</option>
+                                <option value="temporer_pj">Temporer PJ / Kerja Bakti</option>
+                                <option value="semua">Semua Sumber</option>
                             </select>
                         <select id="filterOrganisasi" class="data-control" aria-label="Filter organisasi">
                                 <option value="">Semua Organisasi</option>
@@ -406,8 +413,8 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="js/supabase-config.js?v=41"></script>
     <script src="js/domain.js"></script>
-    <script src="js/app.js?v=41"></script>
+    <script src="js/app.js?v=42"></script>
     <script src="js/table-core.js"></script>
-    <script src="js/riwayat.js"></script>
+    <script src="js/riwayat.js?v=3"></script>
 </body>
 </html>

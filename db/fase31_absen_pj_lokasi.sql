@@ -631,6 +631,39 @@ GRANT EXECUTE ON FUNCTION public.pj_cari_master(text, text, text, integer) TO an
 GRANT EXECUTE ON FUNCTION public.pj_rekrut(text, text, text, date) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.pj_lepas(text, text, text, text) TO anon, authenticated;
 
+-- -----------------------------------------------------
+-- H. RPC ADMIN: HAPUS PERMANEN LOKASI
+-- -----------------------------------------------------
+CREATE OR REPLACE FUNCTION public.admin_hapus_lokasi(
+    p_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+    v_nama text;
+BEGIN
+    IF NOT public.fase17_admin() THEN
+        RAISE EXCEPTION 'Hanya admin yang boleh menghapus lokasi permanen';
+    END IF;
+
+    SELECT nama INTO v_nama FROM public.proyek WHERE id = p_id;
+    IF v_nama IS NULL THEN
+        RAISE EXCEPTION 'Lokasi proyek tidak ditemukan';
+    END IF;
+
+    DELETE FROM public.proyek_kode_akses WHERE proyek_id = p_id;
+    DELETE FROM public.proyek WHERE id = p_id;
+
+    RETURN jsonb_build_object('ok', true, 'id', p_id, 'nama', v_nama, 'dihapus', true);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_hapus_lokasi(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_hapus_lokasi(uuid) TO authenticated;
+
 REVOKE ALL ON FUNCTION public.admin_simpan_lokasi(uuid, text, text, text, boolean, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_simpan_lokasi(uuid, text, text, text, boolean, text) TO authenticated;
 REVOKE ALL ON FUNCTION public.admin_daftar_lokasi() FROM PUBLIC, anon;

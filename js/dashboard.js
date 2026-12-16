@@ -70,6 +70,34 @@ function akhirBulanDashboard(kunci) {
     return new Date(Date.UTC(tahun, bulan, 0)).toISOString().slice(0, 10);
 }
 
+// Baris yang berasal dari PJ (tetap/temporer) tetap dihitung walaupun NIP-nya
+// tidak ada di Master reguler (kasus temporer memang tanpa NIP).
+function barisAbsenPj(row) {
+    return row && (row.kategori === 'tetap' || row.kategori === 'temporer');
+}
+
+function kunciBarisAbsen(row) {
+    return [row.tanggal, row.sesi, (row.lokasi || '').trim(), String(row.nip || row.nama || '').trim()].join('|');
+}
+
+// Absen PJ (tetap + temporer) dijadikan satu source dengan format kolom yang sama
+// seperti log kanonik, agar bisa digabung ke KPI/grafik dashboard.
+async function muatLogPjBulanDashboard(kunci) {
+    try {
+        const url = await terapkanFilterLokasi(
+            'v_absen_pj_dashboard?select=tanggal,sesi,lokasi,nip,nama,bidang,organisasi,kategori' +
+            `&tanggal=gte.${kunci}-01&tanggal=lte.${akhirBulanDashboard(kunci)}` +
+            '&order=tanggal.asc'
+        );
+        const res = await supabaseFetchAll(url);
+        if (res.status !== 'success') return [];
+        return (Array.isArray(res.data) ? res.data : []).map(r => ({ ...r, kategori: r.kategori || 'tetap' }));
+    } catch (e) {
+        console.warn('Gagal memuat absen PJ untuk dashboard:', e);
+        return [];
+    }
+}
+
 // Ambil log satu bulan saja (kolom seperlunya), simpan di cache memori.
 async function muatLogBulanDashboard(kunci) {
     if (logBulanCache.has(kunci)) return logBulanCache.get(kunci);
@@ -80,7 +108,13 @@ async function muatLogBulanDashboard(kunci) {
     );
     const res = await supabaseFetchAll(url);
     if (res.status !== 'success') throw new Error(res.message || 'Gagal memuat data absensi.');
-    const rows = Array.isArray(res.data) ? res.data : [];
+    const reguler = (Array.isArray(res.data) ? res.data : []).map(r => ({ ...r, kategori: 'reguler' }));
+
+    // Hindari double count bila admin juga menginput PJ tetap lewat input massal.
+    const pj = await muatLogPjBulanDashboard(kunci);
+    const dilihat = new Set(reguler.map(kunciBarisAbsen));
+    const tambahan = pj.filter(r => !dilihat.has(kunciBarisAbsen(r)));
+    const rows = [...reguler, ...tambahan].sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)));
     logBulanCache.set(kunci, rows);
     return rows;
 }
@@ -90,21 +124,29 @@ async function muatLogBulanDashboard(kunci) {
 async function muatNipVisibilitasDashboard(akses) {
     if (!akses || akses.role !== 'koordinator') return [];
     if (logVisibilitasCache) return logVisibilitasCache;
-    const res = await supabaseFetchAll(await terapkanFilterLokasi('v_log_absensi_operasional?select=nip&terhubung=eq.true'));
-    logVisibilitasCache = (res.status === 'success' && Array.isArray(res.data)) ? res.data : [];
+    const [res, resPj] = await Promise.all([
+        supabaseFetchAll(await terapkanFilterLokasi('v_log_absensi_operasional?select=nip&terhubung=eq.true')),
+        supabaseFetchAll(await terapkanFilterLokasi('v_absen_pj_dashboard?select=nip'))
+    ]);
+    const gabung = [
+        ...(res.status === 'success' && Array.isArray(res.data) ? res.data : []),
+        ...(resPj.status === 'success' && Array.isArray(resPj.data) ? resPj.data : [])
+    ];
+    logVisibilitasCache = gabung;
     return logVisibilitasCache;
 }
 
 // Tanggal absensi terbaru, untuk pindah periode bila bulan berjalan masih kosong.
 async function ambilTanggalTerbaruDashboard() {
     if (tanggalTerbaruCache) return tanggalTerbaruCache;
-    const res = await supabaseFetch(
-        await terapkanFilterLokasi('v_log_absensi_operasional?select=tanggal&terhubung=eq.true&order=tanggal.desc&limit=1'),
-        'GET'
-    );
-    if (res.status === 'success' && Array.isArray(res.data) && res.data.length) {
-        tanggalTerbaruCache = String(res.data[0].tanggal).slice(0, 10);
-    }
+    const [res, resPj] = await Promise.all([
+        supabaseFetch(await terapkanFilterLokasi('v_log_absensi_operasional?select=tanggal&terhubung=eq.true&order=tanggal.desc&limit=1'), 'GET'),
+        supabaseFetch(await terapkanFilterLokasi('v_absen_pj_dashboard?select=tanggal&order=tanggal.desc&limit=1'), 'GET')
+    ]);
+    const kandidat = [];
+    if (res.status === 'success' && Array.isArray(res.data) && res.data.length) kandidat.push(String(res.data[0].tanggal).slice(0, 10));
+    if (resPj.status === 'success' && Array.isArray(resPj.data) && resPj.data.length) kandidat.push(String(resPj.data[0].tanggal).slice(0, 10));
+    if (kandidat.length) tanggalTerbaruCache = kandidat.sort().reverse()[0];
     return tanggalTerbaruCache;
 }
 
@@ -132,12 +174,13 @@ async function loadDashboardData() {
         globalMasterData = batasiPersonelKeLogTerlihat(masterRes.data, logVisibilitas, akses);
         const nipReguler = new Set(globalMasterData.map(row => row.nip).filter(Boolean));
 
-        globalTodayLogs = logBulanIni.filter(row => row.tanggal === currentTodayStr && nipReguler.has(row.nip));
+        globalTodayLogs = logBulanIni.filter(row =>
+            row.tanggal === currentTodayStr && (nipReguler.has(row.nip) || barisAbsenPj(row)));
 
         let logTerpilih = bulanAktif === bulanIni ? logBulanIni : await muatLogBulanDashboard(bulanAktif);
 
         // Bulan aktif masih kosong: buka bulan terakhir yang benar-benar punya absensi.
-        if (!logTerpilih.some(row => nipReguler.has(row.nip))) {
+        if (!logTerpilih.some(row => nipReguler.has(row.nip) || barisAbsenPj(row))) {
             const tanggalTerbaru = await ambilTanggalTerbaruDashboard();
             const bulanTerbaru = String(tanggalTerbaru || '').slice(0, 7);
             if (/^\d{4}-\d{2}$/.test(bulanTerbaru) && bulanTerbaru !== bulanAktif) {
@@ -152,7 +195,7 @@ async function loadDashboardData() {
             }
         }
 
-        globalLogData = logTerpilih.filter(row => nipReguler.has(row.nip));
+        globalLogData = logTerpilih.filter(row => nipReguler.has(row.nip) || barisAbsenPj(row));
         terapkanFilterDashboard();
         cekNotifikasiReminder();
     } catch (error) {
@@ -207,7 +250,7 @@ async function ubahPeriodeDashboard() {
     }
 
     const nipReguler = new Set(globalMasterData.map(row => row.nip).filter(Boolean));
-    globalLogData = (logBulanCache.get(kunci) || []).filter(row => nipReguler.has(row.nip));
+    globalLogData = (logBulanCache.get(kunci) || []).filter(row => nipReguler.has(row.nip) || barisAbsenPj(row));
     terapkanFilterDashboard();
 }
 
@@ -592,15 +635,19 @@ async function generateRekapHarian() {
 
     preview.value = "Menyusun rekap...";
     try {
-        const res = await supabaseFetch(
-            `v_log_absensi_operasional?select=nama,sesi,lokasi,organisasi&terhubung=eq.true&tanggal=eq.${tgl}&order=sesi.asc,lokasi.asc`,
-            'GET'
+        const urlLog = await terapkanFilterLokasi(
+            `v_log_absensi_operasional?select=nama,sesi,lokasi,organisasi&terhubung=eq.true&tanggal=eq.${tgl}&order=sesi.asc,lokasi.asc`
         );
+        const urlPj = await terapkanFilterLokasi(
+            `v_absen_pj_dashboard?select=nama,sesi,lokasi,organisasi&tanggal=eq.${tgl}&order=sesi.asc,lokasi.asc`
+        );
+        const [res, resPj] = await Promise.all([supabaseFetch(urlLog, 'GET'), supabaseFetch(urlPj, 'GET')]);
         if (res.status !== "success") {
             preview.value = 'Gagal memuat data rekap.';
             return;
         }
-        preview.value = susunPesanRekap(res.data || [], tgl, sertakanNama);
+        const logPj = resPj.status === 'success' && Array.isArray(resPj.data) ? resPj.data : [];
+        preview.value = susunPesanRekap([...(res.data || []), ...logPj], tgl, sertakanNama);
     } catch (err) {
         preview.value = 'Terjadi kesalahan jaringan.';
     }

@@ -1,141 +1,72 @@
-# Aturan Wajib AI Agent — Web Absen
+# AGENTS.md (peta proyek ringkas)
 
-File ini adalah aturan dasar proyek. Baca seluruh file ini sebelum memeriksa,
-mengedit, menguji, melakukan commit, push, deploy, atau mengubah database.
+## Stack & Entry Point
+- Web statis: HTML + CSS + JavaScript vanilla (tanpa framework JS). Tailwind CSS via CLI (package.json: uild:css -> css/tailwind-input.css => css/tailwind.min.css, config 	ailwind.config.js).
+- Data/Backend: Supabase (deps supabase-js; klien di js/supabase-config.js). PWA: manifest.json, service worker sw.js.
+- Entry/main (contoh): index.html, login.html, dashboard dashboard-*.html, absensi bsen-*.html, input.html, 
+iwayat*.html, master.html di root.
 
-## 1. Lingkungan Proyek
+## Peta Folder Penting
+- Root (level 1): banyak halaman HTML utama + sw.js, manifest.json, package.json, 	ailwind.config.js.
+- js/ (logika/frontend): modul per halaman/util, contoh pp.js, domain.js, supabase-config.js, 	able-core.js, 	heme.js, plus *.js sesuai halaman (mis. dashboard.js, bsen-tetap.js, laporan.js).
+- css/: style.css, 	ailwind-input.css, 	ailwind.min.css.
+- ssets/: ikon/gambar statis (contoh icon.png, avicon.png, icon-192.png).
+- db/: skrip/migrasi SQL bertahap (ase*.sql, udit_duplikat.sql) sebagai referensi skema/data.
+- deploy/, 	ests/: aset deploy/config dan pengujian (cek bila perlu).
+- Baca file relevan tugas secara selektif; hindari scan penuh folder berat saat eksplorasi rutin.
+- Abaikan saat eksplorasi rutin: 
+ode_modules/, .git/, endor/, storage/, dist/, uild/, file .log/.sql output.
 
-- Repository resmi: `Syif107/web-absen`.
-- Branch produksi: `main`.
-- Website produksi: `https://absen.kaseban.my.id`.
-- Server produksi: `pustaka5`.
-- Database produksi adalah PostgreSQL mandiri di Pustaka5, bukan Supabase cloud.
-- Pustaka5 melakukan auto-deploy frontend dari `main` sekitar setiap dua menit.
-- Push atau merge ke `main` dapat langsung mengubah website utama.
-- Perangkat pengguna sudah pernah diundang ke tailnet yang sama dengan
-  Pustaka5. Namun status koneksi dan izin Tailscale dapat berubah, sehingga AI
-  wajib memeriksanya pada setiap sesi sebelum mengandalkan jalur tersebut.
-- Saat perlu mengakses Pustaka5, periksa `tailscale status`, identitas perangkat,
-  dan konektivitas ke hostname/MagicDNS Pustaka5 terlebih dahulu. Jangan
-  mengandalkan IP Tailscale lama tanpa verifikasi.
-- Jika koneksi Tailscale aktif dan ACL mengizinkan, utamakan jalur privat
-  Tailscale. Gunakan Cloudflare SSH yang sudah disiapkan sebagai jalur cadangan;
-  jangan membuka port SSH atau database ke internet.
-- Staging privat belum boleh dianggap tersedia sebelum keberadaannya benar-benar
-  diperiksa. Jangan mengarang alamat staging atau mengklaim staging aktif.
+## Aturan Kerja
+- **Jangan garap/deploy ke Pustaka5** (SSH, DB, copy ke `/home/pustaka5/web-absen-public`, Docker/Caddy/db) **sebelum user minta "post/deploy"**. Kerjakan/validasi lokal dulu.
+- Sumber implementasi PJ saat ini: `Z:\web-absen-pj` (lebih lengkap). Jangan deploy PJ dari `Z:\web-absen` sebelum disinkronkan, untuk hindari regresi.
 
-## 2. Aturan Keselamatan Utama
+## Estafet Terakhir
+- **Tujuan Aktif:** Fitur absen PJ 2 kategori (Relawan Tetap + Temporer/Kerja Bakti) + pantau admin.
+﻿- **Selesai (sesi ini):** DEPLOY FASE45/46 SELESAI. `db/fase45_temporer_bidang_org.sql` + `db/fase46_dashboard_pj_view.sql` sudah di-apply ke DB Pustaka5, `NOTIFY pgrst, 'reload schema'` sudah dijalankan (uji REST 8 argumen → 400 P0001 "Daftar nama wajib diisi", bukan 404), uji simpan+daftar bidang/org dengan ROLLBACK sukses dan bersih. Frontend produksi sudah di-upload dari `Z:\web-absen-pj`: `pj.html` (`pj.js?v=9`), `js/pj.js` (parser 6 kolom + fallback RPC 6 argumen), `js/dashboard.js?v=42`, `js/riwayat.js?v=3`. Preview `100.73.11.44:5600` juga sudah disamakan. View `v_absen_pj_dashboard` terisi: tetap 2 baris, temporer 1 baris. Test: `web-absen` 115/115, `web-absen-pj` 131/131, `node --check js/pj.js` OK.
+  - Fase43 temporer PJ (tabel sendiri `absen_pj_temporer`, bukan `log_absensi`): migration `db/fase43_pj_temporer_kerja_bakti.sql` + RPC `pj_temporer_simpan/daftar/hapus/riwayat` + RPC admin `admin_riwayat_pj_temporer`.
+  - UI PJ (`pj.html`, `js/pj.js?v=9`): tab **Relawan Tetap** / **Temporer / Kerja Bakti** (nama bebas per baris, simpan/daftar/hapus/riwayat temporer).
+  - UI admin (`riwayat.html`, `js/riwayat.js?v=2`): filter sumber **Log Absensi / Temporer PJ / Semua Sumber**; baris temporer PJ ditandai dan dikelola dari PJ.
+  - Fase43 sudah di-apply ke DB Pustaka5 (COMMIT). Frontend produksi sudah di-deploy dari `Z:\web-absen-pj` ke `/home/pustaka5/web-absen-public` (`pj.html, js/pj.js, riwayat.html, js/riwayat.js`).
+  - Regresi sempat terjadi karena deploy PJ dari `Z:\web-absen` (baseline lama); sudah diperbaiki dengan redeploy versi `Z:\web-absen-pj` + port fitur temporer.
+  - File PJ/riwayat `Z:\web-absen` sudah disamakan dengan `Z:\web-absen-pj` untuk preview lokal.
+  - Audit 400 `P0001` `pj_absen`: payload frontend benar (`p_sesi` Pagi/Malam); penyebab jam `00:19` di luar window (Pagi 08:00-16:00, Malam 19:00-00:00). Migration lokal `db/fase44_toleransi_malam_01.sql` + test `tests/fase44-toleransi-malam.test.mjs`: Malam ditoleransi s.d. 01:00 Jakarta, Pagi tidak diubah, tanggal tetap `tanggal_jakarta()`, `pj_identitas` menampilkan jam tutup efektif. Test `web-absen` 107/107, `web-absen-pj` 123/123.
+﻿- **Selesai (sesi ini):** DEPLOY FASE45/46 SELESAI. `db/fase45_temporer_bidang_org.sql` + `db/fase46_dashboard_pj_view.sql` sudah di-apply ke DB Pustaka5, `NOTIFY pgrst, 'reload schema'` sudah dijalankan (uji REST 8 argumen → 400 P0001 "Daftar nama wajib diisi", bukan 404), uji simpan+daftar bidang/org dengan ROLLBACK sukses dan bersih. Frontend produksi sudah di-upload dari `Z:\web-absen-pj`: `pj.html` (`pj.js?v=9`), `js/pj.js` (parser 6 kolom + fallback RPC 6 argumen), `js/dashboard.js?v=42`, `js/riwayat.js?v=3`. Preview `100.73.11.44:5600` juga sudah disamakan. View `v_absen_pj_dashboard` terisi: tetap 2 baris, temporer 1 baris. Test: `web-absen` 115/115, `web-absen-pj` 131/131, `node --check js/pj.js` OK.
+﻿- **Next Action:** Verifikasi UI produksi dengan hard refresh: preview 6 kolom + simpan temporer (bidang/org kini tersimpan kolom asli, fallback tidak terpakai), riwayat admin sumber Temporer PJ menampilkan bidang/organisasi, KPI dashboard berisi absen PJ tetap/temporer. Uji Masuk Malam jam `00:xx-01:00` ditunda karena `server_jam` saat deploy sudah `01:07` (di luar window); lakukan antara 19:00-01:00 WIB. Tidak ada migration/upload tertunda.
+- **Jangan Ubah:** `js/domain.js` (`LOKASI_PROYEK_*`) dan dropdown lokasi `akun-pj.html`/`input.html` yang sudah fix. `input.js` sengaja tidak disentuh; parser disalin ke `pj.js` dengan prefiks `pjTemp`.
+- **Catatan:** Fase36/37 belum diterapkan; fase36 tidak kompatibel apa adanya (drop `foto_url/alamat`). Repo `web-absen` vs `web-absen-pj` masih divergen di luar file PJ/riwayat/dashboard yang sudah disamakan. Status “Terdaftar” pada preview temporer memakai `pj_cari_master` (relawan tetap, maks. 50 hasil), bukan Master penuh seperti `input.html`.
 
-1. Jangan mengedit langsung di branch `main`.
-2. Untuk pekerjaan perubahan, tarik `main` terbaru lalu buat branch baru dengan
-   nama yang jelas, misalnya `fitur/filter-relawan` atau `perbaikan/login`.
-3. Jangan melakukan push, membuat Pull Request, merge ke `main`, deploy, atau
-   mengubah server hanya karena pengguna meminta "edit" atau "preview".
-4. Setiap tahap memerlukan perintah pengguna yang jelas:
-   - **Mulai edit**: buat branch dan edit lokal saja.
-   - **Preview**: jalankan preview lokal, atau staging privat jika sudah tersedia.
-   - **Push branch**: push hanya branch kerja, bukan `main`.
-   - **Buat PR**: buat Pull Request, tetapi jangan merge.
-   - **Merge/rilis produksi**: baru boleh merge ke `main` dan memantau deploy.
-5. Jangan menonaktifkan login, pemeriksaan sesi, RLS, pembatasan peran, atau
-   validasi keamanan untuk mempermudah pengujian.
-6. Jangan menaruh password, token, private key, isi `.env`, atau kredensial di
-   kode, commit, log, screenshot, maupun jawaban kepada pengguna.
-7. Jangan menghapus atau menimpa perubahan pengguna yang tidak terkait.
-8. Jika instruksi pengguna berpotensi menyentuh produksi tetapi tahapnya tidak
-   jelas, berhenti dan tanyakan apakah yang dimaksud hanya lokal, staging, atau
-   produksi.
+## Catatan Update 2026-12-16 — Audit Fungsi & Perbaikan
 
-## 3. Aturan Branch dan GitHub
+**Konteks:** permintaan "audit semua file dan fungsi web yang dicurigai tidak berfungsi". `npm test` saat itu 115/115 hijau, tetapi seluruh test adalah regex statis, jadi audit memakai tiga lapis bukti (statis → VM → probe REST read-only).
 
-- Sebelum mengedit, jalankan pemeriksaan branch dan status Git.
-- Jika sedang berada di `main`, buat branch baru sebelum perubahan pertama.
-- Jangan menggunakan `git push origin main` untuk pekerjaan biasa.
-- Jangan melakukan force-push, reset keras, atau menghapus branch/data tanpa
-  izin pengguna.
-- Commit harus menjelaskan hasil, bukan sekadar "update".
-- Push branch tidak sama dengan rilis produksi.
-- Pull Request tidak sama dengan merge.
-- Setelah merge ke `main`, pantau auto-deploy sampai commit yang benar aktif dan
-  lakukan pemeriksaan kesehatan website.
+**Alat audit baru (pakai ulang, jangan ditulis dari nol):**
+- `tools/audit/pindai-halaman.mjs` — tabrakan deklarasi top-level antar skrip yang dimuat satu halaman (const/let ganda = SyntaxError, seluruh file kedua batal) + `getElementById` yang tidak ada di halaman dan tidak dibuat dinamis.
+- `tools/audit/pindai-rpc.mjs` — setiap `callSupabaseRpc('x')` di `js/*.js` dibandingkan dengan `FUNCTION` di `db/*.sql`.
+- `tools/audit/muat-halaman.mjs` — memuat 22 halaman di Node VM, skrip eksternal + inline dijalankan berurutan dalam satu scope global dengan DOM stub. Sudah diuji bisa menangkap `SyntaxError` + `ReferenceError` berantai pada halaman rekaan di `/tmp`.
+- Batasan ketiganya: regex top-level (kolom 0), bukan parser JS penuh; dan VM membuktikan urutan/nama, bukan render visual.
 
-## 4. Preview dan Staging
+**Diperbaiki — 3 commit:**
+- `2d63fe5` — `dashboard-gabungan.html` error total. `const SESI_TETAP` ada di `js/absen-tetap.js:12` **dan** `js/absen-temporer.js:23`; halaman memuat keduanya sehingga deklarasi kedua melempar `SyntaxError` dan seluruh `absen-temporer.js` tidak dieksekusi → `stateTemporer`/`muatDataAbsenTemporer` undefined → inline script halaman `ReferenceError`. Perbaikan: `SESI_TETAP`→`SESI_TEMPORER` (8 pemakaian) + `js/absen-temporer.js?v=2` di `absen-temporer.html`, `dashboard-temporer.html`, `dashboard-gabungan.html`. Ikut: `.hermes/` masuk `.gitignore`, `tests/fase47` (3 test).
+- `1cb1648` — `master.html` kurang dua id yang dibaca `js/master.js` tanpa guard: `#ringkasanMasterDuplikat` (`perbaruiRingkasanDuplikat` master.js:585, dipanggil :906) dan `#editIdentitasFields` (`<details>` Identitas Relawan, auto-open di master.js:1140 & :1223). Guard `if (blok)` membuat keduanya diam: angka duplikat 0 selamanya dan blok identitas tidak pernah auto-terbuka.
+- `f47b719` — RPC `kelola_relawan_penugasan` tidak pernah ada (tidak ada `FUNCTION` di `db/`; produksi menjawab `404 PGRST202`). Penugasan sudah dipelihara RPC penyimpanan master sendiri: `simpan_personel_v5` (`db/fase26_master_identitas_relawan.sql:193-227`) dan `v4` (`db/fase24_relawan_tetap.sql:353-380`), memakai parameter yang sama. Panggilan + fungsi `kelolaPenugasan` dihapus, diganti komentar penjelas. Gejala lama: toast "migrasi fase25 belum dijalankan" disusul toast "Data penugasan berhasil disimpan", lalu `tutupModalEdit()`/`loadMasterData()` jalan dua kali. `tests/fase47` mengunci kontrak "setiap RPC yang dipanggil `js/*.js` ada di `db/*.sql`".
 
-- Untuk perubahan tampilan tanpa database, utamakan preview lokal.
-- Untuk fitur yang membutuhkan login/API/database, gunakan database development
-  lokal atau database staging yang terpisah.
-- Jangan menghubungkan preview lokal atau staging ke database produksi untuk
-  operasi tulis.
-- Jangan menggunakan data asli sebagai data uji. Gunakan data contoh atau data
-  yang sudah disamarkan.
-- Jika staging privat belum dikonfigurasi, jelaskan bahwa push branch saja tidak
-  otomatis membuat alamat staging.
-- Staging yang disarankan hanya dapat diakses melalui Tailscale dan menggunakan
-  database terpisah dari produksi.
+**Verifikasi akhir unit ini:** `npm test` 120/120; `pindai-halaman` 22 halaman 0 fatal; `muat-halaman` 22 halaman 0 error; `pindai-rpc` 37 RPC dipanggil / 107 di `db/` / 0 tanpa definisi; preview `:5600` hash disk = served untuk setiap file yang diubah. Database produksi **tidak disentuh** (tanpa DDL/DML).
 
-## 5. Database
+**Sengaja belum dikerjakan (jangan diulang tanpa keputusan pemilik):**
+- `pjSimpanTemporer` (`js/pj.js:944`) fungsi mati; jalur yang terpasang `pjTemporerSubmit` (`pj.html:210`). Dikunci `tests/fase43-temporer-pj.test.mjs:33` dan `tests/fase45-temporer-preview.test.mjs:43`, dan `js/pj.js` membawa 1025 baris belum commit → menghapusnya berarti mengubah unit lain.
+- Modal `#modalImportCSV` (`master.html:646`) + `bukaModalImportCSV/tutupModalImportCSV/resetImportCSV/submitImportCSV` tanpa pemicu; alur aktif `bukaModalImportDaftarUlang` (`master.html:96`). Keputusan produk.
+- `#editPersonelKhususFields` (`js/master.js:1238`) tidak ada di `master.html`, tetapi field khusus memang sengaja disembunyikan (`<div class="hidden" aria-hidden="true">`, "tidak ditampilkan di form manual") → sisa kode, bukan bug.
+- `showToast` dideklarasikan di `js/app.js:43` dan `js/absen-sektor.js:334`; `absen-sektor.html` memuat keduanya sehingga versi `absen-sektor.js` menimpa (legal, bukan error). Belum diseragamkan.
 
-- Database produksi bersifat **read-only secara default** bagi AI Agent.
-- Diagnosis dan pemeriksaan boleh dilakukan secara read-only jika diperlukan.
-- Perubahan struktur atau data produksi hanya boleh dilakukan setelah pengguna
-  secara jelas meminta rilis/perubahan produksi.
-- Setiap perubahan database harus dibuat sebagai file migrasi SQL yang dapat
-  ditinjau dan dicatat di Git.
-- Migrasi harus diuji pada database lokal atau salinan database terlebih dahulu.
-- Sebelum migrasi produksi:
-  1. buat backup baru;
-  2. verifikasi checksum dan jumlah data;
-  3. uji restore backup ke database sementara;
-  4. jalankan migrasi di database sementara;
-  5. pastikan pengujian lulus;
-  6. baru jalankan migrasi produksi.
-- Jangan menjalankan ulang migrasi lama secara sembarangan.
-- Jangan mengubah atau menghapus riwayat absensi dan penugasan lama.
-- Pastikan akses admin, PJ/koordinator, dan lokasi proyek tetap dibatasi di sisi
-  database, bukan hanya disembunyikan pada tampilan.
+**Positif palsu — jangan dikejar lagi:** `excelFilterPopup` dibuat dinamis di `js/app.js:313`; `inputLokasi`/`inputLokasiCustom` opsional (`js/app.js:221`); `dashboard-tetap.html`/`dashboard-temporer.html` memang tanpa id form (guard `if (!tbody) return` di `js/absen-tetap.js:147`); `pj.html` & `zona.html` orphan dari menu adalah desain.
 
-## 6. Pemeriksaan Wajib
+**Next Action unit ini:** satu query read-only di Pustaka5 untuk memastikan badan `simpan_personel_v5` di produksi masih memuat blok penugasan:
+```sql
+SELECT proname, position('relawan_penugasan' in prosrc) > 0 AS menyentuh_penugasan
+FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public' AND proname IN ('simpan_personel_v4','simpan_personel_v5');
+```
+Harus `t` untuk kedua baris. Kalau `simpan_personel_v5` = `f`, **jangan rilis `f47b719`** — yang perlu dilengkapi v5 produksi, bukan klien.
 
-Sebelum menyatakan pekerjaan selesai:
-
-- Periksa diff dan pastikan tidak ada kredensial atau file yang tidak terkait.
-- Jalankan seluruh pengujian proyek yang relevan.
-- Jalankan pemeriksaan sintaks untuk file yang diubah.
-- Pastikan login dan pemeriksaan sesi tetap aktif.
-- Untuk fitur database, uji hak akses admin dan PJ/koordinator.
-- Untuk produksi, periksa website, autentikasi, REST API, commit aktif, dan log
-  auto-deploy.
-- Laporkan dengan jelas apa yang berubah, apa yang belum berubah, branch yang
-  digunakan, apakah sudah dipush, apakah sudah dibuat PR, dan apakah sudah
-  masuk produksi.
-
-## 7. Batas Fitur
-
-- Dana masuk, gaji/barokahan, dan bot Telegram **bukan bagian web-absen**. Semuanya
-  dikelola di aplikasi terpisah `~/apps/database-relawan-dpd`. Jangan membuat halaman,
-  menu, skrip, migrasi, atau tautan untuk fitur itu di repo ini.
-- Jangan membuat keputusan nominal, formula, atau hak akses finansial sendiri.
-- Halaman mockup tidak boleh dipresentasikan sebagai data nyata.
-
-## 8. Fitur dalam pengerjaan di branch
-
-- Sebagian fitur sudah diuji tetapi **hanya ada di branch kerja** (mis. `fitur/import-csv-zona-pusat`);
-  produksi yang menjalankan `main` belum menampilkannya. Jangan menyimpulkan fitur itu tidak dipakai
-  lalu menghapus atau menggantinya.
-- Sebelum menghapus/mengganti apa pun pada alur import daftar ulang atau zona pusat/otonom, baca
-  `LANJUTKAN.md` §9 dan `TODO-IMPORT-CSV.md` §6.
-- Jangan mengubah keputusan pemilik yang tercatat di `TODO-IMPORT-CSV.md` §3: nomor KTA disimpan
-  persis, baris tanpa KTA tetap masuk dengan penanda, dan zona pusat/otonom bukan Jombang.
-
-## 9. Arti Perintah Singkat Pengguna
-
-- **"Mulai edit"** → branch baru, edit lokal, uji; tanpa push/deploy.
-- **"Preview"** → jalankan lokal/staging privat; tanpa produksi.
-- **"Push branch"** → push branch kerja saja; tanpa PR/merge kecuali diminta.
-- **"Buat PR"** → buat PR dan laporkan; jangan merge.
-- **"Sudah cocok, merge"** → merge PR ke `main`, pantau auto-deploy dan cek
-  produksi.
-- **"Cek saja"** → read-only; jangan mengubah file, server, atau database.
-
-Jika kata-kata pengguna berbeda tetapi maksudnya jelas, ikuti maksudnya dengan
-batas keselamatan yang sama.
+**Catatan git penting:** working tree masih membawa pekerjaan fase42-46 yang belum di-commit (`js/pj.js` 1025 baris, `js/master.js` 285+ baris, `master.html` 45+ baris, rewrite `AGENTS.md` 141→37 baris, 10 dokumen `.md` terhapus, `absen-sektor.html` + `js/absen-sektor.js` sudah ter-stage, 9 file `db/`+`tests/` baru). Karena itu commit unit ini tidak memakai `git add <file>` penuh untuk file yang bercampur: dibuat patch dari versi `HEAD` + edit sendiri lalu `git apply --cached`, sehingga commit hanya memuat hunk miliknya. `git commit` juga meng-commit seluruh index — cek `git diff --cached --name-only` sebelum commit, dan kembalikan status staged `absen-sektor.*` setelahnya.

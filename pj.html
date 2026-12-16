@@ -28,7 +28,7 @@
                 <label for="inputKodePj" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Kode akses</label>
                 <input id="inputKodePj" type="password" inputmode="numeric" autocomplete="off" required
                        class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-center text-lg font-bold tracking-widest"
-                       placeholder="••••••">
+                       placeholder="******">
             </div>
             <p id="pesanKodePj" class="hidden text-xs font-bold text-red-600 dark:text-red-400 text-center"></p>
             <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl transition-colors">
@@ -41,7 +41,7 @@
     </div>
 
     <!-- APLIKASI PJ -->
-    <div id="pjApp" class="hidden max-w-5xl mx-auto p-4 pb-16 space-y-4">
+    <div id="pjApp" class="hidden max-w-7xl mx-auto p-4 pb-16 space-y-4">
         <header class="flex items-start justify-between gap-3">
             <div>
                 <p class="text-xs font-bold text-indigo-600 dark:text-indigo-400">PJ LOKASI PROYEK</p>
@@ -49,6 +49,10 @@
                 <p id="pjNamaPj" class="text-xs text-slate-500 dark:text-slate-400">-</p>
             </div>
             <div class="flex items-center gap-2">
+                <button id="btnTransfer" class="relative bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-indigo-600 dark:text-indigo-300 text-xs font-bold px-3 py-2 rounded-xl">
+                    <i class="fa-solid fa-right-left mr-1"></i>Transfer
+                    <span id="badgeTransfer" class="hidden absolute -top-2 -right-2 min-w-5 h-5 px-1 rounded-full bg-red-600 text-white text-[10px] items-center justify-center">0</span>
+                </button>
                 <button id="btnJadwal" class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold px-3 py-2 rounded-xl">
                     <i class="fa-solid fa-clock mr-1"></i>Jadwal
                 </button>
@@ -65,59 +69,190 @@
         <div id="pjBannerMenyusul" class="hidden bg-amber-100 text-amber-700 text-xs font-bold px-4 py-3 rounded-xl">
         </div>
 
-        <!-- RINGKASAN -->
-        <section class="flex flex-col lg:grid lg:grid-cols-3 gap-3">
-            <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4">
-                <p class="text-xs font-bold text-slate-500 dark:text-slate-400">Relawan aktif</p>
-                <p id="statAktif" class="text-3xl font-black">0</p>
-                <p class="text-[11px] text-slate-400">terdaftar di lokasi ini</p>
+        <!-- TAB KATEGORI ABSEN -->
+        <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-1.5 flex gap-1">
+            <button id="tabPjTetap" type="button" onclick="pjGantiTab('tetap')" class="flex-1 px-3 py-2.5 rounded-xl text-xs font-black bg-indigo-600 text-white transition-colors">
+                <i class="fa-solid fa-user-check mr-1"></i>Relawan Tetap
+            </button>
+            <button id="tabPjTemporer" type="button" onclick="pjGantiTab('temporer')" class="flex-1 px-3 py-2.5 rounded-xl text-xs font-black text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                <i class="fa-solid fa-people-carry-box mr-1"></i>Temporer / Kerja Bakti
+            </button>
+        </div>
+
+        <div id="pjTabTetap" class="space-y-4">
+        <!-- LAYAR ABSEN CEPAT: daftar pantauan menetap lintas hari -->
+        <section class="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-5 border-b border-slate-100 dark:border-slate-700">
+                <div>
+                    <h2 class="text-xl font-black flex items-center gap-2"><i class="fa-solid fa-user-check text-indigo-600"></i>Daftar Relawan Tetap Dalam Pantauan</h2>
+                    <p class="text-xs text-indigo-600 dark:text-indigo-300 font-bold mt-1">Lokasi aktif: <span id="pjLokasiAktif">-</span> - <span id="statAktif">0</span> relawan</p>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2 w-full lg:w-auto">
+                    <label class="relative">
+                        <i class="fa-regular fa-calendar absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input id="pjTanggalKontrol" type="date" disabled class="w-full sm:w-44 pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-sm font-bold">
+                    </label>
+                    <label class="relative flex-1 lg:w-64">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input id="cariPantauan" type="search" placeholder="Cari nama atau NIP..." class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm">
+                    </label>
+                    <button id="btnTambahRelawan" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl whitespace-nowrap">
+                        <i class="fa-solid fa-users mr-1"></i>Tambah Anggota
+                    </button>
+                </div>
             </div>
-            <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4">
-                <p class="text-xs font-bold text-slate-500 dark:text-slate-400">Hadir pagi</p>
-                <p id="statPagi" class="text-3xl font-black text-emerald-600">0</p>
-                <p id="statPagiHariIni" class="text-[11px] text-slate-400">hari ini</p>
+
+            <div class="flex gap-1 overflow-x-auto px-4 pt-3 border-b border-slate-100 dark:border-slate-700" role="tablist" aria-label="Filter kehadiran hari ini">
+                <button type="button" class="pj-tab border-b-2 border-orange-500 text-orange-600 px-4 py-3 text-sm font-black whitespace-nowrap" data-pj-filter="belum" aria-pressed="true">Belum Ada Absen <span id="countBelum" class="ml-1 rounded-full bg-orange-100 text-orange-700 px-2 py-0.5 text-xs">0</span></button>
+                <button type="button" class="pj-tab border-b-2 border-transparent text-slate-500 px-4 py-3 text-sm font-black whitespace-nowrap" data-pj-filter="pagi" aria-pressed="false">Masuk Pagi <span id="countPagi" class="ml-1 rounded-full bg-slate-100 dark:bg-slate-700 px-2 py-0.5 text-xs">0</span></button>
+                <button type="button" class="pj-tab border-b-2 border-transparent text-slate-500 px-4 py-3 text-sm font-black whitespace-nowrap" data-pj-filter="malam" aria-pressed="false">Masuk Malam <span id="countMalam" class="ml-1 rounded-full bg-slate-100 dark:bg-slate-700 px-2 py-0.5 text-xs">0</span></button>
+                <button type="button" class="pj-tab border-b-2 border-transparent text-slate-500 px-4 py-3 text-sm font-black whitespace-nowrap" data-pj-filter="semua" aria-pressed="false">Semua <span id="countSemua" class="ml-1 rounded-full bg-slate-100 dark:bg-slate-700 px-2 py-0.5 text-xs">0</span></button>
             </div>
-            <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4">
-                <p class="text-xs font-bold text-slate-500 dark:text-slate-400">Hadir malam</p>
-                <p id="statMalam" class="text-3xl font-black text-indigo-600">0</p>
-                <p id="statMalamHariIni" class="text-[11px] text-slate-400">hari ini</p>
-            </div>
+
+            <div id="pjDaftarRelawan" class="p-4 space-y-3"></div>
+            <p id="pjDaftarKosong" class="hidden p-6 text-center text-sm text-slate-500">
+                Belum ada relawan pada tampilan ini. Klik <b>Tambah Anggota</b> untuk mengambil relawan tetap dari Master Data.
+            </p>
         </section>
 
-        <!-- GRAFIK -->
-        <section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4">
-            <div class="flex items-center justify-between mb-2">
-                <h2 class="text-sm font-bold">Kehadiran 14 hari terakhir</h2>
-                <div class="flex items-center gap-3 text-[11px] text-slate-500">
+        <!-- RINGKASAN SEKUNDER: tidak mengganggu pekerjaan absen utama -->
+        <details class="group bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700">
+            <summary class="cursor-pointer list-none p-4 flex items-center justify-between text-sm font-bold">
+                <span><i class="fa-solid fa-chart-column text-indigo-500 mr-2"></i>Ringkasan 14 Hari</span>
+                <i class="fa-solid fa-chevron-down text-slate-400 transition-transform group-open:rotate-180"></i>
+            </summary>
+            <div class="p-4 pt-0">
+                <div class="flex items-center justify-end gap-3 text-[11px] text-slate-500 mb-2">
                     <span><i class="fa-solid fa-square text-emerald-500 mr-1"></i>Pagi</span>
                     <span><i class="fa-solid fa-square text-indigo-500 mr-1"></i>Malam</span>
                 </div>
+                <div id="pjGrafik" class="flex items-end gap-1 h-24"></div>
             </div>
-            <div id="pjGrafik" class="flex items-end gap-1 h-24"></div>
-        </section>
+        </details>
+        </div>
 
-        <!-- DAFTAR RELAWAN HARI INI -->
-        <section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700">
-            <div class="flex items-center justify-between p-4 border-b border-slate-100 dark:border-slate-700">
-                <div>
-                    <h2 class="text-sm font-bold">Relawan hari ini</h2>
-                    <p id="pjTanggalHariIni" class="text-[11px] text-slate-500"></p>
+        <!-- TAB TEMPORER / KERJA BAKTI -->
+        <div id="pjTabTemporer" class="hidden space-y-4">
+            <section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                <div class="p-4 md:p-5 border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/30">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <h2 class="text-sm font-bold">Absen Temporer / Kerja Bakti</h2>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400">Catat peserta kerja bakti/temporer. Data masuk ke database temporer PJ (terpisah dari relawan tetap).</p>
+                        </div>
+                        <span id="pjTemporerTanggalLabel" class="text-[11px] font-bold text-slate-400"></span>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+                        <div>
+                            <label class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2 block">Tanggal</label>
+                            <input id="pjTemporerTanggal" type="date" onchange="pjTemporerSimpanDraft()" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-3 outline-none font-semibold text-slate-800 dark:text-slate-100 focus:border-primary focus:ring-1 focus:ring-primary">
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2 block">Sesi Bertugas</label>
+                            <select id="pjTemporerSesi" onchange="pjTemporerSimpanDraft()" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-3 outline-none font-semibold text-slate-800 dark:text-slate-100 focus:border-primary focus:ring-1 focus:ring-primary">
+                                <option value="Pagi">☀️ Pagi</option>
+                                <option value="Malam">🌙 Malam</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2 block">Keterangan (opsional)</label>
+                            <input id="pjTemporerKeterangan" type="text" oninput="pjTemporerSimpanDraft()" placeholder="Contoh: kerja bakti masjid" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-3 outline-none font-semibold text-slate-800 dark:text-slate-100 focus:border-primary focus:ring-1 focus:ring-primary">
+                        </div>
+                    </div>
                 </div>
-                <button id="btnTambahRelawan" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-xl">
-                    <i class="fa-solid fa-user-plus mr-1"></i>Tambah
-                </button>
-            </div>
-            <div id="pjDaftarRelawan" class="divide-y divide-slate-100 dark:divide-slate-700"></div>
-            <p id="pjDaftarKosong" class="hidden p-6 text-center text-sm text-slate-500">
-                Belum ada relawan. Klik <b>Tambah</b> untuk memasukkan relawan tetap dari master data.
-            </p>
-        </section>
+
+                <div class="p-4 md:p-5">
+                    <datalist id="pjTemporerListBidang"></datalist>
+                    <datalist id="pjTemporerListOrg"></datalist>
+
+                    <div id="pjTemporerStepPaste">
+                        <label class="text-sm font-bold text-slate-700 dark:text-slate-200 mb-2 block"><i class="fa-solid fa-paste text-primary mr-1"></i> Input Kehadiran Temporer (Smart Parser)</label>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/20 p-3 rounded-lg"><i class="fa-solid fa-circle-info text-blue-500 mr-1"></i> <strong>Tip:</strong> Paste langsung dari WA atau Excel. Baris sakral, <em>*ABSENSI (lokasi)*</em>, Hari/Tgl, dan <em>Nama PJ : ...</em> dilewati otomatis; sesi diambil dari baris <em>Waktu : Pagi/Malam</em> (istilah lama “Siang” dibaca sebagai Pagi). Sistem memisahkan <code>Nama / Bidang / Asal Organisasi</code> lalu menandai duplikat.</p>
+                        <textarea id="pjTemporerNama" rows="8" oninput="pjTemporerSimpanDraft()" placeholder="Paste data absensi (Excel / WA) di sini..." class="w-full bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-xl p-4 text-sm outline-none resize-y font-mono whitespace-pre text-slate-800 dark:text-slate-100 focus:border-primary focus:ring-1 focus:ring-primary"></textarea>
+                        <div class="mt-4 flex flex-col sm:flex-row gap-2">
+                            <button type="button" onclick="pjTemporerPreview()" class="flex-1 bg-slate-800 hover:bg-slate-900 dark:bg-primary dark:hover:bg-indigo-600 text-white font-bold py-3.5 rounded-xl transition-all shadow-sm flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-list-check"></i> Pratinjau &amp; Finalisasi Data
+                            </button>
+                            <button id="btnMuatTemporer" type="button" onclick="pjMuatTemporer()" class="bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold px-4 py-3 rounded-xl whitespace-nowrap">
+                                <i class="fa-solid fa-rotate mr-1"></i> Muat Daftar
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="pjTemporerStepReview" class="hidden">
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 gap-3">
+                            <div>
+                                <h3 class="text-lg font-bold text-primary"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Data Preview</h3>
+                                <p class="text-[11px] md:text-xs text-slate-500 dark:text-slate-400 mt-1">Geser tabel ke kanan-kiri (scroll) untuk mengedit bidang dan organisasi.</p>
+                            </div>
+                            <button type="button" onclick="pjTemporerKembaliEdit()" class="text-sm bg-white dark:bg-slate-700 text-red-600 dark:text-red-400 font-bold hover:bg-red-50 dark:hover:bg-red-500/10 px-4 py-2 rounded-xl border border-red-200 dark:border-red-500/20 transition-colors shadow-sm w-full md:w-auto text-center">
+                                <i class="fa-solid fa-rotate-left mr-1"></i> Kembali Edit Teks
+                            </button>
+                        </div>
+                        <div id="pjTemporerSummary" class="flex flex-wrap gap-2 mb-3"></div>
+                        <div class="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden mb-6 shadow-sm">
+                            <div class="max-h-[60vh] overflow-auto custom-scroll w-full">
+                                <table class="w-full text-left text-sm whitespace-nowrap min-w-max">
+                                    <thead class="bg-slate-100 dark:bg-slate-700/50 text-slate-600 dark:text-slate-300 font-bold sticky top-0 shadow-sm z-10 border-b border-slate-200 dark:border-slate-600">
+                                        <tr>
+                                            <th class="px-4 py-3 w-12 min-w-[50px] text-center text-xs uppercase tracking-wide">No</th>
+                                            <th class="px-4 py-3 min-w-[210px] text-xs uppercase tracking-wide">Nama Personel</th>
+                                            <th class="px-4 py-3 min-w-[180px] text-xs uppercase tracking-wide">Bidang / Jabatan</th>
+                                            <th class="px-4 py-3 min-w-[200px] text-xs uppercase tracking-wide">Asal Organisasi</th>
+                                            <th class="px-4 py-3 min-w-[130px] text-xs uppercase tracking-wide">Status</th>
+                                            <th class="px-4 py-3 w-16 min-w-[50px] text-center text-xs uppercase tracking-wide">Hapus</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="pjTemporerStagingBody" class="divide-y divide-slate-100 dark:divide-slate-700/50 bg-white dark:bg-slate-800"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <button type="button" id="pjTemporerSubmit" onclick="pjTemporerSubmit()" class="w-full bg-primary hover:bg-indigo-700 text-white font-bold py-4 rounded-xl transition-all shadow-md text-base flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-cloud-arrow-up"></i> Simpan Permanen ke Database
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700">
+                <div class="flex items-center justify-between p-4 border-b border-slate-100 dark:border-slate-700">
+                    <div>
+                        <h2 class="text-sm font-bold">Daftar temporer</h2>
+                        <p id="pjTemporerRingkas" class="text-[11px] text-slate-500">-</p>
+                    </div>
+                    <span id="pjTemporerCount" class="text-xs font-black text-indigo-600 dark:text-indigo-400">0</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 dark:bg-slate-700/50 text-slate-500 dark:text-slate-400 font-bold">
+                            <tr>
+                                <th class="px-3 py-2">Nama</th>
+                                <th class="px-3 py-2">Bidang / Jabatan</th>
+                                <th class="px-3 py-2">Asal Organisasi</th>
+                                <th class="px-3 py-2">Sesi</th>
+                                <th class="px-3 py-2">Keterangan</th>
+                                <th class="px-3 py-2">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pjTabelTemporer" class="divide-y divide-slate-100 dark:divide-slate-700"></tbody>
+                    </table>
+                </div>
+                <p id="pjTemporerKosong" class="hidden p-6 text-center text-sm text-slate-500">Belum ada absen temporer pada tanggal ini.</p>
+            </section>
+        </div>
 
         <!-- RIWAYAT -->
         <section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700">
             <div class="p-4 border-b border-slate-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
-                <h2 class="text-sm font-bold">Riwayat absen</h2>
-                <div class="flex items-center gap-2">
+                <div>
+                    <h2 class="text-sm font-bold">Riwayat absen</h2>
+                    <p class="text-[11px] text-slate-500">Tetap atau temporer/kerja bakti.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="pjJenisRiwayat" class="text-xs font-bold px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900">
+                        <option value="tetap" selected>Relawan Tetap</option>
+                        <option value="temporer">Temporer / Kerja Bakti</option>
+                    </select>
                     <select id="pjPeriodeRiwayat" class="text-xs font-bold px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900">
                         <option value="hari">Hari ini</option>
                         <option value="7">7 hari terakhir</option>
@@ -181,20 +316,47 @@
 
     <!-- MODAL TAMBAH RELAWAN -->
     <div id="modalTambah" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm p-4 items-center justify-center">
-        <div class="w-full max-w-md bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-5 space-y-3 max-h-[85vh] flex flex-col">
+        <div class="w-full max-w-2xl bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-5 space-y-3 max-h-[90vh] flex flex-col">
             <div class="flex items-center justify-between">
-                <h2 class="text-sm font-bold">Tambah relawan ke lokasi</h2>
+                <div>
+                    <h2 class="text-sm font-bold">Tambah Relawan Tetap ke Pantauan</h2>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Pilih satu per satu atau centang beberapa relawan sekaligus.</p>
+                </div>
                 <button type="button" id="tutupTambah" class="text-slate-400 hover:text-red-500"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <input id="cariRelawan" type="search" placeholder="Cari nama atau NIP..." class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 dark:bg-slate-900 px-3 py-2">
+                <label class="flex items-center gap-2 text-xs font-bold cursor-pointer"><input id="pilihSemuaRelawan" type="checkbox" class="accent-emerald-600">Pilih semua yang tersedia</label>
+                <span class="text-xs text-slate-500"><b id="jumlahRelawanDipilih">0</b> dipilih</span>
+            </div>
             <div id="hasilCariRelawan" class="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700"></div>
             <p id="cariRelawanKosong" class="hidden text-center text-xs text-slate-500 py-4">Tidak ada relawan tetap yang cocok.</p>
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
+                <button type="button" id="batalTambahRombongan" class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 text-xs font-bold">Tutup</button>
+                <button type="button" id="btnTambahRombongan" disabled class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed"><i class="fa-solid fa-users mr-1"></i>Tambahkan Terpilih</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL TRANSFER: satu relawan tidak boleh aktif di dua lokasi -->
+    <div id="modalTransfer" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm p-4 items-center justify-center">
+        <div class="w-full max-w-2xl bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-5 space-y-3 max-h-[90vh] flex flex-col">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-sm font-bold">Transfer Relawan Antarproyek</h2>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Perpindahan selesai setelah PJ asal dan PJ tujuan menyetujui.</p>
+                </div>
+                <button type="button" id="tutupTransfer" class="text-slate-400 hover:text-red-500"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="daftarTransfer" class="flex-1 overflow-y-auto space-y-2"></div>
+            <p id="transferKosong" class="hidden text-center text-xs text-slate-500 py-6">Belum ada permintaan transfer.</p>
         </div>
     </div>
 
     <div id="toastPj" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-xl text-white text-sm font-bold shadow-lg"></div>
 
     <script src="js/supabase-config.js?v=41"></script>
-    <script src="js/pj.js?v=1"></script>
+    <script src="js/pj.js?v=9"></script>
 </body>
 </html>
+
