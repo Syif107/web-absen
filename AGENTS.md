@@ -70,3 +70,17 @@ WHERE n.nspname = 'public' AND proname IN ('simpan_personel_v4','simpan_personel
 Harus `t` untuk kedua baris. Kalau `simpan_personel_v5` = `f`, **jangan rilis `f47b719`** — yang perlu dilengkapi v5 produksi, bukan klien.
 
 **Catatan git penting:** working tree masih membawa pekerjaan fase42-46 yang belum di-commit (`js/pj.js` 1025 baris, `js/master.js` 285+ baris, `master.html` 45+ baris, rewrite `AGENTS.md` 141→37 baris, 10 dokumen `.md` terhapus, `absen-sektor.html` + `js/absen-sektor.js` sudah ter-stage, 9 file `db/`+`tests/` baru). Karena itu commit unit ini tidak memakai `git add <file>` penuh untuk file yang bercampur: dibuat patch dari versi `HEAD` + edit sendiri lalu `git apply --cached`, sehingga commit hanya memuat hunk miliknya. `git commit` juga meng-commit seluruh index — cek `git diff --cached --name-only` sebelum commit, dan kembalikan status staged `absen-sektor.*` setelahnya.
+
+## Catatan Sesi 2026-12-16 — Penyatuan Dashboard & Riwayat PJ (branch `fitur/dashboard-relawan-terpadu`)
+
+**Sudah selesai sebelum unit ini (baseline):**
+- Baseline branch `fitur/masa-kerja-zona` (commit `18af7bd`) sudah di-push ke `origin`; branch kerja `fitur/dashboard-relawan-terpadu` dibuat dari commit tersebut di folder kanonik `Z:\web-absen`.
+- Sumber live `:5600` = `Z:\web-absen`. Kontrak database yang sudah ada dan dipakai ulang: `v_absen_pj_dashboard` (Fase46, penggabung absen PJ tetap `hadir` + `absen_pj_temporer`), `admin_riwayat_tetap` (Fase37), `admin_riwayat_pj_temporer` (Fase43/45), `pj_riwayat`, `pj_temporer_riwayat` (Fase45), serta `master_relawan.status_relawan` (`tetap`/`temporer`, default `temporer`).
+- Tidak menambah/mengubah DDL database produksi pada unit ini; frontend memakai view/RPC yang sudah ada.
+
+**Rencana yang akan dikerjakan di branch ini:**
+1. `index.html` + `js/dashboard.js`: filter Keaktifan Relawan Semua/Tetap/Temporer untuk KPI kehadiran, grafik, top relawan, live feed, modal rincian, dan rekap harian. Baris log manual/Google Form diklasifikasikan lewat `status_relawan` master (default `temporer` bila tidak bertanda `tetap`); baris PJ memakai `kategori` view. `dashboard-tetap.html`, `dashboard-temporer.html`, `dashboard-gabungan.html` jadi pengalih ke `index.html?status=...`; menu ganda dihapus dari `js/app.js`.
+2. `riwayat.html` + `js/riwayat.js`: satu riwayat admin dengan default `Semua Sumber` = log kanonik + PJ tetap + PJ temporer; badge sumber/status, filter sumber (`semua`, `log`, `tetap_pj`, `temporer_pj`), perbaikan argumen periode RPC temporer (`periode.mulai`/`periode.selesai`), fallback view lokasi untuk non-admin, dan tautan `riwayat-tetap.html` dihapus/dialihkan.
+3. `pj.html` + `js/pj.js`: riwayat PJ punya opsi `Semua (Tetap + Temporer)` sebagai default yang memuat `pj_riwayat` + `pj_temporer_riwayat` dalam satu tabel bertanda.
+4. `js/laporan.js`, `js/kalender.js`, `js/statistik.js`, `js/export-rekap.js`: mengambil/menggabungkan `v_absen_pj_dashboard` ke sumber log kanonik, dedupe slot agar laporan/ekspor tidak menghitung ganda, tetap memasukkan personel PJ yang tidak ada di master reguler.
+5. Uji: sesuaikan/tambah `tests/*.test.mjs`, jalankan `npm test` dan alat audit `tools/audit/*`; naikkan versi cache `sw.js`; catat hasil akhir di AGENTS.md, commit, dan push branch.
