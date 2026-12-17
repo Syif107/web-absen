@@ -7,9 +7,19 @@
 // ==========================================
 if (!window.location.pathname.includes('login.html')) {
     if (!isSessionAlive()) {
-        supabaseLogout();
-        window.location.replace('login.html');
+        if (bacaRefreshRelawan()) {
+            pastikanSesiSiap().then((siap) => {
+                if (!siap) {
+                    supabaseLogout();
+                    window.location.replace('login.html');
+                }
+            });
+        } else {
+            supabaseLogout();
+            window.location.replace('login.html');
+        }
     }
+    mulaiPenjagaSesi();
 }
 
 // ==========================================

@@ -9,6 +9,10 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 
 // Nama kunci penyimpanan sesi (jangan diubah tanpa menyesuaikan seluruh halaman)
 const RELAWAN_TOKEN_KEY = 'relawan_token';
+const RELAWAN_REFRESH_KEY = 'relawan_refresh_token';
+const RELAWAN_AKTIF_KEY = 'relawan_terakhir_aktif';
+const SESI_IDLE_MS = 8 * 60 * 60 * 1000;
+const SESI_SEGARKAN_SEBELUM_DETIK = 5 * 60;
 
 // Token hanya bertahan selama tab/sesi browser aktif. Token lama yang pernah
 // tersimpan permanen dipindahkan sekali lalu dihapus dari localStorage.
@@ -22,13 +26,23 @@ function bacaTokenRelawan() {
     return token || null;
 }
 
-function simpanTokenRelawan(token) {
+function bacaRefreshRelawan() {
+    return sessionStorage.getItem(RELAWAN_REFRESH_KEY) || null;
+}
+
+function simpanTokenRelawan(token, refreshToken) {
     sessionStorage.setItem(RELAWAN_TOKEN_KEY, token);
+    if (refreshToken !== undefined) {
+        if (refreshToken) sessionStorage.setItem(RELAWAN_REFRESH_KEY, refreshToken);
+        else sessionStorage.removeItem(RELAWAN_REFRESH_KEY);
+    }
     localStorage.removeItem(RELAWAN_TOKEN_KEY);
 }
 
 function hapusTokenRelawan() {
     sessionStorage.removeItem(RELAWAN_TOKEN_KEY);
+    sessionStorage.removeItem(RELAWAN_REFRESH_KEY);
+    sessionStorage.removeItem(RELAWAN_AKTIF_KEY);
     localStorage.removeItem(RELAWAN_TOKEN_KEY);
 }
 
@@ -71,13 +85,15 @@ async function supabaseLogin(email, password) {
         throw err;
     }
 
-    simpanTokenRelawan(data.access_token);
+    simpanTokenRelawan(data.access_token, data.refresh_token || '');
+    catatAktivitasSesi(true);
     return data;
 }
 
 /** Keluar: hapus token dari penyimpanan lokal. */
 function supabaseLogout() {
     hapusTokenRelawan();
+    hentikanPenjagaSesi();
 }
 
 /** Mengambil info user dari token aktif (payload JWT). Null bila tidak ada/tidak valid. */
@@ -98,6 +114,7 @@ function getCurrentSessionUser() {
 
 /** Cek apakah pengguna masih login dan token belum kedaluwarsa. */
 function isSessionAlive() {
+    if (sesiIdleBerakhir()) return false;
     const payload = getCurrentSessionUser();
     if (!payload) return false;
     if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) return false;
@@ -107,13 +124,143 @@ function isSessionAlive() {
 /** Akses token aktif. Null bila belum login. */
 function getAccessToken() {
     return bacaTokenRelawan();
-} 
+}
+
+let _janjiSegarkan = null;
+let _timerPerpanjang = null;
+let _timerIdle = null;
+let _aktivitasTerakhirDitulis = 0;
+
+function catatAktivitasSesi(paksa = false) {
+    if (!paksa && sesiIdleBerakhir()) {
+        supabaseLogout();
+        if (!window.location.pathname.includes('login.html')) {
+            window.location.replace('login.html');
+        }
+        return;
+    }
+    const sekarang = Date.now();
+    if (!paksa && sekarang - _aktivitasTerakhirDitulis < 30000) return;
+    _aktivitasTerakhirDitulis = sekarang;
+    try {
+        sessionStorage.setItem(RELAWAN_AKTIF_KEY, String(sekarang));
+    } catch (e) { /* abaikan */ }
+}
+
+function sesiIdleBerakhir() {
+    const terakhir = Number(sessionStorage.getItem(RELAWAN_AKTIF_KEY) || 0);
+    return terakhir > 0 && Date.now() - terakhir > SESI_IDLE_MS;
+}
+
+function hentikanPenjagaSesi() {
+    if (_timerPerpanjang) clearTimeout(_timerPerpanjang);
+    if (_timerIdle) clearInterval(_timerIdle);
+    _timerPerpanjang = null;
+    _timerIdle = null;
+}
+
+async function segarkanSesi() {
+    if (_janjiSegarkan) return _janjiSegarkan;
+    const refreshToken = bacaRefreshRelawan();
+    if (!refreshToken) return false;
+    _janjiSegarkan = (async () => {
+        try {
+            const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+                method: 'POST',
+                headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ refresh_token: refreshToken })
+            });
+            if (!response.ok) {
+                hapusTokenRelawan();
+                return false;
+            }
+            const data = await response.json();
+            if (!data || !data.access_token) {
+                hapusTokenRelawan();
+                return false;
+            }
+            simpanTokenRelawan(data.access_token, data.refresh_token || refreshToken);
+            return true;
+        } catch (e) {
+            return false;
+        } finally {
+            _janjiSegarkan = null;
+        }
+    })();
+    return _janjiSegarkan;
+}
+
+async function pastikanSesiSiap() {
+    if (sesiIdleBerakhir()) {
+        supabaseLogout();
+        return false;
+    }
+    const payload = getCurrentSessionUser();
+    const sekarang = Math.floor(Date.now() / 1000);
+    if (payload && (!payload.exp || payload.exp - sekarang > SESI_SEGARKAN_SEBELUM_DETIK)) {
+        return true;
+    }
+    if (bacaRefreshRelawan()) return segarkanSesi();
+    hapusTokenRelawan();
+    return false;
+}
+
+function jadwalkanPerpanjangSesi() {
+    if (_timerPerpanjang) clearTimeout(_timerPerpanjang);
+    const payload = getCurrentSessionUser();
+    if (!payload || !payload.exp) return;
+    const sisaMs = payload.exp * 1000 - Date.now();
+    const delay = Math.max(0, sisaMs - SESI_SEGARKAN_SEBELUM_DETIK * 1000);
+    _timerPerpanjang = setTimeout(async () => {
+        const siap = await pastikanSesiSiap();
+        if (!siap) {
+            supabaseLogout();
+            if (!window.location.pathname.includes('login.html')) {
+                window.location.replace('login.html');
+            }
+            return;
+        }
+        jadwalkanPerpanjangSesi();
+    }, Math.min(delay, 2147483647));
+}
+
+function mulaiPenjagaSesi() {
+    if (window.location.pathname.includes('login.html')) return;
+    if (!bacaTokenRelawan() && !bacaRefreshRelawan()) return;
+    if (!sessionStorage.getItem(RELAWAN_AKTIF_KEY)) catatAktivitasSesi(true);
+    if (sesiIdleBerakhir()) {
+        supabaseLogout();
+        window.location.replace('login.html');
+        return;
+    }
+    if (!_timerIdle) {
+        ['click', 'keydown', 'touchstart', 'mousemove'].forEach((nama) => {
+            window.addEventListener(nama, () => catatAktivitasSesi(), { passive: true });
+        });
+        _timerIdle = setInterval(() => {
+            if (!sesiIdleBerakhir()) return;
+            supabaseLogout();
+            window.location.replace('login.html');
+        }, 60 * 1000);
+    }
+    jadwalkanPerpanjangSesi();
+}
 
 /**
  * Fungsi serbaguna (Helper) untuk mengambil, menambah, mengubah, atau menghapus data di Supabase.
  * Tidak perlu lagi membuat fetch berulang-ulang di setiap halaman HTML.
  */
-async function supabaseFetch(endpoint, method = 'GET', data = null) {
+async function supabaseFetch(endpoint, method = 'GET', data = null, sudahCobaSegarkan = false) {
+    const diHalamanLogin = window.location.pathname.includes('login.html');
+    if (!diHalamanLogin) {
+        const adaToken = !!bacaTokenRelawan();
+        const siap = await pastikanSesiSiap();
+        if (adaToken && !siap && !bacaTokenRelawan()) {
+            window.location.replace('login.html');
+            return { status: "error", message: "Sesi login sudah berakhir, silakan login ulang." };
+        }
+    }
+
     // PENTING: pakai token user yang benar-benar login (hasil Auth), bukan anon key.
     // Kalau tidak ada token (belum login), fallback ke anon key -- tapi karena RLS
     // sudah dibatasi ke role 'authenticated', request tanpa token user akan ditolak/kosong.
@@ -138,6 +285,11 @@ async function supabaseFetch(endpoint, method = 'GET', data = null) {
 
     try {
         const response = await fetch(`${SUPABASE_URL}/rest/v1/${endpoint}`, options);
+
+        if (response.status === 401 && !sudahCobaSegarkan && bacaRefreshRelawan()) {
+            const bisa = await segarkanSesi();
+            if (bisa) return supabaseFetch(endpoint, method, data, true);
+        }
 
         // Token sudah expired/invalid -> paksa login ulang, jangan biarkan halaman
         // diam-diam menampilkan data kosong seolah semuanya baik-baik saja.
