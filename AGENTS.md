@@ -183,3 +183,18 @@ meneruskan `/auth`+`/rest` ke DB bersama. **Frontend `main`/`absen.kaseban.my.id
 (otomatis tetap lama sampai `main` dipush). Catatan: hapus baris di preview menghapus baris nyata
 di DB bersama. Urutan rilis produksi tetap: push `main` → cek auto-deploy (`riwayat.js?v=<commit>`,
 `POST rpc/admin_hapus_absen_pj_temporer` anon → `42501`, bukan `404 PGRST202`).
+
+## Catatan Sesi 2026-12-17 14:47 WIB — Mulai Eksekusi Fase52 (Avatar PJ) & Fase53 (Zona)
+
+Pemilik menyetujui dua rencana dan meminta pencatatan sebelum + sesudah eksekusi:
+`.hermes/plans/2026-12-17_143359-foto-avatar-pj-lebih-besar.md` (fase52: avatar daftar pantauan &
+tambah anggota PJ jadi `w-16 h-16`, ikon fallback `text-2xl`, `pj.js?v=12`) dan
+`.hermes/plans/2026-12-17_144526-zona-foto-sisa-hari-kosongkan-masa-kerja.md` (fase53: migrasi
+`db/fase53_zona_foto_masa_kerja.sql` — `zona_daftar_relawan` + `foto_url`/`foto_path`/`sisa_hari`,
+`zona_hapus_masa_kerja(p_kode, p_nip)`, `zona_simpan_masa_kerja` + `sisa_hari`; UI `zona.js?v=2`
+avatar+popup, label sisa hari, tombol Kosongkan).
+- State sebelum eksekusi: branch `fitur/hapus-absen-pj` @ `c70efba`, `npm test` 149 lulus / 0 gagal,
+  working tree hanya noise lama (`db/fase49_izin_view_absen_pj.sql`, `tests/fase49-izin-view-pj.test.mjs`,
+  file untracked). Belum ada perubahan fase52/fase53.
+- Rencana rilis: fase52 commit + push branch tanpa migrasi; fase53 harness SQL sementara → commit →
+  backup + terapkan migrasi fase53 ke DB bersama untuk preview `:5600` (bukan push `main`/produksi).
