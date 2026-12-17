@@ -882,7 +882,7 @@ function renderTabelRiwayat(data, tampilkanSemua = false) {
                 <td class="px-4 py-3 text-slate-600 dark:text-slate-300 text-xs font-semibold">${orgTampil}</td>
                 <td class="admin-only no-print px-4 py-3 text-center">
                     ${isPj
-                        ? '<span class="text-[10px] text-slate-400 font-semibold">Kelola di PJ</span>'
+                        ? `<button onclick="hapusBarisPjDariTombol(this)" data-sumber="${escapeAttribute(r._sumber)}" data-id="${idAttr}" data-nip="${nipAttr}" data-nama="${namaAttr}" data-tanggal="${tanggalAttr}" data-sesi="${sesiAttr}" data-lokasi="${lokasiAttr}" class="bg-red-100 text-red-700 hover:bg-red-200 text-xs font-bold p-2 rounded-lg transition-colors shadow-sm" title="Hapus absen PJ (salah catat)"><i class="fa-solid fa-trash"></i></button>`
                         : `<div class="flex items-center justify-center gap-2">
                         <button onclick="bukaModalEditLogDariTombol(this)" data-id="${idAttr}" data-nip="${nipAttr}" data-nama="${namaAttr}" data-tanggal="${tanggalAttr}" data-sesi="${sesiAttr}" data-lokasi="${lokasiAttr}" data-org="${orgAttr}" class="bg-blue-100 text-blue-700 hover:bg-blue-200 text-xs font-bold p-2 rounded-lg transition-colors shadow-sm" title="Edit atau hubungkan personel">
                             <i class="fa-solid fa-pen-to-square"></i>
@@ -1038,6 +1038,40 @@ async function deleteSingleLog(id) {
 
 function deleteSingleLogDariTombol(button) {
     deleteSingleLog(button.dataset.id || '');
+}
+
+async function hapusBarisPjDariTombol(button) {
+    if (!userIsAdmin()) {
+        showToast("Hanya admin yang boleh menghapus riwayat.", "error");
+        return;
+    }
+    const sumber = button.dataset.sumber || '';
+    const nama = button.dataset.nama || '-';
+    const tanggal = button.dataset.tanggal || '';
+    const sesi = button.dataset.sesi || '';
+    const lokasi = button.dataset.lokasi || '-';
+    const label = sumber === 'temporer_pj' ? 'Temporer PJ / Kerja Bakti' : 'PJ Relawan Tetap';
+    if (!confirm(`Hapus absen ${label}\n${nama}\n${tanggal} • ${sesi} • ${lokasi}?\n\nAbsen ini dihapus permanen. Riwayat lain dan penugasan tidak ikut terhapus.`)) return;
+
+    let loading = showToast("Menghapus absen PJ...", "loading");
+    try {
+        const res = sumber === 'temporer_pj'
+            ? await callSupabaseRpc('admin_hapus_absen_pj_temporer', { p_id: Number(button.dataset.id) })
+            : await callSupabaseRpc('admin_hapus_absen_pj_tetap', {
+                p_nip: button.dataset.nip || '',
+                p_tanggal: tanggal,
+                p_sesi: sesi
+            });
+        if (!res || res.status !== 'success') {
+            throw new Error(res?.message || 'Database menolak penghapusan');
+        }
+        loading.remove();
+        showToast(`Absen ${nama} (${tanggal} ${sesi}) berhasil dihapus.`, "success");
+        await loadRiwayatData();
+    } catch (err) {
+        loading.remove();
+        showToast(err.message || "Gagal menghapus absen PJ.", "error");
+    }
 }
 
 async function deleteBulkLogs() {
