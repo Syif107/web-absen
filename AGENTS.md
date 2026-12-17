@@ -135,3 +135,44 @@ Harus `t` untuk kedua baris. Kalau `simpan_personel_v5` = `f`, **jangan rilis `f
 - Uji Masuk Malam jam `00:xx–01:00` WIB masih perlu dijalankan di jendela 19:00–01:00 WIB.
 - Derau yang tidak disentuh: satu baris CRLF di `AGENTS.md`, CRLF `tests/fase48-relawan-terpadu.test.mjs`, mode 100755 `db/fase49_izin_view_absen_pj.sql` & `tests/fase49-izin-view-pj.test.mjs`, `.AGENTS.md.swp` basi (tidak ada proses pemegang), untracked `Microsoft/`, `fix_test.cjs`, `tmp_fix.mjs`.
 - `fase36` tetap jangan dijalankan apa adanya (menghapus `foto_url`/`alamat`).
+
+## Catatan Sesi 2026-12-17 — Hapus Riwayat Absen PJ (Fase 50)
+
+**Permintaan pemilik:** menambah kemampuan menghapus kesalahan absen yang baru disadari. Sebelumnya
+baris `log_absensi` sudah bisa dihapus admin di `riwayat.html`, tetapi baris PJ read-only
+("Kelola di PJ"): `pj_hapus_absen` hanya menghapus absen hari ini dan `pj_temporer_hapus` per id
+dengan kode lokasi, jadi kesalahan lama tidak bisa dibetulkan.
+
+**Migrasi baru `db/fase50_admin_hapus_absen_pj.sql` (belum diterapkan ke DB produksi):**
+- `admin_hapus_absen_pj_tetap(p_nip text, p_tanggal date, p_sesi text)` — kunci unik
+  `absen_relawan_tetap (nip, tanggal, sesi)`; `sesi` dinormalkan `initcap(lower(...))`.
+- `admin_hapus_absen_pj_temporer(p_id bigint)` — kunci `absen_pj_temporer.id`.
+- Keduanya `SECURITY DEFINER SET search_path = public, extensions`, `public.fase17_admin()`
+  (pesan `42501`), `REVOKE ALL ... FROM PUBLIC, anon`, `GRANT EXECUTE ... TO authenticated`;
+  `NOTIFY pgrst, 'reload schema'`.
+- CHECK `absen_pj_audit_aksi_check` diperluas `('absen','batal','lepas','hapus')`;
+  `absen_pj_audit.nip` dibuat nullable untuk temporer tanpa NIP. Setiap hapus menulis audit
+  `aksi='hapus'` berisi salinan data baris (`oleh_pj` = email admin dari `request.jwt.claims`,
+  fallback `'admin'`).
+- Tidak menyentuh `relawan_penugasan`, `master_relawan`, atau riwayat lain.
+
+**UI (`js/riwayat.js?v=5`, `riwayat.html`):** sel aksi baris PJ kini tombol hapus admin-only
+`hapusBarisPjDariTombol(this)` (data-sumber/data-nip/data-tanggal/data-sesi/data-lokasi, plus
+data-id untuk temporer) dengan dialog konfirmasi yang menyebut nama/tanggal/sesi/lokasi, memanggil
+RPC fase50, cek `res.status !== 'success'`, lalu `loadRiwayatData()`. `deleteSingleLog` /
+`deleteBulkLogs` untuk `log_absensi` tidak diubah. Tidak ada hapus massal untuk baris PJ.
+
+**Test & verifikasi:** `tests/fase50-hapus-absen-pj.test.mjs` (3 tes: kontrak SQL, VM happy path
+2 sumber, VM non-admin ditolak + error RPC tidak reload); harness cluster sementara
+`/tmp/opencode/uji-fase50.mjs` 12 asersi lulus (admin hapus + audit, non-admin ditolak, hapus dua
+kali ditolak, `anon` tidak boleh execute, idempoten). `npm test` 147/147; `node --check
+js/riwayat.js` OK; `pindai-halaman.mjs` 22 halaman 0 fatal; `pindai-rpc.mjs` 39 RPC dipanggil /
+110 definisi / 0 tanpa definisi; `muat-halaman.mjs` 22 halaman 0 error.
+
+**Commit:** `68401b4` (migrasi + tes) dan `653b739` (UI + tes) di branch `fitur/hapus-absen-pj`
+(di atas `944292a` / `main`). **Status rilis: belum di-push ke `main`, migrasi belum diterapkan,
+frontend produksi belum berubah — menunggu perintah `post/deploy`.** Urutan rilis wajib: backup DB
+→ terapkan `db/fase50_admin_hapus_absen_pj.sql` (verifikasi
+`has_function_privilege`: anon `f`, authenticated `t` untuk kedua RPC) → push `main` → cek
+auto-deploy (`riwayat.js?v=<commit>`, `POST rpc/admin_hapus_absen_pj_temporer` anon → `42501`,
+bukan `404 PGRST202`).
