@@ -258,15 +258,49 @@ function pjUrlFoto(url) {
     return '/foto/' + raw.replace(/^\/+/, '');
 }
 
+function pjFotoBesar(fotoUrl, fotoPath = '') {
+    const thumb = pjUrlFoto(fotoPath || fotoUrl);
+    if (!thumb) return '';
+    return thumb.replace(/(drive\.google\.com\/thumbnail\?id=[^&]+)&sz=w\d+/, '$1&sz=w1200');
+}
+
 function pjAvatarHtml(fotoUrl, nama, ukuran = 'w-12 h-12', fotoPath = '') {
     const thumb = pjUrlFoto(fotoPath || fotoUrl);
     const alt = pjEscape(nama || 'Relawan');
     const fallback = `<div class="${ukuran} shrink-0 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-lg"><i class="fa-regular fa-user"></i></div>`;
     if (!thumb) return fallback;
-    const link = pjEscape(fotoUrl);
-    return `<a href="${link}" target="_blank" rel="noopener noreferrer" title="Lihat foto ${alt}" class="${ukuran} shrink-0 rounded-full overflow-hidden bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 block">
+    const besar = pjEscape(pjFotoBesar(fotoUrl, fotoPath));
+    return `<button type="button" data-foto-besar="${besar}" data-foto-nama="${alt}" onclick="pjBukaFoto(this)" title="Lihat foto ${alt}" class="${ukuran} shrink-0 rounded-full overflow-hidden bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 block cursor-zoom-in p-0">
         <img src="${pjEscape(thumb)}" alt="${alt}" loading="lazy" class="w-full h-full object-cover" onerror="this.parentElement.outerHTML='<div class=&quot;${ukuran} shrink-0 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-lg&quot;><i class=&quot;fa-regular fa-user&quot;></i></div>'">
-    </a>`;
+    </button>`;
+}
+
+function pjBukaFoto(button) {
+    const modal = $pj('modalFoto');
+    const img = $pj('fotoModalImg');
+    const nama = $pj('fotoModalNama');
+    if (!modal || !img) return;
+    const besar = button?.dataset?.fotoBesar || '';
+    if (!besar) return;
+    img.src = besar;
+    img.alt = button.dataset.fotoNama || 'Foto relawan';
+    if (nama) nama.textContent = button.dataset.fotoNama || '';
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+}
+
+function pjKlikLatarFoto(event) {
+    if (event && event.target === $pj('modalFoto')) pjTutupFoto();
+}
+
+function pjTutupFoto() {
+    const modal = $pj('modalFoto');
+    const img = $pj('fotoModalImg');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+    if (img) img.removeAttribute('src');
 }
 
 function renderDaftarRelawan() {
