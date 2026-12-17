@@ -46,16 +46,27 @@
         </div>
 
         <p id="zonaInfo" class="text-xs text-slate-500">
-            Isi tanggal mulai dan selesai, lalu tekan Simpan pada baris itu. Masa kerja dipakai
-            PJ lokasi sebelum mengabsen relawan.
+            Isi tanggal mulai dan selesai, lalu tekan Simpan pada baris itu. Tekan Kosongkan untuk
+            mengembalikan status menjadi Belum diisi. Sisa hari dihitung dari tanggal selesai.
         </p>
 
         <div id="zonaDaftar" class="space-y-2"></div>
     </div>
 
+    <!-- MODAL FOTO PROFIL: pratinjau gambar, tidak membuka tautan Drive -->
+    <div id="modalFoto" class="hidden fixed inset-0 z-50 bg-slate-900/85 backdrop-blur-sm p-4 items-center justify-center" onclick="zonaKlikLatarFoto(event)">
+        <div class="relative flex flex-col items-center gap-2 max-w-[92vw]">
+            <button type="button" onclick="zonaTutupFoto()" title="Tutup" class="absolute -top-3 -right-3 w-8 h-8 rounded-full bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-100 shadow-lg flex items-center justify-center">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <img id="fotoModalImg" alt="Foto relawan" class="max-h-[82vh] max-w-[90vw] rounded-2xl shadow-2xl bg-slate-100 dark:bg-slate-800 object-contain">
+            <p id="fotoModalNama" class="text-white text-sm font-bold drop-shadow"></p>
+        </div>
+    </div>
+
     <div id="toastZona" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl text-white text-sm font-bold shadow-lg"></div>
 
     <script src="js/supabase-config.js?v=42"></script>
-    <script src="js/zona.js?v=1"></script>
+    <script src="js/zona.js?v=2"></script>
 </body>
 </html>

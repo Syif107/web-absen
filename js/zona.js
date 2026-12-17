@@ -23,6 +23,61 @@ function zEsc(teks) {
     }[c]));
 }
 
+function zonaUrlFoto(url) {
+    const raw = String(url || '').trim();
+    if (!raw) return '';
+    if (raw.startsWith('/foto/')) return raw;
+    const matchDrive = raw.match(/(?:drive\.google\.com\/(?:open\?id=|file\/d\/|uc\?id=)|[?&]id=)([A-Za-z0-9_-]{10,})/);
+    if (matchDrive) return `https://drive.google.com/thumbnail?id=${matchDrive[1]}&sz=w240`;
+    if (/^https?:\/\//i.test(raw)) return raw;
+    return '/foto/' + raw.replace(/^\/+/, '');
+}
+
+function zonaFotoBesar(fotoUrl, fotoPath = '') {
+    const thumb = zonaUrlFoto(fotoPath || fotoUrl);
+    if (!thumb) return '';
+    return thumb.replace(/(drive\.google\.com\/thumbnail\?id=[^&]+)&sz=w\d+/, '$1&sz=w1200');
+}
+
+function zonaAvatarHtml(fotoUrl, nama, ukuran = 'w-16 h-16', fotoPath = '') {
+    const thumb = zonaUrlFoto(fotoPath || fotoUrl);
+    const alt = zEsc(nama || 'Relawan');
+    const fallback = `<div class="${ukuran} shrink-0 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-2xl"><i class="fa-regular fa-user"></i></div>`;
+    if (!thumb) return fallback;
+    const besar = zEsc(zonaFotoBesar(fotoUrl, fotoPath));
+    return `<button type="button" data-foto-besar="${besar}" data-foto-nama="${alt}" onclick="zonaBukaFoto(this)" title="Lihat foto ${alt}" class="${ukuran} shrink-0 rounded-full overflow-hidden bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 block cursor-zoom-in p-0">
+        <img src="${zEsc(thumb)}" alt="${alt}" loading="lazy" class="w-full h-full object-cover" onerror="this.parentElement.outerHTML='<div class=&quot;${ukuran} shrink-0 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-2xl&quot;><i class=&quot;fa-regular fa-user&quot;></i></div>'">
+    </button>`;
+}
+
+function zonaBukaFoto(button) {
+    const modal = $z('modalFoto');
+    const img = $z('fotoModalImg');
+    const nama = $z('fotoModalNama');
+    if (!modal || !img) return;
+    const besar = button?.dataset?.fotoBesar || '';
+    if (!besar) return;
+    img.src = besar;
+    img.alt = button.dataset.fotoNama || 'Foto relawan';
+    if (nama) nama.textContent = button.dataset.fotoNama || '';
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+}
+
+function zonaKlikLatarFoto(event) {
+    if (event && event.target === $z('modalFoto')) zonaTutupFoto();
+}
+
+function zonaTutupFoto() {
+    const modal = $z('modalFoto');
+    const img = $z('fotoModalImg');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+    if (img) img.removeAttribute('src');
+}
+
 async function zonaRpc(nama, params = {}) {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${nama}`, {
         method: 'POST',
@@ -126,6 +181,15 @@ function badgeMasaKerja(status) {
     return `<span class="badge-masa-kerja text-xs font-bold px-2 py-1 rounded ${kelas}">${zEsc(label)}</span>`;
 }
 
+function labelSisaMasaKerja(r) {
+    if (!r || r.status_masa_kerja === 'belum') return 'Masa kerja belum diisi';
+    if (r.status_masa_kerja === 'akan_datang') return `Belum mulai (jadwal ${r.tgl_mulai})`;
+    if (r.status_masa_kerja === 'berakhir') return 'Masa kerja sudah berakhir';
+    if (r.sisa_hari == null) return 'Masa kerja belum diisi';
+    if (Number(r.sisa_hari) <= 0) return 'Berakhir hari ini';
+    return `Sisa ${Number(r.sisa_hari)} hari lagi`;
+}
+
 function renderDaftar() {
     const box = $z('zonaDaftar');
     if (!box) return;
@@ -136,9 +200,13 @@ function renderDaftar() {
         const selesai = r.tgl_selesai || tambahHari(mulai, 30);
         return `<div class="bg-white rounded-2xl shadow p-3 space-y-2" data-nip="${zEsc(r.nip)}">
             <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                    <p class="font-bold text-sm truncate">${zEsc(r.nama)}</p>
-                    <p class="text-xs text-slate-500">${zEsc(r.nip)}${r.lokasi_sekarang ? ' • ' + zEsc(r.lokasi_sekarang) : ''}</p>
+                <div class="flex items-center gap-3 min-w-0">
+                    ${zonaAvatarHtml(r.foto_url, r.nama, 'w-16 h-16', r.foto_path)}
+                    <div class="min-w-0">
+                        <p class="font-bold text-sm truncate">${zEsc(r.nama)}</p>
+                        <p class="text-xs text-slate-500">${zEsc(r.nip)}${r.lokasi_sekarang ? ' • ' + zEsc(r.lokasi_sekarang) : ''}</p>
+                        <p class="text-xs font-bold text-slate-600 dark:text-slate-300" data-sisa-masa-kerja>${zEsc(labelSisaMasaKerja(r))}</p>
+                    </div>
                 </div>
                 ${badgeMasaKerja(r.status_masa_kerja)}
             </div>
@@ -152,10 +220,16 @@ function renderDaftar() {
                            class="mt-1 w-full px-2 py-2 rounded-lg border border-slate-300 text-sm">
                 </label>
             </div>
-            <button onclick="simpanMasaKerja('${zEsc(r.nip)}')"
-                    class="w-full py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold">
-                Simpan masa kerja
-            </button>
+            <div class="flex flex-col sm:flex-row gap-2">
+                <button onclick="simpanMasaKerja('${zEsc(r.nip)}')"
+                        class="flex-1 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold">
+                    Simpan masa kerja
+                </button>
+                <button type="button" data-kosongkan-masa-kerja onclick="zonaKosongkanMasaKerja('${zEsc(r.nip)}')"
+                        class="${r.status_masa_kerja === 'belum' ? 'hidden ' : ''}py-2 px-3 rounded-xl border border-red-200 text-red-600 text-xs font-bold">
+                    <i class="fa-solid fa-eraser mr-1"></i>Kosongkan
+                </button>
+            </div>
         </div>`;
     }).join('') || '<p class="text-center text-slate-400 text-sm py-6">Tidak ada relawan tetap di zona ini.</p>';
 
@@ -178,6 +252,11 @@ function perbaruiKartu(nip, hasil) {
     if (!kartu) return;
     const badge = kartu.querySelector('.badge-masa-kerja');
     if (badge) badge.outerHTML = badgeMasaKerja(hasil.status);
+    const info = kartu.querySelector('[data-sisa-masa-kerja]');
+    const row = (stateZona.daftar || []).find((r) => String(r.nip) === String(nip));
+    if (info && row) info.textContent = labelSisaMasaKerja(row);
+    const tombol = kartu.querySelector('[data-kosongkan-masa-kerja]');
+    if (tombol) tombol.classList.toggle('hidden', hasil.status === 'belum');
 }
 
 async function simpanMasaKerja(nip) {
@@ -207,10 +286,38 @@ async function simpanMasaKerja(nip) {
             row.tgl_mulai = hasil.tgl_mulai;
             row.tgl_selesai = hasil.tgl_selesai;
             row.status_masa_kerja = hasil.status;
+            row.sisa_hari = hasil.sisa_hari;
         }
         perbaruiKartu(nip, hasil);
         perbaruiPenghitung();
         zToast(`${hasil.nama}: ${hasil.tgl_mulai} s.d. ${hasil.tgl_selesai}`, 'sukses');
+    } catch (e) {
+        zToast(e.message, 'error');
+    }
+}
+
+async function zonaKosongkanMasaKerja(nip) {
+    const row = (stateZona.daftar || []).find((r) => String(r.nip) === String(nip));
+    const nama = row ? row.nama : nip;
+    if (!confirm(`Kosongkan masa kerja ${nama}? Status akan kembali "Belum diisi".`)) return;
+    try {
+        const hasil = await zonaRpc('zona_hapus_masa_kerja', {
+            p_kode: stateZona.kode,
+            p_nip: nip
+        });
+        if (row) {
+            row.tgl_mulai = null;
+            row.tgl_selesai = null;
+            row.sisa_hari = null;
+            row.status_masa_kerja = hasil.status || 'belum';
+        }
+        const inputMulai = $z(`mulai-${nip}`);
+        const inputSelesai = $z(`selesai-${nip}`);
+        if (inputMulai) inputMulai.value = '';
+        if (inputSelesai) inputSelesai.value = '';
+        perbaruiKartu(nip, { status: row ? row.status_masa_kerja : 'belum' });
+        perbaruiPenghitung();
+        zToast(`Masa kerja ${nama} dikosongkan`, 'sukses');
     } catch (e) {
         zToast(e.message, 'error');
     }
