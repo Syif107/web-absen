@@ -264,14 +264,14 @@ function pjFotoBesar(fotoUrl, fotoPath = '') {
     return thumb.replace(/(drive\.google\.com\/thumbnail\?id=[^&]+)&sz=w\d+/, '$1&sz=w1200');
 }
 
-function pjAvatarHtml(fotoUrl, nama, ukuran = 'w-12 h-12', fotoPath = '') {
+function pjAvatarHtml(fotoUrl, nama, ukuran = 'w-16 h-16', fotoPath = '') {
     const thumb = pjUrlFoto(fotoPath || fotoUrl);
     const alt = pjEscape(nama || 'Relawan');
-    const fallback = `<div class="${ukuran} shrink-0 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-lg"><i class="fa-regular fa-user"></i></div>`;
+    const fallback = `<div class="${ukuran} shrink-0 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-2xl"><i class="fa-regular fa-user"></i></div>`;
     if (!thumb) return fallback;
     const besar = pjEscape(pjFotoBesar(fotoUrl, fotoPath));
     return `<button type="button" data-foto-besar="${besar}" data-foto-nama="${alt}" onclick="pjBukaFoto(this)" title="Lihat foto ${alt}" class="${ukuran} shrink-0 rounded-full overflow-hidden bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 block cursor-zoom-in p-0">
-        <img src="${pjEscape(thumb)}" alt="${alt}" loading="lazy" class="w-full h-full object-cover" onerror="this.parentElement.outerHTML='<div class=&quot;${ukuran} shrink-0 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-lg&quot;><i class=&quot;fa-regular fa-user&quot;></i></div>'">
+        <img src="${pjEscape(thumb)}" alt="${alt}" loading="lazy" class="w-full h-full object-cover" onerror="this.parentElement.outerHTML='<div class=&quot;${ukuran} shrink-0 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-2xl&quot;><i class=&quot;fa-regular fa-user&quot;></i></div>'">
     </button>`;
 }
 
@@ -322,7 +322,7 @@ function renderDaftarRelawan() {
     box.innerHTML = tampil.map((row) => `
         <article class="flex flex-col lg:flex-row lg:items-center gap-4 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm">
             <div class="flex items-center gap-3 flex-1 min-w-0">
-                ${pjAvatarHtml(row.foto_url, row.nama, 'w-12 h-12', row.foto_path)}
+                ${pjAvatarHtml(row.foto_url, row.nama, 'w-16 h-16', row.foto_path)}
                 <div class="min-w-0">
                     <p class="text-base font-black truncate">${pjEscape(row.nama)}</p>
                     <p class="text-xs font-bold text-slate-500">RELAWAN TETAP · ${pjEscape(row.zona || 'zona belum diisi')}</p>
@@ -1123,7 +1123,7 @@ function renderHasilCariRelawan() {
         const catatan = labelMasaKerja(r.status_masa_kerja);
         return `<div class="flex items-center justify-between gap-3 py-3 border-b border-slate-100 dark:border-slate-700/50 last:border-0">
             <div class="flex items-center gap-3 min-w-0">
-                ${pjAvatarHtml(r.foto_url, r.nama, 'w-10 h-10', r.foto_path)}
+                ${pjAvatarHtml(r.foto_url, r.nama, 'w-16 h-16', r.foto_path)}
                 <div class="min-w-0">
                     <p class="text-sm font-bold truncate">${pjEscape(r.nama)}</p>
                     <p class="text-xs text-slate-500 truncate">${pjEscape(r.alamat || r.nip)} • ${pjEscape(r.zona || 'zona belum diisi')}</p>
