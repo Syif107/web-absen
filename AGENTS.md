@@ -170,9 +170,16 @@ js/riwayat.js` OK; `pindai-halaman.mjs` 22 halaman 0 fatal; `pindai-rpc.mjs` 39 
 110 definisi / 0 tanpa definisi; `muat-halaman.mjs` 22 halaman 0 error.
 
 **Commit:** `68401b4` (migrasi + tes) dan `653b739` (UI + tes) di branch `fitur/hapus-absen-pj`
-(di atas `944292a` / `main`). **Status rilis: belum di-push ke `main`, migrasi belum diterapkan,
-frontend produksi belum berubah — menunggu perintah `post/deploy`.** Urutan rilis wajib: backup DB
-→ terapkan `db/fase50_admin_hapus_absen_pj.sql` (verifikasi
-`has_function_privilege`: anon `f`, authenticated `t` untuk kedua RPC) → push `main` → cek
-auto-deploy (`riwayat.js?v=<commit>`, `POST rpc/admin_hapus_absen_pj_temporer` anon → `42501`,
-bukan `404 PGRST202`).
+(di atas `944292a` / `main`).
+
+**Status 2026-12-17 14:11 WIB — pratinjau siap, produksi belum:** migrasi
+`db/fase50_admin_hapus_absen_pj.sql` sudah diterapkan ke DB bersama (backup
+`/home/pustaka5/backup/pre-fase50-20261217-141119.dump.gz`, 1023K, `gzip -t` OK) supaya preview
+bisa dipakai; verifikasi: `admin_hapus_absen_pj_tetap`/`_temporer` anon `f` auth `t`, CHECK audit
+memuat `hapus`, `absen_pj_audit.nip` nullable, POST anon lewat preview `:5600` → `42501` (bukan
+`404 PGRST202`). Preview `http://100.73.11.44:5600` sudah menyajikan branch ini langsung dari
+worktree (tanpa copy/rsync; `riwayat.html` → `js/riwayat.js?v=5`, md5 disk = served) dan
+meneruskan `/auth`+`/rest` ke DB bersama. **Frontend `main`/`absen.kaseban.my.id` belum diubah**
+(otomatis tetap lama sampai `main` dipush). Catatan: hapus baris di preview menghapus baris nyata
+di DB bersama. Urutan rilis produksi tetap: push `main` → cek auto-deploy (`riwayat.js?v=<commit>`,
+`POST rpc/admin_hapus_absen_pj_temporer` anon → `42501`, bukan `404 PGRST202`).
