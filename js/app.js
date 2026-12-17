@@ -363,7 +363,7 @@ async function backupEverything() {
     let loading = showToast("Menyiapkan file backup, mohon tunggu...", "loading");
 
     try {
-        const [masterRes, logRes, seragamRes, stokRes, riwayatSeragamRes, stokItemRes, mutasiStokRes, historisRes, koreksiRes] = await Promise.all([
+        const [masterRes, logRes, seragamRes, stokRes, riwayatSeragamRes, stokItemRes, mutasiStokRes, historisRes, koreksiRes, absenTetapRes, penugasanRes, transferRes, masaKerjaRes] = await Promise.all([
             supabaseFetchAll('master_relawan?select=*&order=nip.asc'),
             supabaseFetchAll(await terapkanFilterLokasi('log_absensi?select=*&order=id.asc')),
             supabaseFetchAll('seragam_penerima?select=*&order=nip.asc'),
@@ -372,7 +372,11 @@ async function backupEverything() {
             supabaseFetchAll('stok_item_seragam?select=*&order=jenis.asc,ukuran.asc'),
             supabaseFetchAll('mutasi_stok_seragam?select=*&order=id.asc'),
             supabaseFetchAll('kehadiran_historis?select=*&order=id.asc'),
-            supabaseFetchAll('koreksi_kehadiran_batch?select=*&order=id.asc')
+            supabaseFetchAll('koreksi_kehadiran_batch?select=*&order=id.asc'),
+            supabaseFetchAll('absen_relawan_tetap?select=*&order=tanggal.asc,id.asc'),
+            supabaseFetchAll('relawan_penugasan?select=*&order=nip.asc,tgl_mulai.asc'),
+            supabaseFetchAll('relawan_transfer?select=*&order=id.asc'),
+            supabaseFetchAll('relawan_masa_kerja?select=*&order=nip.asc')
         ]);
 
         if (masterRes.status !== "success" || logRes.status !== "success") {
@@ -393,7 +397,11 @@ async function backupEverything() {
                 stok_item_seragam: stokItemRes.status === 'success' ? stokItemRes.data : [],
                 mutasi_stok_seragam: mutasiStokRes.status === 'success' ? mutasiStokRes.data : [],
                 kehadiran_historis: historisRes.status === 'success' ? historisRes.data : [],
-                koreksi_kehadiran_batch: koreksiRes.status === 'success' ? koreksiRes.data : []
+                koreksi_kehadiran_batch: koreksiRes.status === 'success' ? koreksiRes.data : [],
+                absen_relawan_tetap: absenTetapRes.status === 'success' ? absenTetapRes.data : [],
+                relawan_penugasan: penugasanRes.status === 'success' ? penugasanRes.data : [],
+                relawan_transfer: transferRes.status === 'success' ? transferRes.data : [],
+                relawan_masa_kerja: masaKerjaRes.status === 'success' ? masaKerjaRes.data : []
             }
         };
 
