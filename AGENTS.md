@@ -112,3 +112,26 @@ Harus `t` untuk kedua baris. Kalau `simpan_personel_v5` = `f`, **jangan rilis `f
 - **Test regresi (`tests/fase49-izin-view-pj.test.mjs`)**: mengunci kontrak migrasi (grant hanya ke `authenticated`, bukan `anon`/`PUBLIC`), view tetap `security_invoker = true`, dan RLS admin dari Fase43 tetap ada.
 - **Verifikasi**: `npm test` 128/128 lulus; `node tools/audit/pindai-halaman.mjs` 22 halaman 0 fatal; `node tools/audit/pindai-rpc.mjs` 37 RPC dipanggil / 107 definisi / 0 tanpa definisi; `node tools/audit/muat-halaman.mjs` 22 halaman 0 error.
 - **Status penerapan**: perubahan sudah di-commit di branch `fitur/dashboard-relawan-terpadu`. Database produksi Pustaka5 dan frontend `https://absen.kaseban.my.id` belum diubah karena menunggu perintah `post/deploy` dari user. Setelah deploy, verifikasi wajib: query `v_absen_pj_dashboard` sebagai admin mengembalikan baris PJ tetap/temporer, dashboard/laporan/riwayat admin menampilkan data, dan akses `anon` tetap ditolak.
+
+## Catatan Sesi 2026-12-17 — Penutupan Gap & Deploy Produksi
+
+**Konteks:** user minta "eksekusi kekurangan" dari laporan status project terhenti (`fitur/dashboard-relawan-terpadu` belum dirilis, fase49 belum diterapkan, worktree `~/web-absen-pj` belum tercatat) dan mencatat update web di `AGENTS.md`.
+
+**Dieksekusi (produksi Pustaka5 + GitHub `main`):**
+- **Backup DB** sebelum migrasi: `/home/pustaka5/backup/pre-fase37-49-20261217-132516.dump.gz` (1,03 MB, `pg_dump` via `docker exec relawansync-db`).
+- **`db/fase37_riwayat_tetap_admin.sql` diterapkan** (sebelumnya belum ada di DB): RPC `admin_riwayat_tetap(p_dari date, p_sampai date, p_lokasi text)`, `EXECUTE` hanya `authenticated`, `anon` ditolak `42501` lewat REST, rentang maks. 93 hari dijaga di server.
+- **`db/fase49_izin_view_absen_pj.sql` diterapkan**: `has_table_privilege` → `authenticated` = `absen_pj_temporer: true`, `v_absen_pj_dashboard: true`; `anon: false`; RLS `absen_pj_temporer_admin_select` (SELECT, `authenticated`) dan `security_invoker=true` view utuh; `NOTIFY pgrst, 'reload schema'` dijalankan.
+- **Branch `fitur/dashboard-relawan-terpadu` di-push fast-forward ke `origin/main`**: `9c1037f..30209f6` (43 commit, termasuk unifikasi dashboard/riwayat/laporan + fase42–46 yang sudah di DB). Auto-deploy server (cron 2 menit, `~/.local/share/web-absen-autodeploy`) berjalan 13:26 WIB: tes server 128/128, commit `30209f6` aktif, aset `?v=30209f6a5fbe` di `index.html`/`pj.html`, health `127.0.0.1:8090` = 200, halaman utama 200.
+- **Commit `5194abd` di `main`**:
+  - mencatat migrasi yang sudah diterapkan ke produksi tapi selama ini hanya ada untracked di `~/web-absen-pj`: `db/fase39_audit_dan_konsistensi_absen_pj.sql`, `db/fase40_lepas_terkendali.sql`, `db/fase41_lepas_tetap_belum_ditempatkan.sql` + `tests/fase39-audit.test.mjs`, `tests/fase40-lepas.test.mjs`, `tests/fase41-lepas-tetap.test.mjs` (BOM fase41 dibuang, CRLF→LF; tes `fase40` disesuaikan ke `js/pj.js?v=10`; tes `master.js` disesuaikan ke perilaku main yang hanya memberi peringatan untuk tetap belum ditempatkan);
+  - `js/app.js` `backupEverything()` kini ikut mengambil/menyimpan `absen_relawan_tetap`, `relawan_penugasan`, `relawan_transfer`, `relawan_masa_kerja` (`js/app.js?v=44` di 15 HTML);
+  - auto-deploy menerapkan `5194abd` 13:32 WIB, live `js/app.js?v=5194abde6b38`, `js/pj.js?v=5194abde6b38`.
+- **Verifikasi akhir**: `npm test` 144/144 lulus; `node --check js/app.js` OK; `pindai-halaman.mjs` 22 halaman 0 fatal; `pindai-rpc.mjs` 0 RPC tanpa definisi; `muat-halaman.mjs` 22 halaman 0 error; REST produksi `POST rpc/admin_riwayat_tetap` sebagai anon → `42501` (fungsi ada), `GET v_absen_pj_dashboard` anon → `401`.
+- **Query produksi yang menggantung dijawab**: `pg_proc` → `simpan_personel_v4` dan `simpan_personel_v5` keduanya `t` menyentuh `relawan_penugasan` dan kolom yang dipakai frontend (`status_relawan` di `v_personel_terpadu_v3`, `kategori` di `v_absen_pj_dashboard`) ada → rilis `f47b719` aman.
+- **Efek `rsync --delete` auto-deploy**: `dana-masuk.html` dan `gaji-barokahan.html` (ada di `main` lama, tidak ada di branch ini) terhapus dari `/home/pustaka5/web-absen-public`; sesuai aturan web-absen tidak memuat fitur aplikasi lain. URL lamanya tetap dibalas `index.html` karena fallback SPA Caddy (bukan file).
+
+**Belum / catatan:**
+- Worktree `~/web-absen-pj` (branch `refaktor/sederhanakan-fitur` @ `6c813cc`, 31 file modified + 8 untracked) **masih belum di-commit/di-push**; migrasi uniknya (fase39–41) sudah disalin ke `main`. Sisa versi lamanya (dashboard/riwayat/pj.js, avatar foto di master.js) sengaja tidak di-merge — keputusan pemilik.
+- Uji Masuk Malam jam `00:xx–01:00` WIB masih perlu dijalankan di jendela 19:00–01:00 WIB.
+- Derau yang tidak disentuh: satu baris CRLF di `AGENTS.md`, CRLF `tests/fase48-relawan-terpadu.test.mjs`, mode 100755 `db/fase49_izin_view_absen_pj.sql` & `tests/fase49-izin-view-pj.test.mjs`, `.AGENTS.md.swp` basi (tidak ada proses pemegang), untracked `Microsoft/`, `fix_test.cjs`, `tmp_fix.mjs`.
+- `fase36` tetap jangan dijalankan apa adanya (menghapus `foto_url`/`alamat`).
