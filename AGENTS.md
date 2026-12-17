@@ -198,3 +198,36 @@ avatar+popup, label sisa hari, tombol Kosongkan).
   file untracked). Belum ada perubahan fase52/fase53.
 - Rencana rilis: fase52 commit + push branch tanpa migrasi; fase53 harness SQL sementara → commit →
   backup + terapkan migrasi fase53 ke DB bersama untuk preview `:5600` (bukan push `main`/produksi).
+
+## Catatan Sesi 2026-12-17 14:56 WIB — Selesai Eksekusi Fase52 & Fase53
+
+**Fase52 (avatar PJ) — commit `648fe68`:** `js/pj.js` — dua call site `pjAvatarHtml` jadi
+`'w-16 h-16'` (daftar pantauan & hasil cari modal tambah anggota), default param `w-16 h-16`, ikon
+fallback `text-lg` → `text-2xl`; `pj.html` bump `js/pj.js?v=12`; test baru
+`tests/fase52-pj-avatar-besar.test.mjs` + penanda `v=12` di 6 test lama (`fase40-lepas`,
+`fase42-pj-foto`, `fase43-temporer-pj`, `fase45-temporer-preview`, `fase48-relawan-terpadu`,
+`fase51-pj-foto-popup`). Verifikasi: test fase52 1/1, `npm test` 150/150, audit 22 halaman 0
+fatal/0 error, 0 RPC tanpa definisi; preview `:5600` menyajikan `pj.js?v=12` (md5 `6f123148` =
+disk).
+
+**Fase53 (zona) — commit `6b80b60`:** migrasi `db/fase53_zona_foto_masa_kerja.sql` —
+`zona_daftar_relawan` di-DROP+CREATE dengan kolom `foto_url`, `foto_path`, `sisa_hari`
+(`tgl_selesai - tanggal_jakarta()`), `zona_simpan_masa_kerja` kini mengembalikan `sisa_hari`,
+RPC baru `zona_hapus_masa_kerja(p_kode, p_nip)` (validasi kode zona + anggota, `DELETE FROM
+relawan_masa_kerja`, status `belum`, grant `anon`/`authenticated`). Harness sementara
+`/tmp/opencode/uji-fase53.mjs` di cluster `/tmp/opencode/pgdata50:55450` → **14 lulus, 0 gagal**
+(termasuk idempoten, tolak zona lain/kode salah, grant). `js/zona.js` — helper `zonaUrlFoto`,
+`zonaFotoBesar`, `zonaAvatarHtml` (64px + popup), `zonaBukaFoto`/`zonaTutupFoto`/
+`zonaKlikLatarFoto`, `labelSisaMasaKerja`, tombol `Kosongkan` (`zonaKosongkanMasaKerja`), update
+`perbaruiKartu` (badge, label sisa, sembunyikan tombol kosongkan); `zona.html` modal foto, teks
+info baru, `js/zona.js?v=2`. Test baru `tests/fase53-zona-foto-masa-kerja.test.mjs` 4/4;
+`npm test` **154/154**; `node --check js/zona.js` OK; audit 3 alat 0 temuan.
+
+**DB bersama & preview:** backup `/home/pustaka5/backup/pre-fase53-20261217-145522.dump.gz`
+(1024K, `gzip -t` OK) → migrasi diterapkan (APPLIED); grant terverifikasi
+`zona_daftar_relawan|t|t`, `zona_hapus_masa_kerja|t|t`; preview `http://100.73.11.44:5600`
+menyajikan `zona.html` → `js/zona.js?v=2` (md5 `7bf91fd1` = disk), POST anon
+`zona_hapus_masa_kerja` kode salah → `403 28000 "Kode akses tidak dikenali"` (bukan `404`).
+**Frontend produksi `main`/`absen.kaseban.my.id` belum diubah**; rilis produksi tetap menunggu
+push `main` + cek auto-deploy. Catatan: mengosongkan masa kerja lewat preview menghapus baris nyata
+di DB bersama.
