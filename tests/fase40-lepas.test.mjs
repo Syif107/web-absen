@@ -52,5 +52,5 @@ test('halaman PJ menyediakan tombol lepas dengan alasan wajib', () => {
     assert.match(js, /const alasan = prompt\(/);
     assert.match(js, /Alasan melepas wajib diisi/);
     assert.match(js, /pjRpc\('pj_lepas',\s*\{[\s\S]*?p_alasan: alasan\.trim\(\)/);
-    assert.match(read('pj.html'), /js\/pj\.js\?v=13/);
+    assert.match(read('pj.html'), /js\/pj\.js\?v=14/);
 });

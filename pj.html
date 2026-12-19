@@ -371,6 +371,26 @@
                 <div>
                     <label class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Keterampilan</label>
                     <input id="editRelawanKeterampilan" type="text" placeholder="Contoh: Medis, Logistik, Komunikasi" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5">
+                    <div class="rounded-xl border border-indigo-100 dark:border-indigo-900/40 bg-indigo-50/60 dark:bg-indigo-500/5 p-3 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="text-[10px] font-bold uppercase text-indigo-500">Masa Kerja</p>
+                            <span id="editRelawanMasaInfo" class="text-[11px] font-bold text-slate-500">Masa kerja belum diisi</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <label class="text-[10px] font-bold uppercase text-slate-400 block">
+                                Mulai
+                                <input id="editRelawanMasaMulai" type="date"
+                                       class="mt-1 w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5">
+                            </label>
+                            <label class="text-[10px] font-bold uppercase text-slate-400 block">
+                                Selesai
+                                <input id="editRelawanMasaSelesai" type="date"
+                                       class="mt-1 w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5">
+                            </label>
+                        </div>
+                        <p class="text-[10px] text-slate-400">Kosongkan kedua tanggal jika belum tahu. Tanggal lama tidak dihapus dari sini; gunakan halaman zona untuk mengosongkan.</p>
+                    </div>
+            </div>
                 </div>
             </div>
             <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
@@ -433,7 +453,7 @@
     <div id="toastPj" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-xl text-white text-sm font-bold shadow-lg"></div>
 
     <script src="js/supabase-config.js?v=42"></script>
-    <script src="js/pj.js?v=13"></script>
+    <script src="js/pj.js?v=14"></script>
 </body>
 </html>
 

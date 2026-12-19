@@ -77,6 +77,71 @@ function badgeMasaKerja(status) {
     return `<span class="text-xs font-bold bg-amber-100 text-amber-700 px-2 py-1 rounded-full">${pjEscape(teks)}</span>`;
 }
 
+
+function sisaHariDari(tanggal) {
+    const teks = String(tanggal || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(teks)) return null;
+    const target = new Date(`${teks}T00:00:00Z`);
+    const sekarang = new Date(`${hariIniJakarta()}T00:00:00Z`);
+    if (Number.isNaN(target.getTime()) || Number.isNaN(sekarang.getTime())) return null;
+    return Math.round((target - sekarang) / 86400000);
+}
+
+
+function labelSisaMasaKerja(r) {
+    if (!r || r.status_masa_kerja === "belum") return "Masa kerja belum diisi";
+    if (r.status_masa_kerja === "berakhir") return "Masa kerja sudah berakhir";
+    if (r.status_masa_kerja === "akan_datang") {
+        const mulai = r.masa_kerja_mulai || r.tgl_mulai || "";
+        const n = sisaHariDari(mulai);
+        return n != null && n > 0
+            ? `Mulai dalam ${n} hari (${mulai})`
+            : `Belum mulai (jadwal ${mulai || "-"})`;
+    }
+    const sisa = r.sisa_hari != null
+        ? Number(r.sisa_hari)
+        : sisaHariDari(r.masa_kerja_selesai || r.tgl_selesai);
+    if (sisa == null) return "Masa kerja belum diisi";
+    if (sisa <= 0) return "Berakhir hari ini";
+    return `Sisa ${sisa} hari lagi`;
+}
+
+function perbaruiInfoMasaKerjaEdit(data = null) {
+    const info = $pj("editRelawanMasaInfo");
+    if (!info) return;
+    const mulai = $pj("editRelawanMasaMulai")?.value || "";
+    const selesai = $pj("editRelawanMasaSelesai")?.value || "";
+    if (!mulai && !selesai) {
+        info.textContent = "Masa kerja belum diisi";
+        info.className = "text-[11px] font-bold text-slate-500";
+        return;
+    }
+    if (!mulai || !selesai) {
+        info.textContent = "Isi tanggal mulai dan selesai";
+        info.className = "text-[11px] font-bold text-amber-600";
+        return;
+    }
+    if (selesai < mulai) {
+        info.textContent = "Tanggal selesai sebelum tanggal mulai";
+        info.className = "text-[11px] font-bold text-red-600";
+        return;
+    }
+    if (data && data.status_masa_kerja
+        && data.masa_kerja_mulai === mulai && data.masa_kerja_selesai === selesai) {
+        info.textContent = labelSisaMasaKerja(data);
+        info.className = "text-[11px] font-bold text-indigo-600 dark:text-indigo-400";
+        return;
+    }
+    const hariIni = hariIniJakarta();
+    const status = hariIni < mulai ? "akan_datang" : hariIni > selesai ? "berakhir" : "aktif";
+    info.textContent = labelSisaMasaKerja({
+        status_masa_kerja: status,
+        masa_kerja_mulai: mulai,
+        masa_kerja_selesai: selesai,
+        sisa_hari: sisaHariDari(selesai)
+    });
+    info.className = "text-[11px] font-bold text-indigo-600 dark:text-indigo-400";
+}
 function bacaAksesPj() {
     try {
         const isi = JSON.parse(localStorage.getItem(PJ_LS_KEY) || 'null');
@@ -312,6 +377,9 @@ function renderDaftarRelawan() {
                     <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">Asal DPD: ${pjEscape(row.asal_organisasi || 'belum diisi')} • Zona: ${pjEscape(row.zona || 'zona belum diisi')}</p>
                     <p class="text-xs font-mono text-slate-400">NIP: ${pjEscape(row.nip)}</p>
                     ${badgeMasaKerja(row.status_masa_kerja)}
+                    ${row.status_masa_kerja === 'aktif'
+                        ? `<p class="text-[11px] font-bold text-slate-600 dark:text-slate-300">${pjEscape(labelSisaMasaKerja(row))}</p>`
+                        : ''}
                 </div>
             </div>
             <div class="hidden xl:block text-right px-3">
@@ -440,6 +508,9 @@ async function bukaModalEditRelawan(nip) {
         $pj('editRelawanNoKta').value = d.no_kta || '';
         $pj('editRelawanAlamat').value = d.alamat || '';
         $pj('editRelawanKeterampilan').value = d.keterampilan || '';
+        $pj('editRelawanMasaMulai').value = d.masa_kerja_mulai || '';
+        $pj('editRelawanMasaSelesai').value = d.masa_kerja_selesai || '';
+        perbaruiInfoMasaKarja(d);
         $pj('modalEditRelawan').classList.remove('hidden');
         $pj('modalEditRelawan').classList.add('flex');
         setTimeout(() => $pj('editRelawanNama').focus(), 50);
@@ -468,10 +539,24 @@ async function simpanEditRelawan(event) {
         p_no_hp: $pj('editRelawanNoHp').value.trim(),
         p_alamat: $pj('editRelawanAlamat').value.trim(),
         p_no_kta: $pj('editRelawanNoKta').value.trim(),
-        p_keterampilan: $pj('editRelawanKeterampilan').value.trim()
+        p_keterampilan: $pj('editRelawanKeterampilan').value.trim(),
+        p_tgl_mulai: $pj('editRelawanMasaMulai').value || null,
+        p_tgl_selesai: $pj('editRelawanMasaSelesai').value || null
     };
     if (!payload.p_nama) {
         pjToast('Nama relawan wajib diisi', 'error');
+        return;
+    }
+    if (payload.p_tgl_mulai !== null && payload.p_tgl_selesai === null) {
+        pjToast('Isi tanggal mulai dan selesai masa kerja', 'error');
+        return;
+    }
+    if (payload.p_tgl_mulai === null && payload.p_tgl_selesai !== null) {
+        pjToast('Isi tanggal mulai dan selesai masa kerja', 'error');
+        return;
+    }
+    if (payload.p_tgl_mulai !== null && payload.p_tgl_selesai < payload.p_tgl_mulai) {
+        pjToast('Tanggal selesai tidak boleh sebelum tanggal mulai', 'error');
         return;
     }
     if (btn) {
@@ -479,8 +564,11 @@ async function simpanEditRelawan(event) {
         btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Menyimpan...';
     }
     try {
-        await pjRpc('pj_edit_relawan', payload);
-        pjToast('Data relawan disimpan', 'sukses');
+        const hasil = await pjRpc('pj_edit_relawan', payload);
+        const infoMasa = payload.p_tgl_mulai && payload.p_tgl_selesai
+            ? ` • ${labelSisaMasaKerja(hasil)}`
+            : '';
+        pjToast(`Data relawan disimpan${infoMasa}`, 'sukses');
         tutupModalEditRelawan();
         await muatSemua();
     } catch (e) {
@@ -1180,7 +1268,7 @@ function renderHasilCariRelawan() {
         } else {
             aksi = `<button onclick="pjAjukanTransfer('${pjEscape(r.nip)}')" class="text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white px-3 py-2 rounded-lg whitespace-nowrap"><i class="fa-solid fa-right-left mr-1"></i>Minta Transfer</button>`;
         }
-        const catatan = labelMasaKerja(r.status_masa_kerja);
+        const catatan = labelSisaMasaKerja(r);
         return `<div class="flex items-center justify-between gap-3 py-3 border-b border-slate-100 dark:border-slate-700/50 last:border-0">
             <div class="flex items-center gap-3 min-w-0">
                 ${pjAvatarHtml(r.foto_url, r.nama, 'w-16 h-16', r.foto_path)}
@@ -1548,6 +1636,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     $pj('tutupEditRelawan').addEventListener('click', tutupModalEditRelawan);
     $pj('batalEditRelawan').addEventListener('click', tutupModalEditRelawan);
     $pj('formEditRelawan').addEventListener('submit', simpanEditRelawan);
+    $pj('editRelawanMasaMulai').addEventListener('change', perbaruiInfoMasaKarja);
+    $pj('editRelawanMasaSelesai').addEventListener('change', perbaruiInfoMasaKarja);
     $pj('pilihSemuaRelawan').addEventListener('change', (e) => pilihSemuaRelawan(e.target.checked));
     $pj('btnTransfer').addEventListener('click', () => muatTransfer(true));
     $pj('tutupTransfer').addEventListener('click', tutupModalTransfer);
