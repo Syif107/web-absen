@@ -231,3 +231,55 @@ menyajikan `zona.html` → `js/zona.js?v=2` (md5 `7bf91fd1` = disk), POST anon
 **Frontend produksi `main`/`absen.kaseban.my.id` belum diubah**; rilis produksi tetap menunggu
 push `main` + cek auto-deploy. Catatan: mengosongkan masa kerja lewat preview menghapus baris nyata
 di DB bersama.
+
+## Catatan Sesi 2026-12-19 — Fase56 Edit Relawan PJ, Asal DPD, Absen Bebas Jadwal
+
+Rencana: `.hermes/plans/2026-12-19_111139-pj-edit-relawan-dpd-absen-bebas-jadwal.md`. Branch
+`fitur/hapus-absen-pj` (4 commit di depan `origin/fitur/hapus-absen-pj`, belum dipush); commit
+fitur `1415a1d` (migrasi + test kontrak), `1627241` (UI + RPC), `683b8b7` (pertahankan kolom
+produksi `pj_cari_master`).
+
+**Migrasi `db/fase56_pj_edit_relawan_absen_bebas_jadwal.sql`:**
+- `pj_cari_master`: tambah `asal_organisasi`; kolom produksi `foto_url`, `alamat`, serta kolom masa
+  kerja tetap ada; default limit 20 / maksimum 500 dipertahankan.
+- `pj_daftar_relawan`: tambah `asal_organisasi`; field daftar pantauan tetap.
+- `pj_detail_relawan(p_lokasi, p_kode, p_nip)`: RPC baru, validasi kode lokasi lalu pastikan NIP
+  anggota penugasan aktif lokasi; mengembalikan field editable modal PJ.
+- `pj_edit_relawan(p_lokasi, p_kode, p_nip, p_nama, p_jabatan, p_asal_organisasi, p_asal_daerah,
+  p_zona_asal, p_no_hp, p_alamat, p_no_kta, p_keterampilan)`: RPC baru, hanya mengubah kolom profil
+  whitelist (`nama`, `jabatan`, `asal_organisasi`, `asal_daerah`/`kabupaten_normalisasi`,
+  `zona_asal`, `no_hp`, `alamat`, `no_kta`, `keterampilan`) setelah validasi kode lokasi dan
+  keanggotaan penugasan; tidak menyentuh `status_relawan`, `status_pendaftaran`, atau penugasan;
+  `unique_violation` no KTA dikembalikan sebagai pesan ramah.
+- `pj_absen`: pengecekan jendela jam `v_didalam` dihapus, absen tidak ditolak di luar jadwal; tetap
+  mencatat `jam_jakarta()` sebagai `jam_masuk` saat insert dan mempertahankan jam lama saat
+  konflik/update.
+- Kedua RPC baru diberikan `GRANT EXECUTE` ke `anon` dan `authenticated`; `NOTIFY pgrst, 'reload
+  schema'`.
+
+**Frontend (`pj.html`, `js/pj.js?v=13`):** modal Edit Relawan (tombol edit pada daftar pantauan)
+dengan field NIP read-only, nama, jabatan, asal DPD (`asal_organisasi`), asal daerah, zona asal,
+no HP, alamat, no KTA/KTM, keterampilan; `bukaEditRelawan` memanggil `pj_detail_relawan` lalu
+`simpanEditRelawan` memanggil `pj_edit_relawan`. Daftar pantauan dan hasil cari rekrut menampilkan
+`Asal DPD: ... • Zona: ...` dengan Asal DPD sebelum Zona. Teks info jadwal diubah menjadi "Jadwal
+referensi / Absen tidak dibatasi jam" sehingga selaras dengan absen bebas jadwal. Bump `pj.js?v=13`.
+
+**Test:** `tests/fase56-pj-edit-absen.test.mjs` (kontrak SQL) dan
+`tests/fase56-pj-ui-edit-dpd.test.mjs` (UI modal, urutan Asal DPD vs Zona, payload edit); test
+lama yang memeriksa versi `pj.js` disesuaikan. `npm test` **168/168 lulus**.
+
+**DB bersama & preview (2026-12-19 12:23 WIB):** backup
+`/home/pustaka5/backup/pre-fase56-20261219-122358.dump` (1.6M, `pg_dump -Fc`); uji restore ke
+database scratch `uji_restore_fase56` dengan `--exclude-schema=vault` sukses dan row count
+`master_relawan` 2126, `relawan_penugasan` 7, `relawan_masa_kerja` 1, `absen_relawan_tetap` 1
+cocok, lalu scratch di-drop. Migrasi diuji dulu dalam transaksi `BEGIN...ROLLBACK`, lalu diterapkan
+permanen ke DB bersama. Verifikasi: kelima fungsi ada dan `anon`/`authenticated` bisa execute;
+`pj_cari_master` mengembalikan `foto_url`/`alamat`; probe RPC via preview `:5600` dengan kode
+salah mengembalikan `403 28000` validasi lokasi (bukan `404`).
+
+**Status rilis:** preview `http://100.73.11.44:5600/pj.html` menyajikan `js/pj.js?v=13`;
+frontend produksi `https://absen.kaseban.my.id/pj.html` tetap `js/pj.js?v=12` dan **belum
+diupdate/dipush ke `main`**. Karena preview memakai DB bersama, perubahan fungsi backend
+(`pj_absen`, RPC baru) sudah aktif di DB yang sama; yang sengaja belum berubah hanya file frontend
+produksi. Rilis frontend produksi tetap menunggu push `main` + cek auto-deploy. Working tree masih
+menyisakan noise untracked lama (`Microsoft/`, `fix_test.cjs`, `tmp_fix.mjs`) yang tidak di-commit.
