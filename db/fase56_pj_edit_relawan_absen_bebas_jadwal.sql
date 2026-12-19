@@ -34,7 +34,9 @@ RETURNS TABLE (
     masa_kerja_mulai date,
     masa_kerja_selesai date,
     status_masa_kerja text,
-    bisa_direkrut boolean
+    bisa_direkrut boolean,
+    foto_url text,
+    alamat text
 )
 LANGUAGE plpgsql
 STABLE
@@ -44,7 +46,7 @@ AS $$
 DECLARE
     v_proyek public.proyek;
     v_q text := nullif(trim(coalesce(p_q, '')), '');
-    v_limit integer := least(greatest(coalesce(p_limit, 25), 1), 50);
+    v_limit integer := least(greatest(coalesce(p_limit, 20), 1), 500);
     v_tgl date := public.tanggal_jakarta();
 BEGIN
     v_proyek := public.pj_lokasi_validasi(p_lokasi, p_kode);
@@ -64,7 +66,9 @@ BEGIN
                WHEN v_tgl > mk.tgl_selesai THEN 'berakhir'
                ELSE 'aktif'
            END,
-           (m.status_relawan = 'tetap' AND rb.nip IS NULL)
+           (m.status_relawan = 'tetap' AND rb.nip IS NULL),
+           coalesce(m.foto_url, ''),
+           coalesce(m.alamat, '')
       FROM public.master_relawan m
       LEFT JOIN public.relawan_masa_kerja mk ON mk.nip = m.nip
       LEFT JOIN LATERAL (
