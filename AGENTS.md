@@ -290,14 +290,14 @@ menyisakan noise untracked lama (`Microsoft/`, `fix_test.cjs`, `tmp_fix.mjs`) ya
 
 **File yang berubah:**
 - `db/fase57_pj_edit_masa_kerja.sql`: `pj_detail_relawan` mengembalikan `masa_kerja_mulai`, `masa_kerja_selesai`, `status_masa_kerja`, `sisa_hari`; `pj_edit_relawan` terima `p_tgl_mulai`/`p_tgl_selesai` opsional dan upsert `relawan_masa_kerja` dalam transaksi yang sama dengan profil. Grant EXECUTE ke `anon`+`authenticated`, revoke PUBLIC.
-- `pj.html`: tambah input `editRelawanMasaMulai`/`editRelawanMasaSelesai`/`editRelawanMasaInfo` di modal Edit, bump `js/pj.js?v=14`.
+- `pj.html`: tambah input `editRelawanMasaMulai`/`editRelawanMasaSelesai`/`editRelawanMasaInfo` di modal Edit, bump `js/pj.js?v=15`.
 - `js/pj.js`: helper `sisaHariDari`, `labelSisaMasaKerja`, `perbaruiInfoMasaKarjaEdit`; isi field tanggal saat buka modal; toast menampilkan sisa hari; listener `change` pada kedua input; label sisa hari di daftar pantauan dan hasil cari.
-- Test baru: `tests/fase57-pj-masa-kerja.test.mjs` (kontrak SQL), `tests/fase57-pj-masa-kerja-ui.test.mjs` (UI), `tests/fase57-zona-sisa-hari.test.mjs` (regresi zona). 7 test lama disesuaikan ke `v=14`.
+- Test baru: `tests/fase57-pj-masa-kerja.test.mjs` (kontrak SQL), `tests/fase57-pj-masa-kerja-ui.test.mjs` (UI), `tests/fase57-zona-sisa-hari.test.mjs` (regresi zona). 7 test lama disesuaikan ke `v=15`; fix pemanggil `perbaruiInfoMasaKarjaEdit` di commit `65f0092`.
 
 **Test & verifikasi:** `npm test` 176/176 lulus; `node --check js/pj.js` OK; 3 alat audit 0 fatal/error, 0 RPC tanpa definisi.
 
 **DB bersama & preview (2026-12-19 14:38 WIB):** backup `/home/pustaka5/backup/pre-fase57-20261219-143808.dump` (1.6M). Migrasi diuji rollback transaksi (exit 0), lalu apply permanen (APPLY-OK). Verifikasi: `pj_detail_relawan` dan `pj_edit_relawan` anon EXECUTE = `t`; signature `pj_edit_relawan` 14 argumen. Probe via preview `:5600` kode salah → `403` `Lokasi proyek tidak ditemukan atau tidak aktif` (bukan 404).
 
-**Status rilis:** preview `http://100.73.11.44:5600/pj.html` menyajikan `js/pj.js?v=14`; frontend produksi `https://absen.kaseban.my.id/pj.html` tetap `js/pj.js?v=12` dan **belum diupdate/dipush ke `main`**. Migrasi fase57 sudah aktif di DB bersama (yang dipakai preview), meski file frontend produksi belum berubah. Rilis frontend produksi tetap menunggu push `main` + cek auto-deploy.
+**Status rilis:** preview `http://100.73.11.44:5600/pj.html` menyajikan `js/pj.js?v=15`; frontend produksi `https://absen.kaseban.my.id/pj.html` tetap `js/pj.js?v=12` dan **belum diupdate/dipush ke `main`**. Migrasi fase57 sudah aktif di DB bersama (yang dipakai preview), meski file frontend produksi belum berubah. Rilis frontend produksi tetap menunggu push `main` + cek auto-deploy.
 
 **Validasi manual:** buka preview pj.html, Edit relawan → tanggal mulai/selesai terisi + label `Sisa N hari lagi`; ubah tanggal lalu simpan → toast dan daftar menampilkan sisa baru; zona.html menampilkan sisa hari setelah halaman dimuat ulang.
