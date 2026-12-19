@@ -100,14 +100,6 @@ function tutupModalKelolaKehadiran() {
     modal?.classList.remove('flex');
 }
 
-function tanggalLokalHariIni() {
-    const sekarang = new Date();
-    const y = sekarang.getFullYear();
-    const m = String(sekarang.getMonth() + 1).padStart(2, '0');
-    const d = String(sekarang.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-}
-
 async function muatKoreksiBulanan() {
     const nip = document.getElementById('koreksiPersonel').value;
     const bulan = document.getElementById('koreksiBulan').value;

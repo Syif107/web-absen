@@ -77,6 +77,16 @@
         return ZONA[String(value || '').trim().toLowerCase()]?.label || 'Zona belum diisi';
     }
 
+    function tanggalLokalHariIni() {
+        const sekarang = new Date();
+        const y = sekarang.getFullYear();
+        const m = String(sekarang.getMonth() + 1).padStart(2, '0');
+        const d = String(sekarang.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+
+    global.tanggalLokalHariIni = tanggalLokalHariIni;
+
     function personelReguler(row) {
         return String(row?.kategori_personel || 'reguler').toLowerCase() !== 'khusus';
     }

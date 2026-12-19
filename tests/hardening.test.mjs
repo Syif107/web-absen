@@ -618,7 +618,7 @@ test('fase 20 menyeragamkan profil, zona, seragam, sumber frontend, dan export',
 
     for (const page of ['index.html', 'input.html', 'riwayat.html', 'kalender.html', 'statistik.html', 'master.html', 'peringkat.html', 'seragam.html', 'panduan.html']) {
         const html = read(page);
-        assert.match(html, /<script src="js\/domain\.js"><\/script>/, `${page} belum memuat kontrak domain`);
+        assert.match(html, /<script src="js\/domain\.js(?:\?v=\d+)?"><\/script>/, `${page} belum memuat kontrak domain`);
         assert.ok(html.indexOf('js/domain.js') < html.indexOf('js/app.js'), `${page}: domain harus dimuat sebelum app`);
     }
 
