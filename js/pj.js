@@ -106,7 +106,7 @@ function labelSisaMasaKerja(r) {
     return `Sisa ${sisa} hari lagi`;
 }
 
-function perbaruiInfoMasaKerjaEdit(data = null) {
+function perbaruiInfoMasaKarjaEdit(data = null) {
     const info = $pj("editRelawanMasaInfo");
     if (!info) return;
     const mulai = $pj("editRelawanMasaMulai")?.value || "";
