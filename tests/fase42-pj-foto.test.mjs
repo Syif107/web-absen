@@ -26,7 +26,7 @@ test('pj.js merender avatar foto dengan fallback inisial', () => {
     assert.match(js, /pjUrlFoto\(fotoPath \|\| fotoUrl\)/);
     assert.match(js, /onerror=/);
     assert.match(js, /pjAvatarHtml\(/);
-    assert.match(read('pj.html'), /js\/pj\.js\?v=14/);
+    assert.match(read('pj.html'), /js\/pj\.js\?v=15/);
 });
 
 

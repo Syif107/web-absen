@@ -37,7 +37,7 @@ test('fase57 modal edit punya input masa kerja dan skrip versi baru', () => {
     for (const id of ['editRelawanMasaMulai', 'editRelawanMasaSelesai', 'editRelawanMasaInfo']) {
         assert.match(html, new RegExp(`id="${id}"`), `${id} harus ada`);
     }
-    assert.match(html, /js\/pj\.js\?v=14/);
+    assert.match(html, /js\/pj\.js\?v=15/);
 });
 
 test('fase57 label sisa masa kerja konsisten', () => {

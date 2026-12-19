@@ -510,7 +510,7 @@ async function bukaModalEditRelawan(nip) {
         $pj('editRelawanKeterampilan').value = d.keterampilan || '';
         $pj('editRelawanMasaMulai').value = d.masa_kerja_mulai || '';
         $pj('editRelawanMasaSelesai').value = d.masa_kerja_selesai || '';
-        perbaruiInfoMasaKarja(d);
+        perbaruiInfoMasaKarjaEdit(d);
         $pj('modalEditRelawan').classList.remove('hidden');
         $pj('modalEditRelawan').classList.add('flex');
         setTimeout(() => $pj('editRelawanNama').focus(), 50);
@@ -1636,8 +1636,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     $pj('tutupEditRelawan').addEventListener('click', tutupModalEditRelawan);
     $pj('batalEditRelawan').addEventListener('click', tutupModalEditRelawan);
     $pj('formEditRelawan').addEventListener('submit', simpanEditRelawan);
-    $pj('editRelawanMasaMulai').addEventListener('change', perbaruiInfoMasaKarja);
-    $pj('editRelawanMasaSelesai').addEventListener('change', perbaruiInfoMasaKarja);
+    $pj('editRelawanMasaMulai').addEventListener('change', perbaruiInfoMasaKarjaEdit);
+    $pj('editRelawanMasaSelesai').addEventListener('change', perbaruiInfoMasaKarjaEdit);
     $pj('pilihSemuaRelawan').addEventListener('change', (e) => pilihSemuaRelawan(e.target.checked));
     $pj('btnTransfer').addEventListener('click', () => muatTransfer(true));
     $pj('tutupTransfer').addEventListener('click', tutupModalTransfer);
