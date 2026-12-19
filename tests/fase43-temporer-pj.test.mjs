@@ -25,7 +25,7 @@ test("pj.html/js punya tab temporer kerja bakti dan memanggil RPC temporer", () 
   assert.match(pjHtml, /pjTabTemporer/);
   assert.match(pjHtml, /pjTemporerNama/);
   assert.match(pjHtml, /Temporer \/ Kerja Bakti/);
-  assert.match(pjHtml, /js\/pj\.js\?v=12/);
+  assert.match(pjHtml, /js\/pj\.js\?v=13/);
   assert.match(pjJs, /pj_temporer_simpan/);
   assert.match(pjJs, /pj_temporer_daftar/);
   assert.match(pjJs, /pj_temporer_hapus/);

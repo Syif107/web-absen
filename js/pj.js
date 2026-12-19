@@ -166,24 +166,7 @@ async function muatIdentitas() {
 function renderInfoSesi() {
     const j = statePj.jadwal;
     if (!j) return;
-    const sekarang = new Date();
-    // Jam perangkat hanya untuk menandai sesi yang sedang terbuka; keputusan
-    // sah tetap di server.
-    const menit = sekarang.getHours() * 60 + sekarang.getMinutes();
-    const keMenit = (teks) => {
-        const [h, m] = String(teks || '00:00').split(':').map(Number);
-        return h * 60 + m;
-    };
-    const didalam = (mulai, selesai) => {
-        const a = keMenit(mulai), b = keMenit(selesai);
-        return a < b ? menit >= a && menit <= b : menit >= a || menit <= b;
-    };
-    const pagiBuka = didalam(j.pagi_mulai, j.pagi_selesai);
-    const malamBuka = didalam(j.malam_mulai, j.malam_selesai);
-    const label = [];
-    label.push(`Pagi ${j.pagi_mulai}-${j.pagi_selesai}${pagiBuka ? ' (dibuka)' : ''}`);
-    label.push(`Malam ${j.malam_mulai}-${j.malam_selesai}${malamBuka ? ' (dibuka)' : ''}`);
-    $pj('pjInfoSesi').textContent = `Jadwal sesi hari ini: ${label.join(' • ')}`;
+    $pj('pjInfoSesi').textContent = `Jadwal referensi: Pagi ${j.pagi_mulai}-${j.pagi_selesai} • Malam ${j.malam_mulai}-${j.malam_selesai} • Absen dicatat dengan jam aktual`;
 }
 
 async function muatSemua() {
@@ -325,7 +308,8 @@ function renderDaftarRelawan() {
                 ${pjAvatarHtml(row.foto_url, row.nama, 'w-16 h-16', row.foto_path)}
                 <div class="min-w-0">
                     <p class="text-base font-black truncate">${pjEscape(row.nama)}</p>
-                    <p class="text-xs font-bold text-slate-500">RELAWAN TETAP · ${pjEscape(row.zona || 'zona belum diisi')}</p>
+                    <p class="text-xs font-bold text-slate-500">RELAWAN TETAP</p>
+                    <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">Asal DPD: ${pjEscape(row.asal_organisasi || 'belum diisi')} • Zona: ${pjEscape(row.zona || 'zona belum diisi')}</p>
                     <p class="text-xs font-mono text-slate-400">NIP: ${pjEscape(row.nip)}</p>
                     ${badgeMasaKerja(row.status_masa_kerja)}
                 </div>
@@ -337,6 +321,10 @@ function renderDaftarRelawan() {
             <div class="flex flex-col sm:flex-row gap-2">
                 ${tombolSesi(row, 'Pagi', row.status_pagi, row.jam_masuk_pagi, row.lokasi_pagi)}
                 ${tombolSesi(row, 'Malam', row.status_malam, row.jam_masuk_malam, row.lokasi_malam)}
+                <button onclick="bukaModalEditRelawan('${pjEscape(row.nip)}')" title="Edit data relawan"
+                    class="flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800/50 px-3 py-2 rounded-xl text-xs font-bold transition-colors">
+                    <i class="fa-solid fa-pen"></i> Edit
+                </button>
                 <button data-pj-lepas-nip="${pjEscape(row.nip)}" data-pj-lepas-nama="${pjEscape(row.nama)}"
                     onclick="pjLepas(this)" title="Lepas relawan dari lokasi ini"
                     class="flex items-center gap-1 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 border border-red-200 dark:border-red-800/50 px-3 py-2 rounded-xl text-xs font-bold transition-colors">
@@ -430,6 +418,78 @@ async function pjBatalkanAbsen(nip, sesi) {
         await muatRiwayat();
     } catch (e) {
         pjToast(e.message, 'error');
+    }
+}
+
+// ---------- Edit data relawan oleh PJ ----------
+async function bukaModalEditRelawan(nip) {
+    try {
+        const d = await pjRpc('pj_detail_relawan', {
+            p_lokasi: statePj.slug,
+            p_kode: statePj.kode,
+            p_nip: nip
+        });
+        if (!d || d.ok !== true) throw new Error(d?.message || 'Data relawan tidak ditemukan');
+        $pj('editRelawanNip').value = d.nip || nip;
+        $pj('editRelawanNama').value = d.nama || '';
+        $pj('editRelawanJabatan').value = d.jabatan || '';
+        $pj('editRelawanOrg').value = d.asal_organisasi || '';
+        $pj('editRelawanDaerah').value = d.asal_daerah || '';
+        $pj('editRelawanZona').value = d.zona_asal || '';
+        $pj('editRelawanNoHp').value = d.no_hp || '';
+        $pj('editRelawanNoKta').value = d.no_kta || '';
+        $pj('editRelawanAlamat').value = d.alamat || '';
+        $pj('editRelawanKeterampilan').value = d.keterampilan || '';
+        $pj('modalEditRelawan').classList.remove('hidden');
+        $pj('modalEditRelawan').classList.add('flex');
+        setTimeout(() => $pj('editRelawanNama').focus(), 50);
+    } catch (e) {
+        pjToast(e.message || 'Gagal memuat data relawan', 'error');
+    }
+}
+
+function tutupModalEditRelawan() {
+    $pj('modalEditRelawan').classList.add('hidden');
+    $pj('modalEditRelawan').classList.remove('flex');
+}
+
+async function simpanEditRelawan(event) {
+    if (event) event.preventDefault();
+    const btn = $pj('btnSimpanEditRelawan');
+    const payload = {
+        p_lokasi: statePj.slug,
+        p_kode: statePj.kode,
+        p_nip: $pj('editRelawanNip').value.trim(),
+        p_nama: $pj('editRelawanNama').value.trim(),
+        p_jabatan: $pj('editRelawanJabatan').value.trim(),
+        p_asal_organisasi: $pj('editRelawanOrg').value.trim(),
+        p_asal_daerah: $pj('editRelawanDaerah').value.trim(),
+        p_zona_asal: $pj('editRelawanZona').value,
+        p_no_hp: $pj('editRelawanNoHp').value.trim(),
+        p_alamat: $pj('editRelawanAlamat').value.trim(),
+        p_no_kta: $pj('editRelawanNoKta').value.trim(),
+        p_keterampilan: $pj('editRelawanKeterampilan').value.trim()
+    };
+    if (!payload.p_nama) {
+        pjToast('Nama relawan wajib diisi', 'error');
+        return;
+    }
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Menyimpan...';
+    }
+    try {
+        await pjRpc('pj_edit_relawan', payload);
+        pjToast('Data relawan disimpan', 'sukses');
+        tutupModalEditRelawan();
+        await muatSemua();
+    } catch (e) {
+        pjToast(e.message || 'Gagal menyimpan data relawan', 'error');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = 'Simpan Perubahan';
+        }
     }
 }
 
@@ -1126,7 +1186,8 @@ function renderHasilCariRelawan() {
                 ${pjAvatarHtml(r.foto_url, r.nama, 'w-16 h-16', r.foto_path)}
                 <div class="min-w-0">
                     <p class="text-sm font-bold truncate">${pjEscape(r.nama)}</p>
-                    <p class="text-xs text-slate-500 truncate">${pjEscape(r.alamat || r.nip)} • ${pjEscape(r.zona || 'zona belum diisi')}</p>
+                    <p class="text-xs text-slate-500 truncate">NIP: ${pjEscape(r.nip)}</p>
+                    <p class="text-[11px] text-slate-500 truncate">Asal DPD: ${pjEscape(r.asal_organisasi || 'belum diisi')} • Zona: ${pjEscape(r.zona || 'zona belum diisi')}</p>
                     ${r.lokasi_sekarang ? `<p class="text-[11px] font-bold ${sudahDiLokasiIni ? 'text-emerald-600' : 'text-amber-600'}">${sudahDiLokasiIni ? 'Dalam pantauan lokasi ini' : `Sedang dipantau: ${pjEscape(r.lokasi_sekarang)}`}</p>` : ''}
                     ${catatan ? `<p class="text-xs font-bold text-amber-700">${pjEscape(catatan)}</p>` : ''}
                 </div>
@@ -1484,6 +1545,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     $pj('tutupTambah').addEventListener('click', tutupModalTambah);
     $pj('batalTambahRombongan').addEventListener('click', tutupModalTambah);
     $pj('btnTambahRombongan').addEventListener('click', pjRekrutRombongan);
+    $pj('tutupEditRelawan').addEventListener('click', tutupModalEditRelawan);
+    $pj('batalEditRelawan').addEventListener('click', tutupModalEditRelawan);
+    $pj('formEditRelawan').addEventListener('submit', simpanEditRelawan);
     $pj('pilihSemuaRelawan').addEventListener('change', (e) => pilihSemuaRelawan(e.target.checked));
     $pj('btnTransfer').addEventListener('click', () => muatTransfer(true));
     $pj('tutupTransfer').addEventListener('click', tutupModalTransfer);

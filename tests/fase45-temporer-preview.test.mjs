@@ -31,7 +31,7 @@ test("pj.html memakai alur preview dua langkah seperti input.html", () => {
   assert.match(html, /Simpan Permanen ke Database/);
   assert.match(html, /Nama Personel[\s\S]*Bidang \/ Jabatan[\s\S]*Asal Organisasi[\s\S]*Status[\s\S]*Hapus/);
   assert.match(html, /placeholder="Paste data absensi \(Excel \/ WA\) di sini\.\.\."/);
-  assert.match(html, /js\/pj\.js\?v=12/);
+  assert.match(html, /js\/pj\.js\?v=13/);
 });
 
 test("js/pj.js memanggil RPC 8 argumen dan punya smart parser", () => {

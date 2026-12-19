@@ -284,7 +284,7 @@
         </section>
 
         <p class="text-[11px] text-center text-slate-400">
-            Halaman ini hanya untuk absensi lokasi Anda. Data master relawan dikelola admin.
+            Halaman ini hanya untuk absensi lokasi Anda. PJ dapat melengkapi data relawan di lokasi ini; status dan penugasan tetap dikelola admin.
         </p>
     </div>
 
@@ -292,10 +292,10 @@
     <div id="modalJadwal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm p-4 items-center justify-center">
         <form id="formJadwal" class="w-full max-w-md bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-5 space-y-4">
             <div class="flex items-center justify-between">
-                <h2 class="text-sm font-bold">Jadwal sesi lokasi</h2>
+                <h2 class="text-sm font-bold">Jadwal referensi lokasi</h2>
                 <button type="button" id="tutupJadwal" class="text-slate-400 hover:text-red-500"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <p class="text-[11px] text-slate-500">PJ boleh menyesuaikan jam sesi lokasinya sendiri. Absen di luar jam akan ditolak.</p>
+            <p class="text-[11px] text-slate-500">PJ boleh menyesuaikan jam referensi. Absen tidak dibatasi jam sesi dan selalu dicatat dengan jam aktual.</p>
             <div class="grid grid-cols-2 gap-3">
                 <label class="text-xs font-bold">Pagi mulai
                     <input id="jadwalPagiMulai" type="time" required class="mt-1 w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900">
@@ -312,6 +312,71 @@
             </div>
             <p class="text-[11px] text-slate-400">Sesi malam boleh berakhir 00:00 (melewati tengah malam).</p>
             <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-xl">Simpan jadwal</button>
+        </form>
+    </div>
+
+    <!-- MODAL EDIT RELAWAN -->
+    <div id="modalEditRelawan" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm p-4 items-center justify-center">
+        <form id="formEditRelawan" class="w-full max-w-2xl bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-5 space-y-3 max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-sm font-bold">Edit Data Relawan</h2>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Lengkapi profil relawan yang ditempatkan di lokasi ini.</p>
+                </div>
+                <button type="button" id="tutupEditRelawan" class="text-slate-400 hover:text-red-500"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="flex-1 overflow-y-auto space-y-3 pr-1">
+                <input type="hidden" id="editRelawanNip">
+                <div>
+                    <label class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Nama Lengkap</label>
+                    <input id="editRelawanNama" type="text" required class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5 font-bold uppercase">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Bidang / Jabatan</label>
+                        <input id="editRelawanJabatan" type="text" placeholder="Contoh: Logistik, PJ / Admin" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Asal DPD / Otonom</label>
+                        <input id="editRelawanOrg" type="text" placeholder="Contoh: DPD JOMBANG" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Kabupaten / Kota Asal</label>
+                        <input id="editRelawanDaerah" type="text" placeholder="Contoh: JOMBANG" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Zona Asal</label>
+                        <select id="editRelawanZona" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5 font-semibold">
+                            <option value="">Belum dipetakan</option>
+                            <option value="zona_1">Zona 1 — Jawa Timur, Bali</option>
+                            <option value="zona_2">Zona 2 — Jawa Tengah, DIY</option>
+                            <option value="zona_3">Zona 3 — Jawa Barat, Jakarta, Banten</option>
+                            <option value="zona_4">Zona 4 — Sumatera, Kalimantan</option>
+                            <option value="zona_pusat_otonom">Zona Pusat / Otonom</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold uppercase text-slate-400 block mb-1">No. HP</label>
+                        <input id="editRelawanNoHp" type="tel" placeholder="08xxxxxxxxxx" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold uppercase text-slate-400 block mb-1">No. KTA OPSHID / KTM</label>
+                        <input id="editRelawanNoKta" type="text" autocomplete="off" placeholder="Nomor KTA/KTM" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5 font-mono">
+                    </div>
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Alamat</label>
+                    <textarea id="editRelawanAlamat" rows="2" placeholder="Alamat domisili" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5"></textarea>
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Keterampilan</label>
+                    <input id="editRelawanKeterampilan" type="text" placeholder="Contoh: Medis, Logistik, Komunikasi" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5">
+                </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
+                <button type="button" id="batalEditRelawan" class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 text-xs font-bold">Batal</button>
+                <button type="submit" id="btnSimpanEditRelawan" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Simpan Perubahan</button>
+            </div>
         </form>
     </div>
 
@@ -368,7 +433,7 @@
     <div id="toastPj" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-xl text-white text-sm font-bold shadow-lg"></div>
 
     <script src="js/supabase-config.js?v=42"></script>
-    <script src="js/pj.js?v=12"></script>
+    <script src="js/pj.js?v=13"></script>
 </body>
 </html>
 
