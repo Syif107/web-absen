@@ -67,7 +67,7 @@ test('fase54 kontrak refresh token dan versi aset', () => {
             assert.match(html, /js\/supabase-config\.js\?v=42/, `${nama} harus memuat config v42`);
         }
         if (html.includes('js/app.js')) {
-            assert.match(html, /js\/app\.js\?v=45/, `${nama} harus memuat app v45`);
+            assert.match(html, /js\/app\.js\?v=46/, `${nama} harus memuat app v46`);
         }
     }
 });

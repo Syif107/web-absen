@@ -103,6 +103,7 @@ function logoutSystem() {
 // ==========================================
 function injectFeatureNavigation() {
     const current = (window.location.pathname.split('/').pop() || 'index.html').toLowerCase();
+    const currentTab = new URLSearchParams(window.location.search || '').get('tab') || '';
     const desktopNav = document.querySelector('#sidebar nav');
     if (!desktopNav) return;
 
@@ -110,7 +111,8 @@ function injectFeatureNavigation() {
         {
             title: 'Dashboard & Ringkasan',
             items: [
-                { href: 'index.html', icon: 'fa-chart-pie', label: 'Executive Dashboard' }
+                { href: 'index.html', icon: 'fa-chart-pie', label: 'Executive Dashboard' },
+                { href: 'index.html?tab=proyeksi', icon: 'fa-user-clock', label: 'Proyeksi Tenaga Relawan' }
             ]
         },
         {
@@ -147,6 +149,12 @@ function injectFeatureNavigation() {
         }
     ];
 
+    const tabTerdaftar = new Set(
+        categories.flatMap((cat) => cat.items)
+            .map((item) => new URLSearchParams((item.href.split('?')[1]) || '').get('tab'))
+            .filter(Boolean)
+    );
+
     desktopNav.innerHTML = '';
     categories.forEach((cat, catIdx) => {
         const header = document.createElement('div');
@@ -155,7 +163,9 @@ function injectFeatureNavigation() {
         desktopNav.appendChild(header);
 
         cat.items.forEach(item => {
-            const active = current === item.href;
+            const [hrefPath, hrefQuery = ''] = item.href.split('?');
+            const itemTab = new URLSearchParams(hrefQuery).get('tab');
+            const active = current === hrefPath && (itemTab ? currentTab === itemTab : !tabTerdaftar.has(currentTab));
             const anchor = document.createElement('a');
             anchor.href = item.href;
             anchor.className = `nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors text-left ${active ? 'bg-indigo-50 dark:bg-indigo-500/10 text-primary' : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}${item.adminOnly ? ' admin-only' : ''}`;

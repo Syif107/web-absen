@@ -5,6 +5,7 @@
 let chartTrendInst = null;
 let chartOrgInst = null;
 let chartLokasiInst = null;
+let chartProyeksiTenagaInst = null;
 
 let globalMasterData = [];
 let globalMasterByNip = new Map();
@@ -33,6 +34,7 @@ if (document.documentElement.classList.contains('dark')) {
 document.addEventListener("DOMContentLoaded", () => {
     siapkanFilterWaktu();
     bacaFilterKeaktifanDariUrl();
+    if (modeProyeksiTenaga()) tampilkanProyeksiTenaga(true);
     loadDashboardData();
 });
 
@@ -209,6 +211,17 @@ async function ambilTanggalTerbaruDashboard() {
 
 async function loadDashboardData() {
     const overlay = document.getElementById('loadingOverlay');
+    if (modeProyeksiTenaga()) {
+        if (overlay) overlay.classList.remove('hidden');
+        try {
+            await muatProyeksiTenaga();
+        } catch (error) {
+            showToast(error.message || "Terjadi kesalahan jaringan", "error");
+        } finally {
+            if (overlay) overlay.classList.add('hidden');
+        }
+        return;
+    }
     overlay.classList.remove('hidden');
 
     try {
@@ -848,5 +861,84 @@ function kirimRekapViaWa() {
     }
     const url = 'https://wa.me/?text=' + encodeURIComponent(teks);
     window.open(url, '_blank');
+}
+
+// ==========================================
+// PROYEKSI TENAGA RELAWAN (tab ?tab=proyeksi)
+// ==========================================
+function modeProyeksiTenaga() {
+    return new URLSearchParams(window.location.search || '').get('tab') === 'proyeksi';
+}
+
+function tampilkanProyeksiTenaga(aktif) {
+    const konten = document.getElementById('dashboardKonten');
+    const section = document.getElementById('sectionProyeksiTenaga');
+    if (!konten || !section) return;
+    Array.from(konten.children).forEach((anak) => {
+        if (anak === section) return;
+        anak.classList.toggle('hidden', Boolean(aktif));
+    });
+    section.classList.toggle('hidden', !aktif);
+}
+
+function nilaiBucketProyeksi(bucket, kode) {
+    const baris = (Array.isArray(bucket) ? bucket : []).find((b) => b && b.kode === kode);
+    const nilai = Number(baris && baris.nilai);
+    return Number.isFinite(nilai) ? nilai : 0;
+}
+
+function renderProyeksiTenaga(data) {
+    const d = data || {};
+    const bucket = Array.isArray(d.bucket) ? d.bucket : [];
+    const nilai = bucket.map((b) => Number(b && b.nilai) || 0);
+    const total = Number.isFinite(Number(d.total_aktif))
+        ? Number(d.total_aktif)
+        : nilai.reduce((jumlah, n) => jumlah + n, 0);
+
+    const isi = (id, teks) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = String(teks);
+    };
+    isi('proyeksiTotal', total);
+    isi('proyeksi30', nilaiBucketProyeksi(bucket, '0_30'));
+    isi('proyeksi60', nilaiBucketProyeksi(bucket, '31_60'));
+    isi('proyeksi90', nilaiBucketProyeksi(bucket, '61_90'));
+    isi('proyeksi91', nilaiBucketProyeksi(bucket, '91_plus'));
+    isi('proyeksiTanggalRef', d.tanggal_referensi ? `Per ${d.tanggal_referensi}` : '-');
+
+    if (typeof Chart === 'undefined') return;
+    const canvas = document.getElementById('chartProyeksiTenaga');
+    if (!canvas || typeof canvas.getContext !== 'function') return;
+    if (chartProyeksiTenagaInst) chartProyeksiTenagaInst.destroy();
+    chartProyeksiTenagaInst = new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: bucket.map((b) => String((b && b.label) || '')),
+            datasets: [{
+                label: 'Jumlah Relawan Tetap',
+                data: nilai,
+                backgroundColor: ['#f59e0b', '#f97316', '#6366f1', '#10b981'],
+                borderRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                title: { display: true, text: 'Distribusi Sisa Masa Kerja Relawan Tetap' }
+            },
+            scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        }
+    });
+}
+
+async function muatProyeksiTenaga() {
+    const res = await callSupabaseRpc('admin_proyeksi_tenaga_relawan');
+    if (!res || res.status !== 'success') {
+        showToast((res && res.message) || 'Gagal memuat proyeksi tenaga relawan', 'error');
+        return;
+    }
+    renderProyeksiTenaga(res);
 }
 
