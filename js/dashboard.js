@@ -34,7 +34,10 @@ if (document.documentElement.classList.contains('dark')) {
 document.addEventListener("DOMContentLoaded", () => {
     siapkanFilterWaktu();
     bacaFilterKeaktifanDariUrl();
-    if (modeProyeksiTenaga()) tampilkanProyeksiTenaga(true);
+    if (modeProyeksiTenaga()) {
+        tampilkanProyeksiTenaga(true);
+        siapkanKontrolProyeksi();
+    }
     loadDashboardData();
 });
 
@@ -214,6 +217,7 @@ async function loadDashboardData() {
     if (modeProyeksiTenaga()) {
         if (overlay) overlay.classList.remove('hidden');
         try {
+            if (!stateProyeksiTenaga.siap) siapkanKontrolProyeksi();
             await muatProyeksiTenaga();
         } catch (error) {
             showToast(error.message || "Terjadi kesalahan jaringan", "error");
@@ -866,6 +870,9 @@ function kirimRekapViaWa() {
 // ==========================================
 // PROYEKSI TENAGA RELAWAN (tab ?tab=proyeksi)
 // ==========================================
+const PROYEKSI_NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const stateProyeksiTenaga = { data: null, lokasi: '', opsiLokasi: [], siap: false, tanggalTerbuka: '' };
+
 function modeProyeksiTenaga() {
     return new URLSearchParams(window.location.search || '').get('tab') === 'proyeksi';
 }
@@ -881,44 +888,194 @@ function tampilkanProyeksiTenaga(aktif) {
     section.classList.toggle('hidden', !aktif);
 }
 
-function nilaiBucketProyeksi(bucket, kode) {
-    const baris = (Array.isArray(bucket) ? bucket : []).find((b) => b && b.kode === kode);
-    const nilai = Number(baris && baris.nilai);
-    return Number.isFinite(nilai) ? nilai : 0;
+function tanggalJakartaProyeksi(waktu = new Date()) {
+    try {
+        const bagian = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit'
+        }).formatToParts(waktu);
+        const ambil = (tipe) => (bagian.find((b) => b.type === tipe) || {}).value || '';
+        const hasil = `${ambil('year')}-${ambil('month')}-${ambil('day')}`;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(hasil)) return hasil;
+    } catch (e) {
+        // pakai fallback di bawah
+    }
+    return new Date(waktu.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+function rentangBulanProyeksi(tahun, bulan) {
+    const y = Number(tahun);
+    const m = Number(bulan);
+    if (!Number.isInteger(y) || !Number.isInteger(m) || m < 1 || m > 12) return null;
+    return {
+        dari: new Date(Date.UTC(y, m - 1, 1)).toISOString().slice(0, 10),
+        sampai: new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
+    };
+}
+
+function rentangKustomProyeksi(dari, sampai) {
+    const a = String(dari || '').trim();
+    const b = String(sampai || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(a) || !/^\d{4}-\d{2}-\d{2}$/.test(b)) {
+        showToast('Tanggal mulai dan sampai wajib diisi', 'error');
+        return null;
+    }
+    if (b < a) {
+        showToast('Tanggal sampai tidak boleh sebelum tanggal mulai', 'error');
+        return null;
+    }
+    const selisihHari = Math.round((Date.UTC(Number(b.slice(0, 4)), Number(b.slice(5, 7)) - 1, Number(b.slice(8, 10)))
+        - Date.UTC(Number(a.slice(0, 4)), Number(a.slice(5, 7)) - 1, Number(a.slice(8, 10)))) / 86400000);
+    if (!Number.isFinite(selisihHari) || selisihHari > 92) {
+        showToast('Rentang tanggal maksimal 93 hari', 'error');
+        return null;
+    }
+    return { dari: a, sampai: b };
+}
+
+function aturModePeriodeProyeksi() {
+    const mode = (document.getElementById('proyeksiPeriode')?.value) || 'bulan';
+    document.getElementById('proyeksiKontrolBulan')?.classList.toggle('hidden', mode !== 'bulan');
+    document.getElementById('proyeksiKontrolKustom')?.classList.toggle('hidden', mode !== 'kustom');
+}
+
+function siapkanKontrolProyeksi(tanggalAcuan = tanggalJakartaProyeksi()) {
+    if (stateProyeksiTenaga.siap) return Promise.resolve();
+    stateProyeksiTenaga.siap = true;
+    const cocok = String(tanggalAcuan || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const tahunIni = cocok ? Number(cocok[1]) : new Date().getFullYear();
+    const bulanIni = cocok ? Number(cocok[2]) : new Date().getMonth() + 1;
+
+    const selBulan = document.getElementById('proyeksiBulan');
+    const selTahun = document.getElementById('proyeksiTahun');
+    if (selBulan) {
+        selBulan.innerHTML = PROYEKSI_NAMA_BULAN.map((nama, i) => `<option value="${String(i + 1).padStart(2, '0')}">${nama}</option>`).join('');
+        selBulan.value = String(bulanIni).padStart(2, '0');
+    }
+    if (selTahun) {
+        selTahun.innerHTML = Array.from({ length: 4 }, (_, i) => tahunIni - 1 + i)
+            .map((tahun) => `<option value="${tahun}">${tahun}</option>`).join('');
+        selTahun.value = String(tahunIni);
+    }
+    const awalBulan = rentangBulanProyeksi(tahunIni, bulanIni);
+    const inputDari = document.getElementById('proyeksiDari');
+    const inputSampai = document.getElementById('proyeksiSampai');
+    if (awalBulan) {
+        if (inputDari) inputDari.value = awalBulan.dari;
+        if (inputSampai) inputSampai.value = awalBulan.sampai;
+    }
+    const selectPeriode = document.getElementById('proyeksiPeriode');
+    if (selectPeriode) selectPeriode.addEventListener('change', aturModePeriodeProyeksi);
+    const tombol = document.getElementById('btnTerapkanProyeksi');
+    if (tombol) tombol.addEventListener('click', terapkanFilterProyeksi);
+    aturModePeriodeProyeksi();
+    return muatOpsiLokasiProyeksi();
+}
+
+async function muatOpsiLokasiProyeksi() {
+    const res = await callSupabaseRpc('admin_daftar_lokasi', {});
+    if (!res || res.status !== 'success') {
+        showToast((res && res.message) || 'Gagal memuat daftar lokasi proyek', 'error');
+        return;
+    }
+    stateProyeksiTenaga.opsiLokasi = Array.isArray(res.raw) ? res.raw : [];
+    const select = document.getElementById('proyeksiLokasi');
+    if (!select) return;
+    select.innerHTML = '<option value="">Semua Lokasi</option>' + stateProyeksiTenaga.opsiLokasi.map((row) => {
+        const nama = String((row && row.nama) || '');
+        const label = row && row.aktif === false ? `${nama} (nonaktif)` : nama;
+        return `<option value="${escapeAttribute(nama)}">${escapeHTML(label)}</option>`;
+    }).join('');
+    select.value = stateProyeksiTenaga.lokasi || '';
+}
+
+function parameterProyeksiSaatIni() {
+    const mode = (document.getElementById('proyeksiPeriode')?.value) || 'bulan';
+    let rentang = null;
+    if (mode === 'kustom') {
+        rentang = rentangKustomProyeksi(
+            document.getElementById('proyeksiDari')?.value,
+            document.getElementById('proyeksiSampai')?.value
+        );
+    } else {
+        rentang = rentangBulanProyeksi(
+            document.getElementById('proyeksiTahun')?.value,
+            document.getElementById('proyeksiBulan')?.value
+        );
+        if (!rentang) showToast('Pilih bulan dan tahun yang valid', 'error');
+    }
+    if (!rentang) return null;
+    const params = { p_dari: rentang.dari, p_sampai: rentang.sampai };
+    const lokasi = (document.getElementById('proyeksiLokasi')?.value) || '';
+    stateProyeksiTenaga.lokasi = lokasi;
+    if (lokasi) params.p_lokasi = lokasi;
+    return params;
+}
+
+function terapkanFilterProyeksi() {
+    return muatProyeksiTenaga();
+}
+
+async function muatProyeksiTenaga() {
+    const params = parameterProyeksiSaatIni();
+    if (!params) return;
+    const res = await callSupabaseRpc('admin_proyeksi_tenaga_relawan', params);
+    if (!res || res.status !== 'success') {
+        showToast((res && res.message) || 'Gagal memuat proyeksi tenaga relawan', 'error');
+        return;
+    }
+    stateProyeksiTenaga.data = res;
+    renderProyeksiTenaga(res);
+}
+
+function labelZonaProyeksi(zona) {
+    const peta = {
+        zona_1: 'Zona 1', zona_2: 'Zona 2', zona_3: 'Zona 3', zona_4: 'Zona 4',
+        zona_pusat_otonom: 'Pusat / Otonom'
+    };
+    return peta[String(zona || '')] || String(zona || '-');
 }
 
 function renderProyeksiTenaga(data) {
     const d = data || {};
-    const bucket = Array.isArray(d.bucket) ? d.bucket : [];
-    const nilai = bucket.map((b) => Number(b && b.nilai) || 0);
-    const total = Number.isFinite(Number(d.total_aktif))
-        ? Number(d.total_aktif)
-        : nilai.reduce((jumlah, n) => jumlah + n, 0);
-
+    const titik = Array.isArray(d.titik) ? d.titik : [];
+    const zona = Array.isArray(d.zona) ? d.zona : [];
     const isi = (id, teks) => {
         const el = document.getElementById(id);
         if (el) el.textContent = String(teks);
     };
-    isi('proyeksiTotal', total);
-    isi('proyeksi30', nilaiBucketProyeksi(bucket, '0_30'));
-    isi('proyeksi60', nilaiBucketProyeksi(bucket, '31_60'));
-    isi('proyeksi90', nilaiBucketProyeksi(bucket, '61_90'));
-    isi('proyeksi91', nilaiBucketProyeksi(bucket, '91_plus'));
-    isi('proyeksiTanggalRef', d.tanggal_referensi ? `Per ${d.tanggal_referensi}` : '-');
+    const idKartuZona = {
+        zona_1: 'proyeksiZona1', zona_2: 'proyeksiZona2', zona_3: 'proyeksiZona3',
+        zona_4: 'proyeksiZona4', zona_pusat_otonom: 'proyeksiZonaOtonom'
+    };
+    Object.keys(idKartuZona).forEach((kode) => isi(idKartuZona[kode], 0));
+    zona.forEach((baris) => {
+        const id = idKartuZona[baris && baris.zona];
+        if (id) isi(id, Number(baris.jumlah) || 0);
+    });
+    isi('proyeksiTanggalRef', d.tanggal_referensi ? `Aktif per ${d.tanggal_referensi}` : '-');
+    const konteks = [d.lokasi ? `Lokasi: ${d.lokasi}` : 'Semua Lokasi'];
+    if (d.dari && d.sampai) konteks.push(`${d.dari} s.d. ${d.sampai}`);
+    isi('proyeksiKonteks', konteks.join(' • '));
 
     if (typeof Chart === 'undefined') return;
     const canvas = document.getElementById('chartProyeksiTenaga');
     if (!canvas || typeof canvas.getContext !== 'function') return;
     if (chartProyeksiTenagaInst) chartProyeksiTenagaInst.destroy();
+
+    const tanggal = titik.map((t) => String((t && t.tanggal) || ''));
+    const nilai = titik.map((t) => Number(t && t.jumlah) || 0);
+    const satuBulan = tanggal.length > 0 && tanggal.every((t) => t.slice(0, 7) === tanggal[0].slice(0, 7));
+    const labels = tanggal.map((t) => (satuBulan ? t.slice(8, 10) : t.slice(5)));
+
     chartProyeksiTenagaInst = new Chart(canvas.getContext('2d'), {
         type: 'bar',
         data: {
-            labels: bucket.map((b) => String((b && b.label) || '')),
+            labels,
             datasets: [{
-                label: 'Jumlah Relawan Tetap',
+                label: 'Relawan Tetap Aktif',
                 data: nilai,
-                backgroundColor: ['#f59e0b', '#f97316', '#6366f1', '#10b981'],
-                borderRadius: 6
+                backgroundColor: '#6366f1',
+                borderRadius: 4
             }]
         },
         options: {
@@ -926,19 +1083,71 @@ function renderProyeksiTenaga(data) {
             maintainAspectRatio: false,
             plugins: {
                 legend: { display: false },
-                title: { display: true, text: 'Distribusi Sisa Masa Kerja Relawan Tetap' }
+                title: { display: true, text: 'Proyeksi Tenaga Relawan Tetap per Tanggal' },
+                tooltip: {
+                    callbacks: {
+                        title: (items) => (items && items.length ? tanggal[items[0].dataIndex] : '')
+                    }
+                }
             },
-            scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+            scales: {
+                x: { grid: { display: false }, ticks: { maxRotation: 60, minRotation: 0 } },
+                y: { beginAtZero: true, ticks: { stepSize: 1 } }
+            },
+            onClick: (event, elements) => {
+                if (!elements || !elements.length) return;
+                const tanggalDipilih = tanggal[elements[0].index];
+                if (tanggalDipilih) bukaProyeksiTanggal(tanggalDipilih);
+            }
         }
     });
 }
 
-async function muatProyeksiTenaga() {
-    const res = await callSupabaseRpc('admin_proyeksi_tenaga_relawan');
+async function bukaProyeksiTanggal(tanggal) {
+    if (!tanggal) return;
+    stateProyeksiTenaga.tanggalTerbuka = tanggal;
+    const judul = document.getElementById('modalProyeksiJudul');
+    const sub = document.getElementById('modalProyeksiSub');
+    const thead = document.getElementById('modalProyeksiThead');
+    const tbody = document.getElementById('modalProyeksiTbody');
+    const total = document.getElementById('modalProyeksiTotal');
+    const modal = document.getElementById('modalProyeksiTanggal');
+    const lokasi = stateProyeksiTenaga.lokasi || '';
+
+    if (judul) judul.textContent = `Relawan Aktif pada ${tanggal}`;
+    if (sub) sub.textContent = lokasi ? `Lokasi: ${lokasi}` : 'Semua lokasi proyek';
+    if (thead) thead.innerHTML = '<tr><th class="px-4 py-3 w-12 text-center">No</th><th class="px-4 py-3">NIP</th><th class="px-4 py-3">Nama</th><th class="px-4 py-3">Zona</th><th class="px-4 py-3">Masa Kerja</th><th class="px-4 py-3">Lokasi Proyek</th></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Memuat data...</td></tr>';
+    if (total) total.textContent = 'Total: 0 Relawan';
+    if (modal) modal.classList.remove('hidden');
+
+    const params = { p_tanggal: tanggal };
+    if (lokasi) params.p_lokasi = lokasi;
+    const res = await callSupabaseRpc('admin_proyeksi_tenaga_tanggal', params);
     if (!res || res.status !== 'success') {
-        showToast((res && res.message) || 'Gagal memuat proyeksi tenaga relawan', 'error');
+        const pesan = (res && res.message) || 'Gagal memuat daftar relawan';
+        if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-6 text-center text-red-500">${escapeHTML(pesan)}</td></tr>`;
+        showToast(pesan, 'error');
         return;
     }
-    renderProyeksiTenaga(res);
+    const rows = Array.isArray(res.raw) ? res.raw : [];
+    if (tbody) {
+        tbody.innerHTML = rows.length === 0
+            ? '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Tidak ada relawan tetap dengan masa kerja aktif pada tanggal ini.</td></tr>'
+            : rows.map((r, i) => `<tr class="hover:bg-slate-50">
+                <td class="px-4 py-2 text-center text-slate-500">${i + 1}</td>
+                <td class="px-4 py-2 font-mono text-xs text-slate-500">${escapeHTML(r.nip || '')}</td>
+                <td class="px-4 py-2 font-bold text-slate-700 dark:text-slate-100">${escapeHTML(r.nama || '')}</td>
+                <td class="px-4 py-2 text-slate-600 dark:text-slate-300">${escapeHTML(labelZonaProyeksi(r.zona))}</td>
+                <td class="px-4 py-2 text-xs text-slate-600 dark:text-slate-300">${escapeHTML(r.masa_mulai || '-')} s.d. ${escapeHTML(r.masa_selesai || '-')}</td>
+                <td class="px-4 py-2 text-slate-600 dark:text-slate-300">${escapeHTML(r.lokasi_proyek || '-')}</td>
+            </tr>`).join('');
+    }
+    if (total) total.textContent = `Total: ${rows.length.toLocaleString('id-ID')} Relawan`;
+}
+
+function tutupModalProyeksiTanggal() {
+    document.getElementById('modalProyeksiTanggal')?.classList.add('hidden');
+    stateProyeksiTenaga.tanggalTerbuka = '';
 }
 

@@ -255,37 +255,69 @@
                     <div class="flex flex-wrap justify-between items-end gap-3">
                         <div>
                             <h3 class="font-extrabold text-slate-800 dark:text-slate-100 text-lg"><i class="fa-solid fa-user-clock text-indigo-500 mr-2"></i>Proyeksi Tenaga Relawan</h3>
-                            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Sebaran sisa masa kerja relawan tetap yang masih aktif sampai berapa hari ke depan.</p>
+                            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Jumlah relawan tetap yang masih dalam masa kerja pada setiap tanggal, per zona dan lokasi proyek.</p>
                         </div>
                         <span id="proyeksiTanggalRef" class="text-xs font-bold text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/50 px-3 py-1.5 rounded-lg">-</span>
                     </div>
 
-                    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
-                        <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/50">
-                            <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Total Aktif</p>
-                            <h3 class="text-3xl font-black text-primary tracking-tight" id="proyeksiTotal">0</h3>
+                    <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/50 flex flex-wrap items-end gap-3">
+                        <div class="flex flex-col gap-1">
+                            <label for="proyeksiPeriode" class="text-xs font-bold text-slate-500 dark:text-slate-400">Rentang Waktu</label>
+                            <select id="proyeksiPeriode" class="bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-2 text-sm font-bold text-slate-700 dark:text-slate-200 outline-none">
+                                <option value="bulan" selected>Per Bulan</option>
+                                <option value="kustom">Rentang Kustom</option>
+                            </select>
                         </div>
-                        <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/50">
-                            <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Berakhir ≤ 30 Hari</p>
-                            <h3 class="text-3xl font-black text-orange-500 tracking-tight" id="proyeksi30">0</h3>
+                        <div id="proyeksiKontrolBulan" class="flex items-end gap-2">
+                            <select id="proyeksiBulan" aria-label="Bulan" class="bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-2 text-sm font-bold text-slate-700 dark:text-slate-200 outline-none"></select>
+                            <select id="proyeksiTahun" aria-label="Tahun" class="bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-2 text-sm font-bold text-slate-700 dark:text-slate-200 outline-none"></select>
                         </div>
-                        <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/50">
-                            <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">31–60 Hari</p>
-                            <h3 class="text-3xl font-black text-amber-500 tracking-tight" id="proyeksi60">0</h3>
+                        <div id="proyeksiKontrolKustom" class="hidden items-end gap-2">
+                            <input type="date" id="proyeksiDari" aria-label="Tanggal mulai" class="bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-2 text-sm font-bold text-slate-700 dark:text-slate-200 outline-none">
+                            <span class="text-xs font-bold text-slate-400 pb-2">s.d.</span>
+                            <input type="date" id="proyeksiSampai" aria-label="Tanggal sampai" class="bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-2 text-sm font-bold text-slate-700 dark:text-slate-200 outline-none">
                         </div>
-                        <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/50">
-                            <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">61–90 Hari</p>
-                            <h3 class="text-3xl font-black text-indigo-500 tracking-tight" id="proyeksi90">0</h3>
+                        <div class="flex flex-col gap-1">
+                            <label for="proyeksiLokasi" class="text-xs font-bold text-slate-500 dark:text-slate-400">Lokasi Proyek</label>
+                            <select id="proyeksiLokasi" class="bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-2 text-sm font-bold text-slate-700 dark:text-slate-200 outline-none">
+                                <option value="">Semua Lokasi</option>
+                            </select>
                         </div>
-                        <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/50">
-                            <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">91+ Hari</p>
-                            <h3 class="text-3xl font-black text-emerald-500 tracking-tight" id="proyeksi91">0</h3>
-                        </div>
+                        <button type="button" id="btnTerapkanProyeksi" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold px-4 py-2 rounded-lg transition-colors shadow-sm">Terapkan</button>
                     </div>
 
+                    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+                        <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/50">
+                            <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Zona 1</p>
+                            <h3 class="text-3xl font-black text-blue-600 tracking-tight" id="proyeksiZona1">0</h3>
+                        </div>
+                        <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/50">
+                            <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Zona 2</p>
+                            <h3 class="text-3xl font-black text-emerald-600 tracking-tight" id="proyeksiZona2">0</h3>
+                        </div>
+                        <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/50">
+                            <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Zona 3</p>
+                            <h3 class="text-3xl font-black text-primary tracking-tight" id="proyeksiZona3">0</h3>
+                        </div>
+                        <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/50">
+                            <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Zona 4</p>
+                            <h3 class="text-3xl font-black text-orange-500 tracking-tight" id="proyeksiZona4">0</h3>
+                        </div>
+                        <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/50">
+                            <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Pusat / Otonom</p>
+                            <h3 class="text-3xl font-black text-amber-500 tracking-tight" id="proyeksiZonaOtonom">0</h3>
+                        </div>
+                    </div>
+                    <p class="-mt-2 text-xs text-slate-400 dark:text-slate-500">Kartu zona menghitung relawan tetap yang masa kerjanya aktif hari ini di seluruh lokasi.</p>
+
                     <div class="bg-white dark:bg-slate-800 p-5 md:p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/50">
-                        <h3 class="font-bold text-slate-800 dark:text-slate-100 mb-1"><i class="fa-solid fa-chart-column text-emerald-500 mr-2"></i>Distribusi Sisa Masa Kerja</h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Hanya relawan tetap yang masa kerjanya sudah diisi dan masih aktif hari ini.</p>
+                        <div class="flex flex-wrap justify-between items-start gap-2 mb-4">
+                            <div>
+                                <h3 class="font-bold text-slate-800 dark:text-slate-100 mb-1"><i class="fa-solid fa-chart-column text-emerald-500 mr-2"></i>Proyeksi Tenaga per Tanggal</h3>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">Klik batang tanggal untuk melihat daftar relawan tetap yang masih dalam masa kerja pada tanggal tersebut.</p>
+                            </div>
+                            <span id="proyeksiKonteks" class="text-xs font-bold text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 px-3 py-1.5 rounded-lg">-</span>
+                        </div>
                         <div class="w-full h-80"><canvas id="chartProyeksiTenaga"></canvas></div>
                     </div>
                 </div>
@@ -318,6 +350,31 @@
                 <div class="p-4 border-t border-slate-100 dark:border-slate-700/50 bg-slate-50 dark:bg-slate-700/30 rounded-b-2xl flex justify-between items-center shrink-0">
                     <span class="text-xs font-bold text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600" id="modalTotalBaris">Total: 0 Data</span>
                     <button onclick="tutupModalRincian()" class="text-sm bg-slate-800 hover:bg-slate-900 dark:bg-slate-600 dark:hover:bg-slate-500 text-white font-bold px-6 py-2 rounded-lg transition-colors shadow-sm">Tutup Rincian</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL DAFTAR RELAWAN PROYEKSI PER TANGGAL -->
+        <div id="modalProyeksiTanggal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex flex-col items-center justify-center backdrop-blur-sm p-4 sm:p-8 transition-opacity">
+            <div class="bg-white dark:bg-slate-800 w-full max-w-4xl rounded-2xl shadow-2xl flex flex-col max-h-[85vh] modal-scale-in border border-slate-200 dark:border-slate-700/50">
+                <div class="p-5 border-b border-slate-100 dark:border-slate-700/50 flex justify-between items-center bg-slate-50 dark:bg-slate-700/30 rounded-t-2xl shrink-0">
+                    <div>
+                        <h3 class="font-black text-xl text-slate-800 dark:text-slate-100" id="modalProyeksiJudul">Relawan Aktif</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1" id="modalProyeksiSub">-</p>
+                    </div>
+                    <button type="button" onclick="tutupModalProyeksiTanggal()" class="w-10 h-10 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-400 hover:text-red-500 hover:border-red-200 shadow-sm transition-all flex items-center justify-center">
+                        <i class="fa-solid fa-xmark text-xl"></i>
+                    </button>
+                </div>
+                <div class="flex-1 overflow-auto bg-white dark:bg-slate-800 p-0 custom-scroll">
+                    <table class="w-full text-left text-sm whitespace-nowrap">
+                        <thead class="bg-slate-100 dark:bg-slate-700/50 text-slate-600 dark:text-slate-300 font-bold sticky top-0 z-10 shadow-sm" id="modalProyeksiThead"></thead>
+                        <tbody id="modalProyeksiTbody" class="divide-y divide-slate-100 dark:divide-slate-700/50"></tbody>
+                    </table>
+                </div>
+                <div class="p-4 border-t border-slate-100 dark:border-slate-700/50 bg-slate-50 dark:bg-slate-700/30 rounded-b-2xl flex justify-between items-center shrink-0">
+                    <span class="text-xs font-bold text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600" id="modalProyeksiTotal">Total: 0 Relawan</span>
+                    <button type="button" onclick="tutupModalProyeksiTanggal()" class="text-sm bg-slate-800 hover:bg-slate-900 dark:bg-slate-600 dark:hover:bg-slate-500 text-white font-bold px-6 py-2 rounded-lg transition-colors shadow-sm">Tutup</button>
                 </div>
             </div>
         </div>
@@ -418,7 +475,7 @@
     <script src="js/domain.js"></script>
     <script src="js/app.js?v=46"></script>
     <script src="js/table-core.js"></script>
-    <script src="js/dashboard.js?v=44"></script>
+    <script src="js/dashboard.js?v=45"></script>
 
 <!-- Popover Notifikasi -->
 <div id="notifPopover" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-sm" style="display: none;">
