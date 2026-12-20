@@ -341,3 +341,22 @@ menyisakan noise untracked lama (`Microsoft/`, `fix_test.cjs`, `tmp_fix.mjs`) ya
 - Preview `http://100.73.11.44:5600` menyajikan file disk: hash `input.html`, `pj.html`, `riwayat.html`, `js/input.js`, `js/pj.js`, `js/riwayat.js` sama; `pj.html` memuat `pj.js?v=18` dan teks susulan.
 
 **Batasan:** verifikasi browser ber-auth belum dilakukan (halaman membutuhkan kode akses PJ/login admin); perilaku frontend dibuktikan lewat tes kontrak/VM audit dan SQL harness. Data historis 5–16 Desember tidak diubah. Frontend produksi belum di-push ke `main`; branch `fitur/hapus-absen-pj` berisi perubahan. Perubahan `input.html` sengaja tidak menambah kolom/skema `log_absensi` agar data seragam/ranking tidak tersentuh.
+
+## Catatan Sesi 2026-12-20 — Fase59 Proyeksi Tenaga per Tanggal, Zona, Lokasi
+
+**Permintaan & keputusan:** mengganti Fase 58 (bucket 30 hari + kartu total) menjadi proyeksi tenaga relawan tetap **per tanggal** untuk rentang per bulan atau kustom, dengan kartu per zona, filter lokasi proyek, dan klik batang menampilkan daftar nama relawan. Grafik bar harian untuk seluruh tanggal pada rentang; tinggi batang = jumlah relawan tetap yang masih dalam masa kerja pada tanggal itu (`INNER JOIN relawan_masa_kerja`; relawan tanpa baris masa kerja tidak pernah dihitung). Rentang: mode Per Bulan (pilih bulan+tahun) dan Rentang Kustom (dari–sampai, maks selisih 92 hari / 93 tanggal), default bulan berjalan di Jakarta. 5 kartu KPI: Zona 1, Zona 2, Zona 3, Zona 4, Pusat/Otonom = relawan tetap dengan masa kerja aktif HARI INI (semua lokasi; tidak terpengaruh filter lokasi/rentang). Filter Lokasi Proyek = opsi "Semua Lokasi" + daftar dari `admin_daftar_lokasi()`; jika dipilih, grafik harian hanya menghitung relawan yang punya penugasan aktif di lokasi itu **pada tanggal yang bersangkutan**. Klik batang membuka modal `#modalProyeksiTanggal` berisi tabel nama relawan tetap aktif pada tanggal tsb (No, NIP, Nama, Zona, Masa Kerja, Lokasi Proyek). Label sidebar tetap "Proyeksi Tenaga Relawan".
+
+**File/commit:**
+- `db/fase59_proyeksi_tenaga_per_tanggal.sql`: buang RPC 0-argumen fase58 (`DROP FUNCTION IF EXISTS ...();`), bikin `admin_proyeksi_tenaga_relawan(date, date, text)` + `admin_proyeksi_tenaga_tanggal(date, text)`, `SECURITY DEFINER`, hanya `public.fase17_admin()`, `REVOKE ALL ... FROM PUBLIC, anon, authenticated`, `GRANT EXECUTE ... TO authenticated`, `NOTIFY pgrst, 'reload schema'`.
+- `tests/fase59-proyeksi-tenaga-per-tanggal.test.mjs` (kontrak SQL, 4 tes).
+- `index.html` + `js/dashboard.js` (`v=44` → `v=45`; `js/app.js?v=46` tidak diubah): section kontrol rentang/lokasi, 5 kartu zona, kanvas grafik bar harian + `onClick` drilldown, modal daftar relawan. `tests/fase58-proyeksi-tenaga-relawan-ui.test.mjs` dihapus, diganti `tests/fase59-proyeksi-tenaga-ui.test.mjs` (11 tes VM).
+- Commit Unit 1: `feat(admin): RPC proyeksi tenaga per tanggal, zona, dan lokasi (fase59)`.
+- Commit Unit 2: `feat(admin): proyeksi tenaga per tanggal, kartu zona, filter lokasi, drilldown relawan (fase59)`.
+
+**Test & verifikasi:** `npm test` 205/205 lulus (tes kontrak SQL 4 + tes UI fase59 11). `node --check js/app.js js/dashboard.js` OK. Audit `pindai-halaman` 22 halaman 0 fatal, `pindai-rpc` 0 RPC tanpa definisi, `muat-halaman` 22 halaman 0 error. Div index.html seimbang.
+
+**DB bersama:** backup `/home/pustaka5/backup/pre-fase59-20261220-154845.dump.gz` (1.1M, `gzip -t` OK); uji rollback transaksi exit 0; apply permanen exit 0; verifikasi `admin_proyeksi_tenaga_relawan` hanya satu baris `p_dari date, p_sampai date, p_lokasi text` (versi `()` hilang), `admin_proyeksi_tenaga_tanggal` `p_tanggal date, p_lokasi text`, keduanya `anon_exec=f`, `auth_exec=t`; admin id `97ea2a6b-0b04-4525-a90c-1c0bf738f4ea`; panggilan drilldown sukses (semua dalam transaksi ROLLBACK); probe anon via preview `:5600` → `HTTP:401` + `42501 permission denied for function admin_proyeksi_tenaga_relawan`.
+
+**Preview vs produksi:** preview `:5600` serves `/home/depai77/web-absen` langsung dari disk (hash disk = served), `js/dashboard.js?v=45` dan marker fase59 (`proyeksiPeriode`, `proyeksiZonaOtonom`, `modalProyeksiTanggal`) muncul; produksi `https://absen.kaseban.my.id` masih `js/dashboard.js?v=12`, tidak berubah. Branch `fitur/hapus-absen-pj` ahead 2 commit, **belum di-push ke `main`**.
+
+**Batasan:** verifikasi browser ber-auth tidak dijalankan (halaman membutuhkan login admin); perilaku frontend dibuktikan lewat tes VM + verifikasi preview hash/versi + RPC nyata via psql. Jangan mengklaim sudah dilihat di browser.
