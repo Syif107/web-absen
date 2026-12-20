@@ -133,11 +133,11 @@
 
                     <div class="p-4 md:p-6">
                         <div id="step-paste">
-                            <label class="text-sm font-bold text-slate-700 dark:text-slate-200 mb-2 block"><i class="fa-solid fa-paste text-primary mr-1"></i> Input Kehadiran Personel Reguler (Smart Parser)</label>
-                            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/20 p-3 rounded-lg"><i class="fa-solid fa-circle-info text-blue-500 mr-1"></i> <strong>Tip:</strong> Paste langsung dari WA atau Excel. Format kiriman admin secara utuh dikenali otomatis — baris sakral, <em>*ABSENSI (lokasi)*</em>, Hari/Tgl, dan <em>Nama PJ : ...</em> dilewati, sesi diambil dari baris <em>Waktu : Pagi/Malam</em> (istilah lama “Siang” otomatis dibaca sebagai Pagi). Sistem memisahkan <code>Nama / Bidang / Ditugaskan Oleh</code>, mencocokkan ke Master Data, menandai typo, dan memperingatkan nama yang sudah tercatat pada tanggal/sesi yang sama.</p>
+                            <label class="text-sm font-bold text-slate-700 dark:text-slate-200 mb-2 block"><i class="fa-solid fa-paste text-primary mr-1"></i> Input Kehadiran Personel (Default Temporer / Kerja Bakti)</label>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/20 p-3 rounded-lg"><i class="fa-solid fa-circle-info text-blue-500 mr-1"></i> <strong>Tip:</strong> Paste langsung dari WA atau Excel. Format kiriman admin secara utuh dikenali otomatis — baris sakral, <em>*ABSENSI (lokasi)*</em>, Hari/Tgl, dan <em>Nama PJ : ...</em> dilewati, sesi diambil dari baris <em>Waktu : Pagi/Malam</em> (istilah lama “Siang” otomatis dibaca sebagai Pagi). Sistem memisahkan <code>Nama / Bidang / Ditugaskan Oleh</code>. Semua baris otomatis dicatat sebagai <strong>Temporer / Kerja Bakti</strong> tanpa NIP atau Master; centang <strong>Relawan Tetap</strong> pada baris yang memang relawan tetap agar sistem mencocokkan ke Master Data, menandai typo, dan memperingatkan nama yang sudah tercatat.</p>
                             <p class="text-[11px] text-amber-700 dark:text-amber-300 mb-3 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-lg px-3 py-2">
                                 <i class="fa-solid fa-people-carry-box mr-1"></i>
-                                <strong>Nama sama, orang berbeda?</strong> Centang kolom <strong>Temporer / Kerja Bakti</strong> pada baris tersebut. Nama yang sama dengan relawan tetap tetap dicatat sebagai temporer dan tidak ditautkan ke NIP atau Master relawan tetap.
+                                <strong>Default: Temporer / Kerja Bakti.</strong> Nama yang sama dengan relawan tetap tetap dicatat sebagai temporer dan tidak ditautkan ke NIP atau Master relawan tetap. Centang kolom <strong>Relawan Tetap</strong> hanya jika baris tersebut benar-benar relawan tetap yang terdaftar; sistem akan mendeteksi NIP dan Master-nya.
                             </p>
                             
                             <textarea id="daftarNama" rows="8" oninput="simpanDraft()" placeholder="Paste data absensi (Excel / WA) di sini..." class="w-full bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-xl p-4 text-sm outline-none resize-y font-mono whitespace-pre text-slate-800 dark:text-slate-100 focus:border-primary focus:ring-1 focus:ring-primary"></textarea>
@@ -170,7 +170,7 @@
                                                 <th class="px-4 py-3 min-w-[180px] text-xs uppercase tracking-wide">Bidang / Jabatan</th>
                                                 <th class="px-4 py-3 min-w-[200px] text-xs uppercase tracking-wide">Asal Organisasi</th>
                                                 <th class="px-4 py-3 min-w-[130px] text-xs uppercase tracking-wide">Status</th>
-                                                <th class="px-4 py-3 min-w-[150px] text-center text-xs uppercase tracking-wide">Temporer / Kerja Bakti</th>
+                                                <th class="px-4 py-3 min-w-[150px] text-center text-xs uppercase tracking-wide">Relawan Tetap</th>
                                                 <th class="px-4 py-3 w-16 min-w-[50px] text-center text-xs uppercase tracking-wide">Hapus</th>
                                             </tr>
                                         </thead>

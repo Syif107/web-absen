@@ -6,16 +6,25 @@ import { join, resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..');
 const read = (p) => fs.readFileSync(join(root, p), 'utf8');
 
-test('input.html punya penanda per baris untuk temporer/kerja bakti', () => {
+test('input.html default baris adalah temporer/kerja bakti; centang berarti relawan tetap', () => {
   const html = read('input.html');
-  assert.match(html, /Temporer \/ Kerja Bakti/i);
+  assert.match(html, /Default: Temporer \/ Kerja Bakti/i);
   assert.match(html, /Nama yang sama dengan relawan tetap tetap dicatat sebagai temporer/i);
-  assert.match(read('js/input.js'), /toggleTemporerBaris\(this/);
+  assert.match(html, /Relawan Tetap/);
+  const js = read('js/input.js');
+  assert.match(js, /toggleRelawanTetapBaris\(this/);
+  assert.match(js, /data-jenis="temporer"/);
+  assert.match(js, /data-nip=""/);
+  assert.match(js, /data-status="temporer"/);
+  assert.match(js, /statusCellHtml\('temporer', dupDb, dupInput, null, \[\]\)/);
+  assert.doesNotMatch(js, /data-jenis="reguler"/);
+  assert.match(js, /function toggleRelawanTetapBaris\(/);
+  assert.match(js, /if \(checkbox\.checked\) \{[\s\S]*?tr\.setAttribute\('data-jenis', 'reguler'\);\s*revalBaris\(idx\);/);
 });
 
-test('js/input.js tidak menautkan baris bertanda temporer ke NIP/master', () => {
+test('js/input.js tidak menautkan baris temporer ke NIP/master', () => {
   const js = read('js/input.js');
-  assert.match(js, /function toggleTemporerBaris\(/);
+  assert.match(js, /function toggleRelawanTetapBaris\(/);
   assert.match(js, /data-jenis/);
   assert.match(js, /statusMode === 'temporer'/);
   assert.match(js, /const temporer = tr\.getAttribute\('data-jenis'\) === 'temporer'/);

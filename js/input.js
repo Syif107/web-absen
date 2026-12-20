@@ -434,54 +434,25 @@ async function generateStagingGrid() {
 
     barisValid.forEach((p, idx) => {
         const kata = p.kata;
-        const match = cariPencocok(kata);
-
-        let statusMode, matchedNip, isNew;
-        let namaRender = p.nama;
-        let bidangFinal, orgFinal;
-        let bidangAuto = '0';
-        let orgAuto = '0';
-
-        if (match.exact) {
-            statusMode = 'exact';
-            isNew = false;
-            matchedNip = match.exact.nip;
-            namaRender = match.exact.nama;
-            bidangFinal = p.bidang || match.exact.jabatan || 'Helper';
-            bidangAuto = p.bidang ? '0' : '1';
-            orgFinal = p.org || match.exact.org || globalOrg || 'Umum';
-            orgAuto = p.org ? '0' : '1';
-        } else if (match.mirip) {
-            statusMode = 'typo';
-            isNew = true;
-            matchedNip = buatNipSementara(p.nama);
-            bidangFinal = p.bidang || match.mirip.jabatan || 'Helper';
-            bidangAuto = p.bidang ? '0' : '1';
-            orgFinal = p.org || globalOrg || 'Umum';
-        } else {
-            statusMode = 'baru';
-            isNew = true;
-            matchedNip = buatNipSementara(p.nama);
-            bidangFinal = p.bidang || 'Helper';
-            orgFinal = p.org || globalOrg || 'Umum';
-        }
-
         const dupDb = logHariIniSet.has(kata + '|' + sesi + '|' + lokasi);
         const dupInput = dilihat.has(kata);
         dilihat.add(kata);
 
         const flag = dupDb ? 'dupdb' : dupInput ? 'dupinput' : 'none';
+        const namaRender = p.nama;
+        const bidangFinal = p.bidang || 'Helper';
+        const orgFinal = p.org || globalOrg || 'Umum';
 
         htmlBuffer += `
             <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors"
-                data-idx="${idx}" data-nip="${escapeHTML(matchedNip)}"
-                data-isnew="${isNew}" data-status="${statusMode}" data-flag="${flag}"
-                data-jenis="reguler"
-                data-nama-mentah="${escapeAttribute(p.nama)}" data-nama-auto="${statusMode === 'exact' ? '1' : '0'}"
+                data-idx="${idx}" data-nip=""
+                data-isnew="false" data-status="temporer" data-flag="${flag}"
+                data-jenis="temporer"
+                data-nama-mentah="${escapeAttribute(p.nama)}" data-nama-auto="0"
                 data-bidang-mentah="${escapeAttribute(p.bidang || '')}"
-                data-bidang-auto="${bidangAuto}"
+                data-bidang-auto="0"
                 data-org-mentah="${escapeAttribute(p.org || globalOrg || '')}"
-                data-org-auto="${orgAuto}">
+                data-org-auto="0">
                 <td class="px-4 py-2 text-center font-bold text-slate-400 bg-slate-50 dark:bg-slate-700/40 border-r border-slate-100 dark:border-slate-700/50">${idx + 1}</td>
                 <td class="px-4 py-2">
                     <input type="text" id="nama-${idx}" value="${escapeHTML(namaRender)}" oninput="revalBaris(${idx})"
@@ -497,11 +468,11 @@ async function generateStagingGrid() {
                         oninput="tandaiOrgDiubah(this)"
                         class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg p-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-primary focus:ring-1 focus:ring-primary shadow-sm">
                 </td>
-                <td class="px-4 py-2">${statusCellHtml(statusMode, dupDb, dupInput, match.mirip, match.kandidat)}</td>
+                <td class="px-4 py-2">${statusCellHtml('temporer', dupDb, dupInput, null, [])}</td>
                 <td class="px-4 py-2 text-center">
-                    <label class="inline-flex items-center gap-1.5 text-[10px] font-bold text-slate-600 dark:text-slate-300 cursor-pointer select-none" title="Centang jika nama ini adalah orang berbeda: temporer / kerja bakti, bukan relawan tetap yang namanya sama.">
-                        <input type="checkbox" onchange="toggleTemporerBaris(this, ${idx})" class="w-4 h-4 accent-primary cursor-pointer">
-                        <span>Temporer</span>
+                    <label class="inline-flex items-center gap-1.5 text-[10px] font-bold text-slate-600 dark:text-slate-300 cursor-pointer select-none" title="Centang hanya jika nama ini benar-benar relawan tetap yang terdaftar di Master. Default baris adalah temporer / kerja bakti.">
+                        <input type="checkbox" onchange="toggleRelawanTetapBaris(this, ${idx})" class="w-4 h-4 accent-primary cursor-pointer">
+                        <span>Relawan Tetap</span>
                     </label>
                 </td>
                 <td class="px-4 py-2 text-center">
@@ -650,42 +621,43 @@ function tandaiOrgDiubah(input) {
     if (tr) tr.setAttribute('data-org-auto', '0');
 }
 
-function toggleTemporerBaris(checkbox, idx) {
+function toggleRelawanTetapBaris(checkbox, idx) {
     const tr = checkbox?.closest('tr');
     if (!tr) return;
+
+    if (checkbox.checked) {
+        // Centang = relawan tetap: deteksi ulang terhadap Master/NIP.
+        tr.setAttribute('data-jenis', 'reguler');
+        revalBaris(idx);
+        return;
+    }
+
+    // Tidak dicentang = default temporer / kerja bakti: tanpa NIP dan tanpa Master.
     const namaInput = document.getElementById('nama-' + idx);
     const bidangInput = document.getElementById('bidang-' + idx);
     const orgInput = document.getElementById('org-' + idx);
 
-    if (checkbox.checked) {
-        tr.setAttribute('data-jenis', 'temporer');
-        tr.setAttribute('data-status', 'temporer');
-        tr.setAttribute('data-isnew', 'false');
-        tr.setAttribute('data-nip', '');
-        if (namaInput && tr.getAttribute('data-nama-auto') === '1') {
-            namaInput.value = tr.getAttribute('data-nama-mentah') || namaInput.value;
-        }
-        if (bidangInput && tr.getAttribute('data-bidang-auto') === '1') {
-            bidangInput.value = tr.getAttribute('data-bidang-mentah') || 'Helper';
-        }
-        if (orgInput && tr.getAttribute('data-org-auto') === '1') {
-            orgInput.value = tr.getAttribute('data-org-mentah') || 'Umum';
-        }
-        tr.setAttribute('data-nama-auto', '0');
-        tr.setAttribute('data-bidang-auto', '0');
-        tr.setAttribute('data-org-auto', '0');
-    } else {
-        tr.setAttribute('data-jenis', 'reguler');
+    tr.setAttribute('data-jenis', 'temporer');
+    tr.setAttribute('data-status', 'temporer');
+    tr.setAttribute('data-isnew', 'false');
+    tr.setAttribute('data-nip', '');
+    if (namaInput && tr.getAttribute('data-nama-auto') === '1') {
+        namaInput.value = tr.getAttribute('data-nama-mentah') || namaInput.value;
     }
+    if (bidangInput && tr.getAttribute('data-bidang-auto') === '1') {
+        bidangInput.value = tr.getAttribute('data-bidang-mentah') || 'Helper';
+    }
+    if (orgInput && tr.getAttribute('data-org-auto') === '1') {
+        orgInput.value = tr.getAttribute('data-org-mentah') || 'Umum';
+    }
+    tr.setAttribute('data-nama-auto', '0');
+    tr.setAttribute('data-bidang-auto', '0');
+    tr.setAttribute('data-org-auto', '0');
 
-    if (checkbox.checked) {
-        const flag = tr.getAttribute('data-flag');
-        const statusTd = tr.querySelectorAll('td')[4];
-        if (statusTd) statusTd.innerHTML = statusCellHtml('temporer', flag === 'dupdb', flag === 'dupinput', null, []);
-        hitungRingkasan();
-    } else {
-        revalBaris(idx);
-    }
+    const flag = tr.getAttribute('data-flag');
+    const statusTd = tr.querySelectorAll('td')[4];
+    if (statusTd) statusTd.innerHTML = statusCellHtml('temporer', flag === 'dupdb', flag === 'dupinput', null, []);
+    hitungRingkasan();
 }
 
 // Re-evaluasi status baris saat admin mengubah nama secara manual

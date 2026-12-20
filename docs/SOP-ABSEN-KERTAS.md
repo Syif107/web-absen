@@ -27,6 +27,14 @@ Minimal memuat:
 
 Kertas disimpan sebagai bukti fisik di lokasi/arsip.
 
+## Input Massal Admin (`input.html`)
+
+- Setiap baris hasil pratinjau **default dicatat sebagai Temporer / Kerja Bakti**
+  (tanpa NIP, tanpa Master, masuk ke `absen_pj_temporer`).
+- Centang kolom **Relawan Tetap** hanya untuk baris yang benar-benar relawan
+  tetap terdaftar; sistem lalu mencocokkan NIP/Master dan menandai typo.
+- Batch bisa berisi campuran baris temporer dan relawan tetap.
+
 ## Alur Susulan
 
 1. PJ membuka `pj.html`, memilih tanggal susulan di kontrol tanggal.
