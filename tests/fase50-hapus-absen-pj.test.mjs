@@ -48,7 +48,7 @@ test('riwayat admin menawarkan hapus baris PJ dan memanggil RPC yang benar', asy
   assert.match(js, /admin_hapus_absen_pj_tetap/);
   assert.match(js, /admin_hapus_absen_pj_temporer/);
   assert.doesNotMatch(js, /Kelola di PJ/, 'baris PJ tidak lagi read-only');
-  assert.match(read('riwayat.html'), /js\/riwayat\.js\?v=5/);
+  assert.match(read('riwayat.html'), /js\/riwayat\.js\?v=6/);
 
   const panggilan = [];
   const ctx = konteksRiwayat({

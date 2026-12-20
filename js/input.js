@@ -439,6 +439,8 @@ async function generateStagingGrid() {
         let statusMode, matchedNip, isNew;
         let namaRender = p.nama;
         let bidangFinal, orgFinal;
+        let bidangAuto = '0';
+        let orgAuto = '0';
 
         if (match.exact) {
             statusMode = 'exact';
@@ -446,12 +448,15 @@ async function generateStagingGrid() {
             matchedNip = match.exact.nip;
             namaRender = match.exact.nama;
             bidangFinal = p.bidang || match.exact.jabatan || 'Helper';
+            bidangAuto = p.bidang ? '0' : '1';
             orgFinal = p.org || match.exact.org || globalOrg || 'Umum';
+            orgAuto = p.org ? '0' : '1';
         } else if (match.mirip) {
             statusMode = 'typo';
             isNew = true;
             matchedNip = buatNipSementara(p.nama);
             bidangFinal = p.bidang || match.mirip.jabatan || 'Helper';
+            bidangAuto = p.bidang ? '0' : '1';
             orgFinal = p.org || globalOrg || 'Umum';
         } else {
             statusMode = 'baru';
@@ -470,7 +475,13 @@ async function generateStagingGrid() {
         htmlBuffer += `
             <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors"
                 data-idx="${idx}" data-nip="${escapeHTML(matchedNip)}"
-                data-isnew="${isNew}" data-status="${statusMode}" data-flag="${flag}">
+                data-isnew="${isNew}" data-status="${statusMode}" data-flag="${flag}"
+                data-jenis="reguler"
+                data-nama-mentah="${escapeAttribute(p.nama)}" data-nama-auto="${statusMode === 'exact' ? '1' : '0'}"
+                data-bidang-mentah="${escapeAttribute(p.bidang || '')}"
+                data-bidang-auto="${bidangAuto}"
+                data-org-mentah="${escapeAttribute(p.org || globalOrg || '')}"
+                data-org-auto="${orgAuto}">
                 <td class="px-4 py-2 text-center font-bold text-slate-400 bg-slate-50 dark:bg-slate-700/40 border-r border-slate-100 dark:border-slate-700/50">${idx + 1}</td>
                 <td class="px-4 py-2">
                     <input type="text" id="nama-${idx}" value="${escapeHTML(namaRender)}" oninput="revalBaris(${idx})"
@@ -478,13 +489,21 @@ async function generateStagingGrid() {
                 </td>
                 <td class="px-4 py-2">
                     <input list="listBidangData" id="bidang-${idx}" value="${escapeHTML(bidangFinal)}" placeholder="Ketik/Pilih Bidang..."
+                        oninput="tandaiBidangDiubah(this)"
                         class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg p-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-primary focus:ring-1 focus:ring-primary shadow-sm">
                 </td>
                 <td class="px-4 py-2">
                     <input list="listOrgData" id="org-${idx}" value="${escapeHTML(orgFinal)}" placeholder="Ketik/Pilih Organisasi..."
+                        oninput="tandaiOrgDiubah(this)"
                         class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg p-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-primary focus:ring-1 focus:ring-primary shadow-sm">
                 </td>
                 <td class="px-4 py-2">${statusCellHtml(statusMode, dupDb, dupInput, match.mirip, match.kandidat)}</td>
+                <td class="px-4 py-2 text-center">
+                    <label class="inline-flex items-center gap-1.5 text-[10px] font-bold text-slate-600 dark:text-slate-300 cursor-pointer select-none" title="Centang jika nama ini adalah orang berbeda: temporer / kerja bakti, bukan relawan tetap yang namanya sama.">
+                        <input type="checkbox" onchange="toggleTemporerBaris(this, ${idx})" class="w-4 h-4 accent-primary cursor-pointer">
+                        <span>Temporer</span>
+                    </label>
+                </td>
                 <td class="px-4 py-2 text-center">
                     <button type="button" onclick="hapusBarisStaging(this)" title="Hapus baris"
                         class="text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 w-8 h-8 rounded-lg transition-colors flex items-center justify-center mx-auto">
@@ -511,7 +530,9 @@ function statusCellHtml(statusMode, dupDb, dupInput, mirip, kandidat) {
     else if (dupInput) list += pill('<i class=\"fa-solid fa-triangle-exclamation\"></i> Duplikat Input', 'bg-orange-100 text-orange-700 dark:bg-orange-500/10 dark:text-orange-400 border-orange-200 dark:border-orange-500/20');
 
     if (statusMode === 'exact') {
-        list += pill('<i class=\"fa-solid fa-user-check\"></i> Terdaftar', 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20');
+        list += pill('<i class="fa-solid fa-user-check"></i> Terdaftar', 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20');
+    } else if (statusMode === 'temporer') {
+        list += pill('<i class="fa-solid fa-people-carry-box"></i> Temporer / Kerja Bakti', 'bg-blue-100 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400 border-blue-200 dark:border-blue-500/20');
     } else if (statusMode === 'typo') {
         list += pill('<i class=\"fa-solid fa-circle-question\"></i> Mirip Master', 'bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400 border-amber-200 dark:border-amber-500/20');
         if (mirip) {
@@ -619,19 +640,80 @@ function hapusBarisStaging(btn) {
     hitungRingkasan();
 }
 
+function tandaiBidangDiubah(input) {
+    const tr = input?.closest('tr');
+    if (tr) tr.setAttribute('data-bidang-auto', '0');
+}
+
+function tandaiOrgDiubah(input) {
+    const tr = input?.closest('tr');
+    if (tr) tr.setAttribute('data-org-auto', '0');
+}
+
+function toggleTemporerBaris(checkbox, idx) {
+    const tr = checkbox?.closest('tr');
+    if (!tr) return;
+    const namaInput = document.getElementById('nama-' + idx);
+    const bidangInput = document.getElementById('bidang-' + idx);
+    const orgInput = document.getElementById('org-' + idx);
+
+    if (checkbox.checked) {
+        tr.setAttribute('data-jenis', 'temporer');
+        tr.setAttribute('data-status', 'temporer');
+        tr.setAttribute('data-isnew', 'false');
+        tr.setAttribute('data-nip', '');
+        if (namaInput && tr.getAttribute('data-nama-auto') === '1') {
+            namaInput.value = tr.getAttribute('data-nama-mentah') || namaInput.value;
+        }
+        if (bidangInput && tr.getAttribute('data-bidang-auto') === '1') {
+            bidangInput.value = tr.getAttribute('data-bidang-mentah') || 'Helper';
+        }
+        if (orgInput && tr.getAttribute('data-org-auto') === '1') {
+            orgInput.value = tr.getAttribute('data-org-mentah') || 'Umum';
+        }
+        tr.setAttribute('data-nama-auto', '0');
+        tr.setAttribute('data-bidang-auto', '0');
+        tr.setAttribute('data-org-auto', '0');
+    } else {
+        tr.setAttribute('data-jenis', 'reguler');
+    }
+
+    if (checkbox.checked) {
+        const flag = tr.getAttribute('data-flag');
+        const statusTd = tr.querySelectorAll('td')[4];
+        if (statusTd) statusTd.innerHTML = statusCellHtml('temporer', flag === 'dupdb', flag === 'dupinput', null, []);
+        hitungRingkasan();
+    } else {
+        revalBaris(idx);
+    }
+}
+
 // Re-evaluasi status baris saat admin mengubah nama secara manual
 function revalBaris(idx) {
     const namaInput = document.getElementById('nama-' + idx);
     if (!namaInput) return;
     const tr = namaInput.closest('tr');
     if (!tr) return;
+    tr.setAttribute('data-nama-auto', '0');
     const kata = normalizeNama(namaInput.value);
     if (!kata) return;
-
-    const match = cariPencocok(kata);
     const sesi = document.getElementById('inputSesi').value;
     const lokasi = getLokasiTerpilih();
     const dupDb = logHariIniSet.has(kata + '|' + sesi + '|' + lokasi);
+
+    if (tr.getAttribute('data-jenis') === 'temporer') {
+        const dupInput = tr.getAttribute('data-flag') === 'dupinput';
+        tr.setAttribute('data-status', 'temporer');
+        tr.setAttribute('data-isnew', 'false');
+        tr.setAttribute('data-nip', '');
+        tr.setAttribute('data-flag', dupDb ? 'dupdb' : dupInput ? 'dupinput' : 'none');
+        const statusTd = tr.querySelectorAll('td')[4];
+        if (statusTd) statusTd.innerHTML = statusCellHtml('temporer', dupDb, dupInput, null, []);
+        hitungRingkasan();
+        return;
+    }
+
+    const match = cariPencocok(kata);
 
     let statusMode, isNew, nip;
     if (match.exact) {
@@ -662,13 +744,14 @@ function hitungRingkasan() {
     const el = document.getElementById('stagingSummary');
     if (!el) return;
     const rows = document.querySelectorAll('#stagingBody tr');
-    let total = 0, exact = 0, typo = 0, baru = 0, duplikat = 0;
+    let total = 0, exact = 0, typo = 0, baru = 0, temporer = 0, duplikat = 0;
     rows.forEach(tr => {
         const st = tr.getAttribute('data-status');
         const fl = tr.getAttribute('data-flag');
         if (fl && fl !== 'none') duplikat++;
         if (st === 'exact') exact++;
         else if (st === 'typo') typo++;
+        else if (st === 'temporer') temporer++;
         else if (st === 'baru') baru++;
         total++;
     });
@@ -678,6 +761,7 @@ function hitungRingkasan() {
 
     let html = chip(`Total: ${total} baris`, 'bg-slate-100 text-slate-700 dark:bg-slate-700/40 dark:text-slate-200 border-slate-200 dark:border-slate-600', 'fa-list');
     html += chip(`Terdaftar: ${exact}`, 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20', 'fa-user-check');
+    if (temporer > 0) html += chip(`Temporer / Kerja Bakti: ${temporer}`, 'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400 border-blue-200 dark:border-blue-500/20', 'fa-people-carry-box');
     if (typo > 0) html += chip(`Perlu dicek: ${typo}`, 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400 border-amber-200 dark:border-amber-500/20', 'fa-circle-question');
     html += chip(`Baru: ${baru}`, 'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400 border-blue-200 dark:border-blue-500/20', 'fa-user-plus');
     if (duplikat > 0) html += chip(`Duplikat: ${duplikat}`, 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400 border-red-200 dark:border-red-500/20', 'fa-triangle-exclamation');
@@ -855,6 +939,7 @@ async function submitDataToServer() {
     const rows = tbody.querySelectorAll('tr');
 
     const arrayDataAbsensi = [];
+    const arrayDataTemporer = [];
     const arrayDataMasterBaru = [];
     const namaSudahDitambahkan = new Set();
 
@@ -866,17 +951,27 @@ async function submitDataToServer() {
         const valNama = document.getElementById(`nama-${idx}`).value.trim().toUpperCase();
         if (valNama === "") return;
 
-        const nip = tr.getAttribute('data-nip');
-        const isNew = tr.getAttribute('data-isnew') === 'true';
+        const temporer = tr.getAttribute('data-jenis') === 'temporer';
+        const nip = temporer ? '' : tr.getAttribute('data-nip');
+        const isNew = !temporer && tr.getAttribute('data-isnew') === 'true';
         const bidang = document.getElementById(`bidang-${idx}`).value || 'Helper';
         const organisasi = document.getElementById(`org-${idx}`).value || 'Umum';
         const st = tr.getAttribute('data-status');
         const fl = tr.getAttribute('data-flag');
 
-        if (st === 'typo') namaTypo.push(valNama);
+        if (!temporer && st === 'typo') namaTypo.push(valNama);
         if (fl === 'dupdb' || fl === 'dupinput') namaDuplikat.push(valNama);
 
-        if (isNew && !namaSudahDitambahkan.has(valNama)) {
+        if (temporer) {
+            arrayDataTemporer.push({
+                nama: valNama,
+                bidang: bidang,
+                organisasi: organisasi
+            });
+            return;
+        }
+
+        if (isNew && !temporer && !namaSudahDitambahkan.has(valNama)) {
             arrayDataMasterBaru.push({
                 nip: nip,
                 nama: valNama,
@@ -897,7 +992,7 @@ async function submitDataToServer() {
         });
     });
 
-    if (arrayDataAbsensi.length === 0) {
+    if (arrayDataAbsensi.length === 0 && arrayDataTemporer.length === 0) {
         showToast("Tidak ada data valid yang bisa dikirim.", "error");
         return;
     }
@@ -929,31 +1024,62 @@ async function submitDataToServer() {
     btn.disabled = true;
 
     try {
-        let resRpc;
-        if (FASE5_ENABLED) {
-            // Master baru dan log absensi disimpan oleh satu transaksi database.
-            resRpc = await callSupabaseRpc('insert_absensi_batch', {
-                p_logs: arrayDataAbsensi,
-                p_skip_duplikat: true,
-                p_master_baru: arrayDataMasterBaru
-            });
-        } else {
-            // Mode kompatibilitas untuk database lama. Alur ini belum atomik,
-            // tetapi menjaga frontend baru tetap dapat dipakai saat Fase 5
-            // sengaja belum diterapkan.
-            if (arrayDataMasterBaru.length > 0) {
-                const resMaster = await supabaseFetch('master_relawan', 'POST', arrayDataMasterBaru);
-                if (resMaster.status !== 'success') {
-                    throw new Error(resMaster.message || 'Gagal menyimpan personel baru ke Master Data.');
+        let resRpc = null;
+        let resTemporer = null;
+        const adaReguler = arrayDataAbsensi.length > 0;
+        const adaTemporer = arrayDataTemporer.length > 0;
+
+        if (adaReguler) {
+            if (FASE5_ENABLED) {
+                // Master baru dan log absensi disimpan oleh satu transaksi database.
+                resRpc = await callSupabaseRpc('insert_absensi_batch', {
+                    p_logs: arrayDataAbsensi,
+                    p_skip_duplikat: true,
+                    p_master_baru: arrayDataMasterBaru
+                });
+            } else {
+                // Mode kompatibilitas untuk database lama. Alur ini belum atomik,
+                // tetapi menjaga frontend baru tetap dapat dipakai saat Fase 5
+                // sengaja belum diterapkan.
+                if (arrayDataMasterBaru.length > 0) {
+                    const resMaster = await supabaseFetch('master_relawan', 'POST', arrayDataMasterBaru);
+                    if (resMaster.status !== 'success') {
+                        throw new Error(resMaster.message || 'Gagal menyimpan personel baru ke Master Data.');
+                    }
                 }
+                resRpc = await callSupabaseRpc('insert_absensi_batch', {
+                    p_logs: arrayDataAbsensi,
+                    p_skip_duplikat: true
+                });
             }
-            resRpc = await callSupabaseRpc('insert_absensi_batch', {
-                p_logs: arrayDataAbsensi,
-                p_skip_duplikat: true
-            });
+
+            if (resRpc.status !== "success") {
+                const pesanServer = resRpc.result && resRpc.result.message ? resRpc.result.message : (resRpc.message || "Gagal menyimpan data absensi.");
+                console.error("Insert RPC Gagal:", resRpc);
+                showToast(pesanServer, "error");
+                return;
+            }
         }
 
-        if (resRpc.status === "success") {
+        if (adaTemporer) {
+            resTemporer = await callSupabaseRpc('admin_temporer_simpan', {
+                p_tanggal: inputTanggal,
+                p_sesi: globalSesi,
+                p_lokasi: globalLokasi,
+                p_nama_list: arrayDataTemporer.map(item => item.nama),
+                p_bidang_list: arrayDataTemporer.map(item => item.bidang),
+                p_org_list: arrayDataTemporer.map(item => item.organisasi)
+            });
+            if (!resTemporer || resTemporer.status !== "success") {
+                const pesanServer = resTemporer?.result?.message || resTemporer?.message || "Gagal menyimpan data temporer / kerja bakti.";
+                console.error("Temporer RPC Gagal:", resTemporer);
+                showToast(`${pesanServer}${adaReguler ? ' (data reguler sudah tersimpan; baris temporer belum).' : ''}`, "error");
+                return;
+            }
+        }
+
+        let pesanBerhasil = '';
+        if (adaReguler) {
             const inserted = resRpc.inserted != null ? resRpc.inserted : arrayDataAbsensi.length;
             const skipped = resRpc.skipped != null ? resRpc.skipped : 0;
             const masterInserted = resRpc.master_inserted != null
@@ -961,25 +1087,30 @@ async function submitDataToServer() {
                 : (!FASE5_ENABLED ? arrayDataMasterBaru.length : 0);
             const masterSkipped = resRpc.master_skipped != null ? resRpc.master_skipped : 0;
 
-            let pesanBerhasil = `${inserted} data absensi berhasil dicatat!`;
+            pesanBerhasil = `${inserted} data absensi berhasil dicatat!`;
             if (skipped > 0) pesanBerhasil += ` (${skipped} dilewati karena sudah ada).`;
             if (masterInserted > 0) pesanBerhasil += ` ${masterInserted} personel baru ditambahkan ke Master Data.`;
             if (masterSkipped > 0) pesanBerhasil += ` ${masterSkipped} data Master sudah ada dan dilewati.`;
-            showToast(pesanBerhasil, "success");
-
-            // Tidak memblokir absensi. Bila personel luar Jombang kembali saat
-            // seragamnya dititipkan, petugas hanya menerima pengingat singkat.
-            cekNotifikasiPengembalianSetelahAbsen(arrayDataAbsensi.map(item => item.nip));
-
-            document.getElementById('daftarNama').value = "";
-            cancelStaging();
-            hapusDraft();
-            loadMasterDataUntukStaging();
-        } else {
-            const pesanServer = resRpc.result && resRpc.result.message ? resRpc.result.message : (resRpc.message || "Gagal menyimpan data absensi.");
-            console.error("Insert RPC Gagal:", resRpc);
-            showToast(pesanServer, "error");
         }
+        if (adaTemporer) {
+            const tempInserted = resTemporer.inserted != null ? resTemporer.inserted : arrayDataTemporer.length;
+            const tempSkipped = resTemporer.skipped != null ? resTemporer.skipped : 0;
+            if (pesanBerhasil) pesanBerhasil += ' ';
+            pesanBerhasil += `${tempInserted} data temporer / kerja bakti dicatat!`;
+            if (tempSkipped > 0) pesanBerhasil += ` (${tempSkipped} duplikat temporer dilewati).`;
+        }
+        showToast(pesanBerhasil, "success");
+
+        // Tidak memblokir absensi. Bila personel luar Jombang kembali saat
+        // seragamnya dititipkan, petugas hanya menerima pengingat singkat.
+        if (adaReguler) {
+            cekNotifikasiPengembalianSetelahAbsen(arrayDataAbsensi.map(item => item.nip));
+        }
+
+        document.getElementById('daftarNama').value = "";
+        cancelStaging();
+        hapusDraft();
+        if (adaReguler) loadMasterDataUntukStaging();
     } catch (err) {
         showToast("Terjadi kesalahan jaringan.", "error");
         console.error("Submit Error:", err);

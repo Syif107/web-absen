@@ -460,11 +460,12 @@ function normalisasiTetapPj(row) {
         nip,
         nama: row.nama || master?.nama || nip || '-',
         organisasi: master?.asal_organisasi || 'Relawan Tetap',
-        bidang: master?.jabatan || 'Relawan Tetap',
+        bidang: row.bidang || master?.keterampilan || master?.jabatan || 'Relawan Tetap',
         status_kehadiran: row.status || 'hadir',
         jam_masuk: row.jam_masuk || '',
         jam_keluar: row.jam_keluar || '',
         zona: row.zona || '',
+        keterangan: row.catatan || '',
         _sumber: 'tetap_pj'
     };
 }
@@ -477,7 +478,7 @@ function lengkapiTetapDariMaster(rows) {
             ...row,
             nama: row.nama || master.nama || row.nip || '-',
             organisasi: master.asal_organisasi || row.organisasi,
-            bidang: master.jabatan || row.bidang
+            bidang: row.bidang || master.keterampilan || master.jabatan
         };
     });
 }

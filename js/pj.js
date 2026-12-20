@@ -222,7 +222,12 @@ async function muatIdentitas() {
         $pj('pjNamaLokasi').textContent = statePj.lokasi;
         $pj('pjNamaPj').textContent = statePj.pjNama ? `PJ: ${statePj.pjNama}` : '';
         $pj('pjLokasiAktif').textContent = statePj.lokasi;
-        $pj('pjTanggalKontrol').value = statePj.tanggal || hariIniJakarta();
+        const elTgl = $pj('pjTanggalKontrol');
+        if (elTgl) {
+            elTgl.min = batasSusulanPj();
+            elTgl.max = hariIniJakarta();
+            elTgl.value = statePj.tanggal || hariIniJakarta();
+        }
     } catch (e) {
         pjToast(e.message, 'error');
     }
@@ -241,7 +246,11 @@ async function muatSemua() {
 
 async function muatDaftarRelawan() {
     try {
-        const rows = await pjRpc('pj_daftar_relawan', { p_lokasi: statePj.slug, p_kode: statePj.kode });
+        const rows = await pjRpc('pj_daftar_relawan', {
+            p_lokasi: statePj.slug,
+            p_kode: statePj.kode,
+            p_tanggal: tanggalAktifPj()
+        });
         statePj.relawan = Array.isArray(rows) ? rows : [];
         renderDaftarRelawan();
     } catch (e) {
@@ -365,7 +374,12 @@ function renderDaftarRelawan() {
     $pj('countMalam').textContent = rows.filter((r) => r.status_malam === 'hadir').length;
     $pj('countSemua').textContent = rows.length;
     $pj('statAktif').textContent = rows.length.toLocaleString('id-ID');
-    $pj('pjTanggalKontrol').value = statePj.tanggal || hariIniJakarta();
+    const elTgl = $pj('pjTanggalKontrol');
+    if (elTgl) {
+        elTgl.min = batasSusulanPj();
+        elTgl.max = hariIniJakarta();
+        if (!elTgl.value) elTgl.value = statePj.tanggal || hariIniJakarta();
+    }
 
     box.innerHTML = tampil.map((row) => `
         <article class="flex flex-col lg:flex-row lg:items-center gap-4 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm">
@@ -458,11 +472,26 @@ function renderGrafik(ring) {
 
 // ---------- Aksi absen ----------
 async function pjAbsen(nip, sesi) {
+    const tgl = tanggalSusulanPj();
+    if (!tgl) return;
+    const hariIni = hariIniJakarta();
+    let catatan = null;
+    if (tgl < hariIni) {
+        const alasan = prompt('Absen susulan kertas: tulis alasan (mis. server down).');
+        if (!alasan || !alasan.trim()) {
+            pjToast('Alasan susulan wajib diisi.', 'error');
+            return;
+        }
+        catatan = `${SUSULAN_KERTAS} ${alasan.trim()}`;
+    }
     try {
         const hasil = await pjRpc('pj_absen', {
-            p_lokasi: statePj.slug, p_kode: statePj.kode, p_nip: nip, p_sesi: sesi
+            p_lokasi: statePj.slug, p_kode: statePj.kode, p_nip: nip, p_sesi: sesi,
+            p_tanggal: tgl, p_catatan: catatan
         });
-        pjToast(`Tercatat ${sesi} jam ${hasil.jam_masuk}`, 'sukses');
+        pjToast(tgl < hariIni
+            ? `Susulan kertas tercatat untuk ${tgl}`
+            : `Tercatat ${sesi} jam ${hasil.jam_masuk || '-'}`, 'sukses');
         await muatSemua();
         await muatRiwayat();
     } catch (e) {
@@ -474,10 +503,12 @@ async function pjAbsen(nip, sesi) {
 }
 
 async function pjBatalkanAbsen(nip, sesi) {
-    if (!confirm(`Batalkan absen ${sesi} untuk relawan ini?`)) return;
+    const tgl = tanggalAktifPj();
+    if (!confirm(`Batalkan absen ${sesi}${tgl !== hariIniJakarta() ? ' tanggal ' + tgl : ''} untuk relawan ini?`)) return;
     try {
         const hasil = await pjRpc('pj_hapus_absen', {
-            p_lokasi: statePj.slug, p_kode: statePj.kode, p_nip: nip, p_sesi: sesi
+            p_lokasi: statePj.slug, p_kode: statePj.kode, p_nip: nip, p_sesi: sesi,
+            p_tanggal: tgl
         });
         pjToast(Number(hasil.dihapus) > 0
             ? 'Absen dibatalkan'
@@ -624,7 +655,11 @@ function pjGantiTab(tab) {
 
 function pjSetDefaultTemporer() {
     const tgl = $pj('pjTemporerTanggal');
-    if (tgl && !tgl.value) tgl.value = statePj.tanggal || hariIniJakarta();
+    if (tgl) {
+        tgl.min = batasSusulanPj();
+        tgl.max = hariIniJakarta();
+        if (!tgl.value) tgl.value = statePj.tanggal || hariIniJakarta();
+    }
     const label = $pj('pjTemporerTanggalLabel');
     if (label) label.textContent = (tgl?.value || statePj.tanggal || hariIniJakarta());
 }
@@ -1072,7 +1107,29 @@ async function pjTemporerSubmit() {
         if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Menyimpan...'; }
         const tanggalSimpan = $pj('pjTemporerTanggal')?.value || statePj.tanggal || hariIniJakarta();
         const sesiSimpan = $pj('pjTemporerSesi')?.value || 'Pagi';
-        const ketAsli = $pj('pjTemporerKeterangan')?.value || '';
+        let ketAsli = $pj('pjTemporerKeterangan')?.value || '';
+        const hariIniTmp = hariIniJakarta();
+        if (tanggalSimpan > hariIniTmp) {
+            pjToast('Tanggal absen tidak boleh di masa depan.', 'error');
+            return;
+        }
+        if (tanggalSimpan < batasSusulanPj()) {
+            pjToast('Susulan kertas maksimal 7 hari ke belakang.', 'error');
+            return;
+        }
+        if (tanggalSimpan < hariIniTmp) {
+            let alasan = String(ketAsli || '').trim();
+            if (!alasan) {
+                const jawab = prompt('Absen susulan kertas: tulis alasan (mis. server down).');
+                if (!jawab || !jawab.trim()) {
+                    pjToast('Alasan susulan wajib diisi.', 'error');
+                    return;
+                }
+                alasan = jawab.trim();
+            }
+            if (!alasan.startsWith(SUSULAN_KERTAS)) alasan = `${SUSULAN_KERTAS} ${alasan}`;
+            ketAsli = alasan;
+        }
         let hasil;
         try {
             hasil = await pjRpc('pj_temporer_simpan', {
@@ -1519,6 +1576,43 @@ async function simpanJadwal(event) {
 // ---------- Riwayat ----------
 function hariIniJakarta() {
     return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' });
+}
+
+const SUSULAN_KERTAS = '[SUSULAN KERTAS]';
+
+function tanggalAktifPj() {
+    const el = $pj('pjTanggalKontrol');
+    return (el && el.value) || statePj.tanggal || hariIniJakarta();
+}
+
+function batasSusulanPj() {
+    const d = new Date(`${hariIniJakarta()}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 7);
+    return d.toISOString().slice(0, 10);
+}
+
+function tanggalSusulanPj() {
+    const hariIni = hariIniJakarta();
+    const tgl = tanggalAktifPj();
+    if (tgl > hariIni) {
+        pjToast('Tanggal absen tidak boleh di masa depan.', 'error');
+        return null;
+    }
+    if (tgl < batasSusulanPj()) {
+        pjToast('Susulan kertas maksimal 7 hari ke belakang.', 'error');
+        return null;
+    }
+    return tgl;
+}
+
+function pjGantiTanggalAbsen() {
+    const tgl = tanggalSusulanPj();
+    if (!tgl) {
+        const el = $pj('pjTanggalKontrol');
+        if (el) el.value = statePj.tanggal || hariIniJakarta();
+        return;
+    }
+    muatSemua();
 }
 
 function awalBulan(tanggal) {
