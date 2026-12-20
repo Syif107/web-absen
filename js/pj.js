@@ -522,6 +522,7 @@ async function pjBatalkanAbsen(nip, sesi) {
 
 // ---------- Edit data relawan oleh PJ ----------
 async function bukaModalEditRelawan(nip) {
+    tutupModalTambah();
     try {
         const d = await pjRpc('pj_detail_relawan', {
             p_lokasi: statePj.slug,
@@ -1258,17 +1259,22 @@ async function pjHapusTemporer(id, nama) {
 // ---------- Tambah relawan ----------
 let timerCari = null;
 function bukaModalTambah() {
-    statePj.relawanDipilih.clear();
-    statePj.hasilCari = [];
-    $pj('modalTambah').classList.remove('hidden');
-    $pj('modalTambah').classList.add('flex');
-    $pj('cariRelawan').value = '';
-    $pj('pilihSemuaRelawan').checked = false;
-    $pj('cariRelawanKosong').classList.add('hidden');
-    $pj('hasilCariRelawan').innerHTML = '<div class="p-4 text-center text-slate-400 text-xs"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Memuat daftar relawan...</div>';
-    perbaruiRingkasanPilihan();
-    setTimeout(() => $pj('cariRelawan').focus(), 50);
-    cariRelawan('');
+    tutupModalEditRelawan();
+    try {
+        statePj.relawanDipilih.clear();
+        statePj.hasilCari = [];
+        $pj('modalTambah').classList.remove('hidden');
+        $pj('modalTambah').classList.add('flex');
+        $pj('cariRelawan').value = '';
+        $pj('pilihSemuaRelawan').checked = false;
+        $pj('cariRelawanKosong').classList.add('hidden');
+        $pj('hasilCariRelawan').innerHTML = '<div class="p-4 text-center text-slate-400 text-xs"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Memuat daftar relawan...</div>';
+        perbaruiRingkasanPilihan();
+        setTimeout(() => $pj('cariRelawan').focus(), 50);
+        cariRelawan('');
+    } catch (e) {
+        pjToast(e.message || 'Gagal membuka modal tambah anggota', 'error');
+    }
 }
 
 function tutupModalTambah() {
