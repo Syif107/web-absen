@@ -324,9 +324,10 @@ function pjFotoBesar(fotoUrl, fotoPath = '') {
 function pjAvatarHtml(fotoUrl, nama, ukuran = 'w-16 h-16', fotoPath = '') {
     const thumb = pjUrlFoto(fotoPath || fotoUrl);
     const alt = pjEscape(nama || 'Relawan');
-    const fallback = `<div class="${ukuran} shrink-0 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-2xl"><i class="fa-regular fa-user"></i></div>`;
-    if (!thumb) return fallback;
     const besar = pjEscape(pjFotoBesar(fotoUrl, fotoPath));
+    if (!thumb) {
+        return `<button type="button" data-foto-besar="" data-foto-nama="${alt}" onclick="pjBukaFoto(this)" title="Lihat foto ${alt}" class="${ukuran} shrink-0 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-2xl cursor-pointer p-0"><i class="fa-regular fa-user"></i></button>`;
+    }
     return `<button type="button" data-foto-besar="${besar}" data-foto-nama="${alt}" onclick="pjBukaFoto(this)" title="Lihat foto ${alt}" class="${ukuran} shrink-0 rounded-full overflow-hidden bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 block cursor-zoom-in p-0">
         <img src="${pjEscape(thumb)}" alt="${alt}" loading="lazy" class="w-full h-full object-cover" onerror="this.parentElement.outerHTML='<div class=&quot;${ukuran} shrink-0 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-2xl&quot;><i class=&quot;fa-regular fa-user&quot;></i></div>'">
     </button>`;
@@ -338,7 +339,6 @@ function pjBukaFoto(button) {
     const nama = $pj('fotoModalNama');
     if (!modal || !img) return;
     const besar = button?.dataset?.fotoBesar || '';
-    if (!besar) return;
     img.src = besar;
     img.alt = button.dataset.fotoNama || 'Foto relawan';
     if (nama) nama.textContent = button.dataset.fotoNama || '';
