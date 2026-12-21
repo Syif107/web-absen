@@ -40,7 +40,7 @@ test('pj.html mengaktifkan tanggal untuk susulan kertas', () => {
   const html = read('pj.html');
   assert.doesNotMatch(html, /id="pjTanggalKontrol"[^>]*disabled/);
   assert.match(html, /Susulan kertas maksimal 7 hari/i);
-  assert.match(html, /js\/pj\.js\?v=18/);
+  assert.match(html, /js\/pj\.js\?v=19/);
 });
 
 test('UI PJ mengirim tanggal dan catatan ke RPC', () => {

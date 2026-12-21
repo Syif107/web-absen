@@ -53,7 +53,7 @@ test('fase56 pj.html menyediakan modal edit relawan dan versi skrip baru', () =>
     ]) {
         assert.match(html, new RegExp(`id="${id}"`), `${id} harus ada`);
     }
-    assert.match(html, /js\/pj\.js\?v=18/);
+    assert.match(html, /js\/pj\.js\?v=19/);
     assert.match(html, /Asal DPD/);
     assert.match(html, /Jadwal referensi/);
     assert.match(html, /Absen tidak dibatasi jam/);

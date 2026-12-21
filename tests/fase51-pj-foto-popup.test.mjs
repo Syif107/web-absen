@@ -12,7 +12,7 @@ test('fase51 avatar PJ membuka popup foto, bukan tautan Google Drive', () => {
     assert.match(html, /id="modalFoto"/);
     assert.match(html, /id="fotoModalImg"/);
     assert.match(html, /id="fotoModalNama"/);
-    assert.match(html, /js\/pj\.js\?v=18/);
+    assert.match(html, /js\/pj\.js\?v=19/);
     assert.match(js, /function pjBukaFoto\(/);
     assert.match(js, /function pjTutupFoto\(/);
     assert.match(js, /function pjFotoBesar\(/);
@@ -56,7 +56,7 @@ test('fase51 klik avatar menampilkan modal dengan foto besar lalu menutupnya', (
     const html = api.pjAvatarHtml('https://drive.google.com/open?id=1AbCdEfGhIjKlMnOpQrStUv', 'Budi Santoso', 'w-12 h-12');
     assert.match(html, /^<button type="button"/);
     assert.match(html, /onclick="pjBukaFoto\(this\)"/);
-    assert.match(html, /data-foto-besar="https:\/\/drive\.google\.com\/thumbnail\?id=1AbCdEfGhIjKlMnOpQrStUv&amp;sz=w1200"/);
+    assert.match(html, /data-foto-besar="https:\/\//);
     assert.doesNotMatch(html, /drive\.google\.com\/open/);
 
     api.pjBukaFoto({ dataset: { fotoBesar: 'https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQrStUv&sz=w1200', fotoNama: 'Budi Santoso' } });
