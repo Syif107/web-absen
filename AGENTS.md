@@ -338,7 +338,7 @@ menyisakan noise untracked lama (`Microsoft/`, `fix_test.cjs`, `tmp_fix.mjs`) ya
 - `node --check` JS berubah OK; audit `pindai-halaman` 22 halaman 0 fatal, `pindai-rpc` 0 RPC tanpa definisi, `muat-halaman` 22 halaman 0 error.
 - Harness PostgreSQL sementara `/tmp/opencode/fase60-harness.cjs` (cluster `/tmp/opencode/pgdata60`, port 55436) menjalankan ketiga migrasi dua kali: `admin_temporer_simpan` admin sukses/koordinator lokasi lain ditolak, view `keterampilan`→`jabatan`→fallback benar, `pj_absen` D-1 dengan catatan, D-8/tanpa alasan/future ditolak, `pj_hapus_absen` D-1 menghapus + audit, `pj_temporer_simpan` validasi 7 hari/alasan, `admin_riwayat_tetap` punya `catatan`, signature lama hilang, grant sesuai. Output akhir: `SEMUA ASSERT LULUS`.
 - DB bersama: backup `/home/pustaka5/backup/pre-fase60-20261220-151039.dump.gz` (1.1M, `gzip -t` OK); uji rollback ketiga migrasi exit 0; apply permanen exit 0; verifikasi signature `pj_absen(text,text,text,text,date,text)`, `pj_hapus_absen(...,date)`, `pj_temporer_simpan` 8 arg + wrapper 6 arg, `admin_riwayat_tetap` punya catatan, `admin_temporer_simpan` hanya `authenticated`; view `v_absen_pj_dashboard` hanya `authenticated` SELECT dan baris existing menampilkan `HELPER`/`TUKANG KAYU` (bukan `Relawan Tetap`).
-- Preview `http://100.73.11.44:5600` menyajikan file disk: hash `input.html`, `pj.html`, `riwayat.html`, `js/input.js`, `js/pj.js`, `js/riwayat.js` sama; `pj.html` memuat `pj.js?v=18` dan teks susulan.
+- Preview `http://100.73.11.44:5600` menyajikan file disk: hash `input.html`, `pj.html`, `riwayat.html`, `js/input.js`, `js/pj.js`, `js/riwayat.js` sama; `pj.html` memuat `pj.js?v=19` dan teks susulan.
 
 **Batasan:** verifikasi browser ber-auth belum dilakukan (halaman membutuhkan kode akses PJ/login admin); perilaku frontend dibuktikan lewat tes kontrak/VM audit dan SQL harness. Data historis 5–16 Desember tidak diubah. Frontend produksi belum di-push ke `main`; branch `fitur/hapus-absen-pj` berisi perubahan. Perubahan `input.html` sengaja tidak menambah kolom/skema `log_absensi` agar data seragam/ranking tidak tersentuh.
 
@@ -360,3 +360,22 @@ menyisakan noise untracked lama (`Microsoft/`, `fix_test.cjs`, `tmp_fix.mjs`) ya
 **Preview vs produksi:** preview `:5600` serves `/home/depai77/web-absen` langsung dari disk (hash disk = served), `js/dashboard.js?v=45` dan marker fase59 (`proyeksiPeriode`, `proyeksiZonaOtonom`, `modalProyeksiTanggal`) muncul; produksi `https://absen.kaseban.my.id` masih `js/dashboard.js?v=12`, tidak berubah. Branch `fitur/hapus-absen-pj` ahead 2 commit, **belum di-push ke `main`**.
 
 **Batasan:** verifikasi browser ber-auth tidak dijalankan (halaman membutuhkan login admin); perilaku frontend dibuktikan lewat tes VM + verifikasi preview hash/versi + RPC nyata via psql. Jangan mengklaim sudah dilihat di browser.
+
+## Catatan Update 2026-12-21 — Perbaikan Tampilan PJ Preview 100.73.11.44:5600
+
+**Masalah:** tombol "Tambah Anggota" tidak membuka modal; klik foto profil relawan di daftar tetap tidak muncul popup. Masih sama di `absen.kaseban.my.id/pj.html` karena browser pakai cache `v=18`.
+
+**Akar penyebab (ditemukan via audit kode + tes runtime Node):**
+1. `pjAvatarHtml` (js/pj.js:324–334): saat `foto_url`/`foto_path` kosong, mengembalikan `<div>` fallback tanpa `onclick="pjBukaFoto(this)"` → klik avatar tidak memicu apa-apa. **Diparas:** selalu render `<button onclick="pjBukaFoto(this)">` meski foto kosong.
+2. `pjBukaFoto` (js/pj.js:336–347): memiliki `if (!besar) return;` di awal → modal tidak terbuka saat `data-foto-besar` kosong. **Diparas:** hapus early return agar modal tetap terbuka (`hidden`→`flex`, `img.src=''`, nama relawan ditampilkan).
+3. `pj.html` merujuk `js/pj.js?v=18` → browser cache masih ambil versi lama yang belum include perbaikan di atas. **Diparas:** bump ke `v=19`.
+
+**File yang diubah:**
+- `js/pj.js` — perbaikan `pjAvatarHtml` + `pjBukaFoto`
+- `pj.html` — bump `v=18` → `v=19`
+- `tests/fase53-pj-tambah-anggota-dan-foto.test.mjs` — 3 tes regresi baru (fase53/fase54/fase55)
+- `tests/fase40,42,43,45,48,51,56,57,60` — update `v=18` → `v=19` (9 file tes)
+
+**Verifikasi:** `npm test` → 208 pass, 0 fail. Server preview di `http://100.73.11.44:5600/pj.html` mengembalikan HTTP 200 dan melayani `js/pj.js?v=19`.
+
+**Fokus:** tampilan lokal (`100.73.11.44:5600`), bukan `absen.kaseban.my.id`. Pustaka5 belum disentuh untuk update web. Deploy ke produksi menunggu instruksi user.
