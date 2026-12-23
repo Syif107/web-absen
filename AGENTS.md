@@ -429,3 +429,14 @@ menyisakan noise untracked lama (`Microsoft/`, `fix_test.cjs`, `tmp_fix.mjs`) ya
 **Verifikasi:** `node --test tests/*.test.mjs` **235/235 lulus** (Node v24.22.3 via `ELECTRON_RUN_AS_NODE=1 "/Applications/Visual Studio Code.app/Contents/MacOS/Code"`); `node --check js/pj.js` OK; `pindai-halaman` 22 halaman 0 fatal, `pindai-rpc` 42 RPC dipanggil / 118 definisi / 0 tanpa definisi, `muat-halaman` 22 halaman 0 error. Preview `http://100.73.11.44:5600` hash disk = served untuk `pj.html` & `js/pj.js`, menyajikan `pj.js?v=21`.
 
 **Status rilis & batas:** perubahan lokal/preview saja; Pustaka5, DB, dan produksi `absen.kaseban.my.id` tidak disentuh (menunggu instruksi deploy). Render nyata `jsPDF`/`html2canvas` di browser ber-auth belum diuji; alur dibuktikan lewat VM stub + kontrak.
+
+## Catatan Sesi 2026-12-23 — Deploy Produksi Fase62–64 + Layanan Foto
+
+**Perintah pemilik:** post/deploy update lokal `~/web-absen` ke Pustaka5 agar muncul di `https://absen.kaseban.my.id`.
+
+**Yang dikerjakan:**
+- Commit `ddf2421` (fase62 zona tambah/edit relawan + `POST /foto/unggah`, fase63 filter keaktifan laporan, fase64 export PDF/JPG PJ); `npm test` 235/235 lulus; junk untracked (`Microsoft/`, `fix_test.cjs`, `pj.html.bak`, `tmp_fix.mjs`) tidak di-commit; `index.lock` basi 21 Des dihapus.
+- Push `fitur/hapus-absen-pj` dan fast-forward `origin/main` `12a5516..ddf2421`. Auto-deploy Pustaka5 sempat gagal karena DNS GitHub (`Could not resolve host`) dan state masih `12a5516`; setelah DNS pulih, deploy manual `/home/pustaka5/.local/bin/web-absen-auto-deploy` berhasil: tes server 235/235, state `ddf242127ce3...`, aset produksi `?v=ddf242127ce3`.
+- Layanan foto produksi sebelumnya belum ada (compose/Caddy server lama tanpa service `foto`). Backup `/home/pustaka5/backup/pre-foto-deploy-20261223-154734/` lalu salin `deploy/docker-compose.yml`, `deploy/caddy/Caddyfile` (tambah `handle /foto/*`), `deploy/foto-service/*` ke `/home/pustaka5/web-absen/deploy`; `service-account.json` dibuat kosong mode 600 (harus diisi kredensial Google asli agar unduh Drive aktif). `docker compose up -d --build foto caddy` + `docker compose restart caddy` (bind-mount Caddyfile baru dibaca setelah restart). Volume baru `relawansync_foto_data`.
+- Verifikasi produksi: `index/pj/laporan/zona/sw.js` 200; marker fase62–64 ada di HTML; `POST https://absen.kaseban.my.id/foto/unggah` kode salah → 403 `Kode akses zona tidak dikenali`; `GET /foto/tidakada.jpg` → 404; REST via Caddy normal. DB bersama sudah memuat migrasi fase50–62 (diverifikasi fungsi `zona_simpan_relawan`, `admin_proyeksi_tenaga_*`, dll. ada).
+- **Catatan:** folder deploy di server (`/home/pustaka5/web-absen/deploy`) bukan repo auto-deploy; perubahan compose/Caddy/foto-service ke depan harus disalin manual. Render browser ber-auth belum diuji; unggah foto nyata belum diuji end-to-end.
