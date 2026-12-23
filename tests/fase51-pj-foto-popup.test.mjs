@@ -12,7 +12,7 @@ test('fase51 avatar PJ membuka popup foto, bukan tautan Google Drive', () => {
     assert.match(html, /id="modalFoto"/);
     assert.match(html, /id="fotoModalImg"/);
     assert.match(html, /id="fotoModalNama"/);
-    assert.match(html, /js\/pj\.js\?v=19/);
+    assert.match(html, /js\/pj\.js\?v=21/);
     assert.match(js, /function pjBukaFoto\(/);
     assert.match(js, /function pjTutupFoto\(/);
     assert.match(js, /function pjFotoBesar\(/);

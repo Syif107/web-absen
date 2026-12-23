@@ -1710,6 +1710,439 @@ async function muatRiwayat() {
     }
 }
 
+// ---------- Export Laporan (PDF / JPG) ----------
+// Pustaka di-lazy-load dari CDN hanya saat export dijalankan agar halaman PJ tetap ringan.
+const PJ_EXPORT_CDN = {
+    jspdf: 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',
+    html2canvas: 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'
+};
+let pjPustakaExportPromise = null;
+
+function pjBukaModalExport() {
+    const modal = $pj('modalExportPj');
+    if (!modal) return;
+    const hari = tanggalAktifPj();
+    const dariEl = $pj('pjExportDari');
+    const sampaiEl = $pj('pjExportSampai');
+    if (dariEl && !dariEl.value) dariEl.value = awalBulan(hari);
+    if (sampaiEl && !sampaiEl.value) sampaiEl.value = hari;
+    pjPerbaruiInfoExport();
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+}
+
+function pjTutupModalExport() {
+    const modal = $pj('modalExportPj');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+}
+
+function pjKlikLatarExport(event) {
+    if (event && event.target === $pj('modalExportPj')) pjTutupModalExport();
+}
+
+function pjFormatPilihanExport() {
+    const el = document.querySelector('input[name="pjExportFormat"]:checked');
+    return el && el.value === 'jpg' ? 'jpg' : 'pdf';
+}
+
+function pjLabelKategoriExport(kategori) {
+    if (kategori === 'tetap') return 'Relawan Tetap';
+    if (kategori === 'temporer') return 'Temporer / Kerja Bakti';
+    return 'Campuran (Tetap + Temporer)';
+}
+
+const PJ_NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+function pjTanggalPanjang(iso) {
+    const s = String(iso || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '-';
+    const [y, m, d] = s.split('-').map(Number);
+    return `${d} ${PJ_NAMA_BULAN[m - 1] || m} ${y}`;
+}
+
+function pjPeriodeExport() {
+    const pilihan = $pj('pjExportPeriode')?.value || 'hari';
+    const box = $pj('pjExportRentangBox');
+    if (box) box.classList.toggle('hidden', pilihan !== 'rentang');
+    if (pilihan !== 'rentang') {
+        const tgl = tanggalAktifPj();
+        return { ok: true, dari: tgl, sampai: tgl, label: pjTanggalPanjang(tgl) };
+    }
+    const dari = $pj('pjExportDari')?.value || '';
+    const sampai = $pj('pjExportSampai')?.value || '';
+    if (!dari || !sampai) return { ok: false, error: 'Lengkapi tanggal dari dan sampai.' };
+    if (dari > sampai) return { ok: false, error: 'Tanggal dari tidak boleh setelah tanggal sampai.' };
+    if (sampai > hariIniJakarta()) return { ok: false, error: 'Tanggal laporan tidak boleh di masa depan.' };
+    const selisih = Math.round((Date.parse(`${sampai}T00:00:00Z`) - Date.parse(`${dari}T00:00:00Z`)) / 86400000);
+    if (selisih > 92) return { ok: false, error: 'Rentang laporan maksimal 93 hari.' };
+    return {
+        ok: true, dari, sampai,
+        label: dari === sampai ? pjTanggalPanjang(dari) : `${pjTanggalPanjang(dari)} – ${pjTanggalPanjang(sampai)}`
+    };
+}
+
+function pjPerbaruiInfoExport() {
+    const info = $pj('pjExportInfo');
+    if (!info) return;
+    const periode = pjPeriodeExport();
+    const kategori = $pj('pjExportKategori')?.value || 'semua';
+    const format = pjFormatPilihanExport();
+    const btn = $pj('btnJalankanExportPj');
+    if (btn) btn.innerHTML = `<i class="fa-solid fa-download mr-1"></i>Unduh ${format.toUpperCase()}`;
+    if (!periode.ok) { info.textContent = periode.error; return; }
+    info.textContent = `${periode.label} • ${pjLabelKategoriExport(kategori)} • ${format.toUpperCase()}`;
+}
+
+async function pjAmbilDataExport(dari, sampai, kategori) {
+    const ambilTetap = kategori !== 'temporer';
+    const ambilTemporer = kategori !== 'tetap';
+    const [hasilTetap, hasilTemporer] = await Promise.allSettled([
+        ambilTetap
+            ? pjRpc('pj_riwayat', {
+                p_lokasi: statePj.slug, p_kode: statePj.kode, p_dari: dari, p_sampai: sampai
+            }).then((rows) => (Array.isArray(rows) ? rows : []).map((r) => ({ ...r, _jenis: 'tetap' })))
+            : Promise.resolve([]),
+        ambilTemporer
+            ? pjRpc('pj_temporer_riwayat', {
+                p_lokasi: statePj.slug, p_kode: statePj.kode, p_dari: dari, p_sampai: sampai
+            }).then((rows) => (Array.isArray(rows) ? rows : []).map((r) => ({ ...r, _jenis: 'temporer' })))
+            : Promise.resolve([])
+    ]);
+    if (hasilTetap.status === 'rejected' && hasilTemporer.status === 'rejected') throw hasilTetap.reason;
+    if (hasilTetap.status === 'rejected') pjToast('Riwayat tetap gagal dimuat: ' + (hasilTetap.reason?.message || 'error'), 'error');
+    if (hasilTemporer.status === 'rejected') pjToast('Riwayat temporer gagal dimuat: ' + (hasilTemporer.reason?.message || 'error'), 'error');
+    const daftar = [
+        ...(hasilTetap.status === 'fulfilled' ? hasilTetap.value : []),
+        ...(hasilTemporer.status === 'fulfilled' ? hasilTemporer.value : [])
+    ];
+    daftar.sort((a, b) =>
+        String(a.tanggal || '').localeCompare(String(b.tanggal || '')) ||
+        String(a.sesi || '').localeCompare(String(b.sesi || '')) ||
+        String(a.nama || '').localeCompare(String(b.nama || ''), 'id')
+    );
+    return daftar;
+}
+
+function pjKunciUnikExport(r) {
+    const jenis = r._jenis === 'temporer' ? 'temporer' : 'tetap';
+    const ident = jenis === 'tetap'
+        ? String(r.nip || r.nama || '').trim().toLowerCase()
+        : String(r.nama || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    return `${jenis}:${ident}`;
+}
+
+function pjRingkasanExport(rows, dari, sampai, kategori) {
+    const daftar = Array.isArray(rows) ? rows : [];
+    const unikGlobal = new Set();
+    const unikTetap = new Set();
+    const unikTemporer = new Set();
+    const perTanggal = new Map();
+    const tanggalMulai = String(dari || '').slice(0, 10);
+    const tanggalAkhir = String(sampai || '').slice(0, 10);
+    const baruHari = (tgl) => ({ unik: new Set(), sesi: 0, pagi: 0, malam: 0 });
+    if (/^\d{4}-\d{2}-\d{2}$/.test(tanggalMulai) && /^\d{4}-\d{2}-\d{2}$/.test(tanggalAkhir)) {
+        const cur = new Date(`${tanggalMulai}T00:00:00Z`);
+        const end = new Date(`${tanggalAkhir}T00:00:00Z`);
+        let guard = 0;
+        while (cur <= end && guard < 93) {
+            perTanggal.set(cur.toISOString().slice(0, 10), baruHari());
+            cur.setUTCDate(cur.getUTCDate() + 1);
+            guard++;
+        }
+    }
+    let totalSesi = 0, pagi = 0, malam = 0;
+    daftar.forEach((r) => {
+        const tgl = String(r.tanggal || '').slice(0, 10);
+        if (!perTanggal.has(tgl)) perTanggal.set(tgl, baruHari());
+        const hari = perTanggal.get(tgl);
+        const kunci = pjKunciUnikExport(r);
+        const sesi = String(r.sesi || '').toLowerCase();
+        if (!hari.unik.has(kunci)) {
+            unikGlobal.add(kunci);
+            if (kunci.startsWith('tetap:')) unikTetap.add(kunci); else unikTemporer.add(kunci);
+        }
+        hari.unik.add(kunci);
+        hari.sesi++;
+        totalSesi++;
+        if (sesi === 'pagi') { hari.pagi++; pagi++; }
+        else if (sesi === 'malam') { hari.malam++; malam++; }
+    });
+    const rekapHarian = [...perTanggal.entries()]
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([tanggal, h]) => {
+            const keys = [...h.unik];
+            return {
+                tanggal,
+                hadirUnik: h.unik.size,
+                tetap: keys.filter((k) => k.startsWith('tetap:')).length,
+                temporer: keys.filter((k) => k.startsWith('temporer:')).length,
+                sesi: h.sesi, pagi: h.pagi, malam: h.malam
+            };
+        });
+    const hariIni = hariIniJakarta();
+    const laporanHariIni = tanggalMulai === hariIni && tanggalAkhir === hariIni;
+    const pantauan = (kategori !== 'temporer' && laporanHariIni) ? (statePj.relawan || []) : [];
+    const hadirNipHariIni = new Set(daftar
+        .filter((r) => r._jenis !== 'temporer' && String(r.tanggal || '').slice(0, 10) === hariIni)
+        .map((r) => pjKunciUnikExport(r)));
+    const belumAbsen = pantauan.filter((r) =>
+        !hadirNipHariIni.has(pjKunciUnikExport({ ...r, _jenis: 'tetap' }))).length;
+    return {
+        tanggalMulai, tanggalAkhir,
+        jumlahHari: rekapHarian.length || 1,
+        rekapHarian,
+        hadirUnik: unikGlobal.size,
+        tetapUnik: unikTetap.size,
+        temporerUnik: unikTemporer.size,
+        totalSesi, pagi, malam,
+        rataRata: rekapHarian.length ? (unikGlobal.size / rekapHarian.length) : 0,
+        pantauan: pantauan.length, belumAbsen
+    };
+}
+
+function pjBangunHtmlLaporan(ring, rows, info) {
+    const daftar = Array.isArray(rows) ? rows : [];
+    const tt = (v) => pjEscape(String(v ?? ''));
+    const rekapBaris = (ring.rekapHarian || []).map((h) => `
+        <tr data-pj-jaga="1">
+            <td>${tt(pjTanggalPanjang(h.tanggal))}</td>
+            <td class="num">${h.hadirUnik}</td>
+            <td class="num">${h.tetap}</td>
+            <td class="num">${h.temporer}</td>
+            <td class="num">${h.pagi}</td>
+            <td class="num">${h.malam}</td>
+            <td class="num">${h.sesi}</td>
+        </tr>`).join('');
+    const rincianBaris = daftar.length ? daftar.map((r, i) => {
+        const temporer = r._jenis === 'temporer';
+        const keterangan = temporer
+            ? [r.bidang, r.organisasi, r.keterangan].filter(Boolean).join(' · ')
+            : String(r.status || '');
+        return `
+        <tr data-pj-jaga="1">
+            <td class="num">${i + 1}</td>
+            <td>${tt(String(r.tanggal || '').slice(0, 10))}</td>
+            <td><b>${tt(r.nama || '-')}</b></td>
+            <td>${temporer ? 'Temporer' : tt(r.nip || '-')}</td>
+            <td>${tt(r.sesi || '-')}</td>
+            <td>${temporer ? '-' : tt(String(r.jam_masuk || '').slice(0, 5))}</td>
+            <td>${tt(keterangan || '-')}</td>
+        </tr>`;
+    }).join('') : '<tr data-pj-jaga="1"><td colspan="7" class="kosong">Belum ada data absen pada periode ini.</td></tr>';
+
+    const rata = Number(ring.rataRata || 0).toFixed(1).replace('.', ',');
+    return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Laporan Kehadiran Relawan</title>
+      <style>
+        *{box-sizing:border-box}
+        body{margin:0;padding:36px 40px;width:794px;font-family:Arial,Helvetica,sans-serif;color:#1e293b;font-size:11px;line-height:1.45;background:#ffffff}
+        .doa{text-align:center;font-size:10px;font-weight:700;color:#000000;margin:0 0 8px}
+        .kop{border-bottom:3px solid #4f46e5;padding-bottom:12px;margin-bottom:16px}
+        .kop .tag{font-size:9px;letter-spacing:1.4px;font-weight:700;color:#4f46e5;text-transform:uppercase}
+        h1{font-size:20px;margin:4px 0 6px;color:#0f172a;letter-spacing:.3px}
+        .meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:10px;color:#475569}
+        .meta b{color:#0f172a}
+        h2{font-size:12px;margin:18px 0 8px;color:#312e81;text-transform:uppercase;letter-spacing:.5px}
+        table{width:100%;border-collapse:collapse;margin-bottom:6px}
+        th,td{border:1px solid #cbd5e1;padding:6px 7px;text-align:left;vertical-align:top}
+        th{background:#eef2ff;color:#312e81;font-size:10px;font-weight:700}
+        td.num,th.num{text-align:center;width:56px}
+        tr:nth-child(even) td{background:#f8fafc}
+        .kosong{text-align:center;color:#64748b;padding:14px}
+        .ringkasan{margin-top:20px;border:2px solid #4f46e5;border-radius:8px;padding:14px 16px;background:#fafaff}
+        .ringkasan h2{margin:0 0 10px}
+        .kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+        .kpi-item{background:#ffffff;border:1px solid #dbeafe;border-radius:6px;padding:8px 10px}
+        .kpi-item span{display:block;font-size:9px;color:#64748b;font-weight:700}
+        .kpi-item strong{display:block;font-size:18px;color:#3730a3;margin-top:2px}
+        .catatan{font-size:9.5px;color:#475569;margin:10px 0 0}
+        .ttd{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:34px;text-align:center;font-size:10px}
+        .ttd .garis{height:64px}
+        .footer{margin-top:22px;border-top:1px solid #e2e8f0;padding-top:8px;font-size:9px;color:#94a3b8;text-align:center}
+      </style></head><body>
+        <p class="doa" data-pj-jaga="1">Atas Berkat Rochmat Alloh Yang Maha Kuasa</p>
+        <div class="kop">
+          <div class="tag">RelawanSync &middot; Laporan Absensi Lokasi Proyek</div>
+          <h1>LAPORAN KEHADIRAN RELAWAN</h1>
+          <div class="meta">
+            <span>Lokasi: <b>${tt(info.lokasi)}</b></span>
+            <span>PJ: <b>${tt(info.pjNama)}</b></span>
+            <span>Periode: <b>${tt(info.periode)}</b></span>
+            <span>Kategori: <b>${tt(info.kategori)}</b></span>
+            <span>Dicetak: <b>${tt(info.dicetak)}</b></span>
+          </div>
+        </div>
+        <h2>Rekap Harian</h2>
+        <table><thead><tr><th>Tanggal</th><th class="num">Hadir Unik</th><th class="num">Tetap</th><th class="num">Temporer</th><th class="num">Pagi</th><th class="num">Malam</th><th class="num">Total Sesi</th></tr></thead><tbody>${rekapBaris}</tbody></table>
+        <h2>Rincian Kehadiran</h2>
+        <table><thead><tr><th class="num">No</th><th>Tanggal</th><th>Nama</th><th>NIP / Kategori</th><th>Sesi</th><th>Masuk</th><th>Keterangan</th></tr></thead><tbody>${rincianBaris}</tbody></table>
+        <section class="ringkasan" data-pj-jaga="1">
+          <h2>Ringkasan Garis Besar</h2>
+          <div class="kpi">
+            <div class="kpi-item"><span>Total Relawan Hadir (Unik)</span><strong>${ring.hadirUnik}</strong></div>
+            <div class="kpi-item"><span>Total Kehadiran (Sesi)</span><strong>${ring.totalSesi}</strong></div>
+            <div class="kpi-item"><span>Relawan Tetap</span><strong>${ring.tetapUnik}</strong></div>
+            <div class="kpi-item"><span>Temporer / Kerja Bakti</span><strong>${ring.temporerUnik}</strong></div>
+            <div class="kpi-item"><span>Masuk Pagi</span><strong>${ring.pagi}</strong></div>
+            <div class="kpi-item"><span>Masuk Malam</span><strong>${ring.malam}</strong></div>
+            <div class="kpi-item"><span>Jumlah Hari Dilaporkan</span><strong>${ring.jumlahHari}</strong></div>
+            <div class="kpi-item"><span>Rata-rata Hadir / Hari</span><strong>${rata}</strong></div>
+          </div>
+          ${ring.pantauan ? `<p class="catatan">Dalam pantauan lokasi: <b>${ring.pantauan}</b> relawan tetap &middot; belum absen pada hari laporan: <b>${ring.belumAbsen}</b> relawan.</p>` : ''}
+          <p class="catatan">"Relawan Hadir (Unik)" menghitung satu orang satu kali per hari meski hadir pada dua sesi; "Total Kehadiran (Sesi)" menghitung setiap sesi tercatat. Peserta temporer tanpa NIP dibedakan berdasarkan nama.</p>
+        </section>
+        <div class="ttd" data-pj-jaga="1">
+          <div><p>Mengetahui,</p><p>PJ Lokasi Proyek</p><div class="garis"></div><p><b>${tt(info.pjNama || '(_______________)')}</b></p></div>
+          <div><p>Koordinator Lapangan</p><div class="garis"></div><p><b>(_______________)</b></p></div>
+        </div>
+        <div class="footer">Dicetak otomatis dari halaman Absen PJ RelawanSync &middot; ${tt(String(info.format || 'PDF').toUpperCase())}</div>
+      </body></html>`;
+}
+
+function pjMuatSkripExport(src) {
+    return new Promise((resolve, reject) => {
+        const ada = document.querySelector(`script[data-pj-export="${src}"]`);
+        if (ada && ada.dataset.pjSiap === '1') return resolve();
+        const s = document.createElement('script');
+        s.src = src;
+        s.async = true;
+        s.dataset.pjExport = src;
+        s.onload = () => { s.dataset.pjSiap = '1'; resolve(); };
+        s.onerror = () => { s.remove(); reject(new Error('Gagal memuat pustaka export dari internet.')); };
+        document.head.appendChild(s);
+    });
+}
+
+function pjMuatPustakaExport() {
+    if (!pjPustakaExportPromise) {
+        pjPustakaExportPromise = Promise.all([
+            pjMuatSkripExport(PJ_EXPORT_CDN.jspdf),
+            pjMuatSkripExport(PJ_EXPORT_CDN.html2canvas)
+        ]).then(() => {
+            if (!window.jspdf?.jsPDF || typeof window.html2canvas !== 'function') {
+                throw new Error('Pustaka export tidak tersedia.');
+            }
+        }).catch((e) => {
+            pjPustakaExportPromise = null;
+            throw e;
+        });
+    }
+    return pjPustakaExportPromise;
+}
+
+async function pjRenderLaporanKeCanvas(html) {
+    const box = document.createElement('div');
+    box.id = 'pjCetakExport';
+    box.style.cssText = 'position:fixed;left:-99999px;top:0;width:794px;background:#ffffff;z-index:-1;';
+    const gaya = String(html).match(/<style>([\s\S]*?)<\/style>/)?.[1] || '';
+    const isi = String(html).match(/<body>([\s\S]*?)<\/body>/)?.[1] || html;
+    box.innerHTML = isi;
+    const styleEl = document.createElement('style');
+    styleEl.textContent = gaya.replace(/body\{([^}]*)\}/, '#pjCetakExport{$1}');
+    box.appendChild(styleEl);
+    document.body.appendChild(box);
+    try {
+        const tinggi = Math.max(box.scrollHeight || box.offsetHeight || 1123, 1123);
+        const skala = Math.min(2, 16000 / tinggi);
+        const canvas = await window.html2canvas(box, {
+            scale: skala,
+            backgroundColor: '#ffffff',
+            useCORS: true,
+            logging: false,
+            width: 794,
+            windowWidth: 794
+        });
+        const basis = box.getBoundingClientRect().top;
+        const pecah = [0];
+        box.querySelectorAll('[data-pj-jaga]').forEach((el) => {
+            const y = Math.round((el.getBoundingClientRect().top - basis) * skala);
+            if (y > 0) pecah.push(y);
+        });
+        pecah.push(canvas.height);
+        return { canvas, pecah: [...new Set(pecah)].sort((a, b) => a - b) };
+    } finally {
+        box.remove();
+    }
+}
+
+function pjUnduhJpg(canvas, nama) {
+    const link = document.createElement('a');
+    link.href = canvas.toDataURL('image/jpeg', 0.92);
+    link.download = `${nama}.jpg`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+}
+
+function pjUnduhPdf(canvas, nama, pecah = []) {
+    const doc = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4', compress: true });
+    const margin = 22;
+    const luasW = doc.internal.pageSize.getWidth() - margin * 2;
+    const luasH = doc.internal.pageSize.getHeight() - margin * 2;
+    const faktor = canvas.width / luasW;
+    const tinggiMaks = Math.floor(luasH * faktor);
+    let y = 0;
+    let halaman = 0;
+    while (y < canvas.height) {
+        let potong = Math.min(tinggiMaks, canvas.height - y);
+        if (y + potong < canvas.height) {
+            const kandidat = (pecah || []).filter((p) => p > y + Math.floor(tinggiMaks * 0.5) && p <= y + tinggiMaks);
+            if (kandidat.length) potong = kandidat[kandidat.length - 1] - y;
+        }
+        const halamanCanvas = document.createElement('canvas');
+        halamanCanvas.width = canvas.width;
+        halamanCanvas.height = potong;
+        const ctx = halamanCanvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, potong);
+        ctx.drawImage(canvas, 0, y, canvas.width, potong, 0, 0, canvas.width, potong);
+        if (halaman > 0) doc.addPage();
+        doc.addImage(halamanCanvas.toDataURL('image/jpeg', 0.92), 'JPEG', margin, margin, luasW, potong / faktor);
+        y += potong;
+        halaman++;
+    }
+    doc.save(`${nama}.pdf`);
+}
+
+async function pjJalankanExport() {
+    const periode = pjPeriodeExport();
+    if (!periode.ok) { pjToast(periode.error, 'error'); return; }
+    const kategori = $pj('pjExportKategori')?.value || 'semua';
+    const format = pjFormatPilihanExport();
+    const btn = $pj('btnJalankanExportPj');
+    const labelAwal = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Menyiapkan...'; }
+    try {
+        const rows = await pjAmbilDataExport(periode.dari, periode.sampai, kategori);
+        const ring = pjRingkasanExport(rows, periode.dari, periode.sampai, kategori);
+        const info = {
+            lokasi: statePj.lokasi || $pj('pjNamaLokasi')?.textContent || '-',
+            pjNama: statePj.pjNama || $pj('pjNamaPj')?.textContent || '-',
+            kategori: pjLabelKategoriExport(kategori),
+            periode: periode.label,
+            dicetak: new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }),
+            format
+        };
+        await pjMuatPustakaExport();
+        const html = pjBangunHtmlLaporan(ring, rows, info);
+        const { canvas, pecah } = await pjRenderLaporanKeCanvas(html);
+        const slug = String(statePj.slug || info.lokasi || 'lokasi').toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'lokasi';
+        const nama = `Laporan-Absen_${slug}_${periode.dari}_${periode.sampai}_${kategori}`;
+        if (format === 'jpg') pjUnduhJpg(canvas, nama);
+        else pjUnduhPdf(canvas, nama, pecah);
+        pjToast(`Laporan ${format.toUpperCase()} siap: ${ring.hadirUnik} relawan hadir (${ring.totalSesi} sesi).`, 'sukses');
+        pjTutupModalExport();
+    } catch (e) {
+        pjToast('Export gagal: ' + (e?.message || 'terjadi kesalahan'), 'error');
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = labelAwal || '<i class="fa-solid fa-download mr-1"></i>Unduh PDF'; }
+        pjPerbaruiInfoExport();
+    }
+}
+
 // ---------- Init ----------
 document.addEventListener('DOMContentLoaded', async () => {
     $pj('formKodePj').addEventListener('submit', async (e) => {
@@ -1728,6 +2161,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     $pj('btnJadwal').addEventListener('click', bukaModalJadwal);
     $pj('tutupJadwal').addEventListener('click', tutupModalJadwal);
+    $pj('btnExportPj')?.addEventListener('click', pjBukaModalExport);
+    $pj('tutupExportPj')?.addEventListener('click', pjTutupModalExport);
+    $pj('batalExportPj')?.addEventListener('click', pjTutupModalExport);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') pjTutupModalExport(); });
     $pj('formJadwal').addEventListener('submit', simpanJadwal);
     $pj('btnTambahRelawan').addEventListener('click', bukaModalTambah);
     $pj('tutupTambah').addEventListener('click', tutupModalTambah);

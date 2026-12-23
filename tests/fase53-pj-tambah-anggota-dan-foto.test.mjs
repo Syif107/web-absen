@@ -40,6 +40,13 @@ const pjEscape = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[c]));
 
+test('struktur div pj.html seimbang agar semua modal tetap menjadi anak body', () => {
+    const html = read('pj.html');
+    const pembuka = html.match(/<div\b/g) || [];
+    const penutup = html.match(/<\/div>/g) || [];
+    assert.equal(pembuka.length, penutup.length, 'jumlah tag <div> pembuka dan penutup harus sama');
+});
+
 // ---------- Tes 1: pjAvatarHtml selalu balik <button> dengan onclick ----------
 test('fase53 avatar PJ selalu render <button onclick="pjBukaFoto(this)"> meski foto kosong', () => {
     const js = read('js/pj.js');

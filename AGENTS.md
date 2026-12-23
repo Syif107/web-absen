@@ -379,3 +379,53 @@ menyisakan noise untracked lama (`Microsoft/`, `fix_test.cjs`, `tmp_fix.mjs`) ya
 **Verifikasi:** `npm test` → 208 pass, 0 fail. Server preview di `http://100.73.11.44:5600/pj.html` mengembalikan HTTP 200 dan melayani `js/pj.js?v=19`.
 
 **Fokus:** tampilan lokal (`100.73.11.44:5600`), bukan `absen.kaseban.my.id`. Pustaka5 belum disentuh untuk update web. Deploy ke produksi menunggu instruksi user.
+
+## Catatan Sesi 2026-12-21 — Fase62 Tambah/Edit Relawan & Foto dari Halaman Zona
+
+**Permintaan:** `zona.html` perlu tombol **+ Tambah Relawan**, tombol **Edit Relawan**, dan tombol **Edit** di tiap kartu. Satu modal responsif dipakai untuk Tambah/Edit, lengkap dengan foto profil dari HP, field profil sesuai urutan PJ, kartu Masa Kerja, dan statussimpan tanpa reload.
+
+**Keputusan pemilik:**
+- Tambah/Edit **menulis ke `master_relawan` yang sama yang dibaca `master.html`**, bukan tabel terpisah. Mode Tambah membuat baris baru bernip `REL-MANUAL-<10 heksa>`; mode Edit mengubah baris yang sama.
+- Foto diunggah lewat endpoint baru `POST /foto/unggah` pada layanan foto yang sudah ada (bukan bucket baru, bukan base64 ke DB).
+- Eksekusi boleh sampai **DB bersama yang dipakai preview `:5600`**; produksi `absen.kaseban.my.id` / push `main` tetap menunggu instruksi.
+
+**File yang berubah:**
+- `zona.html`: tombol emerald `fa-user-plus` dan tombol indigo `fa-pen` sejajar `#cariZona`/`#zonaCounter`; modal `#modalRelawanZona` (judul dinamis, subjudul tetap, tutup via ×/Esc/backdrop), pratinjau foto + `Pilih / Ambil Foto` + `Hapus Foto`, dropdown zona terkunci, kartu Masa Kerja dengan checkbox `Kosongkan masa kerja`, footer dinamis; bump `js/zona.js?v=3`.
+- `js/zona.js`: state mode/foto, `zonaBukaModalTambah`, `zonaBukaModalEdit`, `zonaMuatDetailRelawan`, `zonaIsiFormDariDetail`, `zonaKunciZonaSelect`, `zonaBukaDialogFoto`, `zonaKompresFoto` (Canvas 800px → JPEG 0.82), `zonaPilihFotoRelawan`, `zonaHapusFotoRelawan`, `zonaUnggahFotoRelawan`, `zonaKumpulkanPayload`, `zonaSimpanRelawan`. Avatar fallback kini memakai inisial dan tetap membuka `#modalFoto`.
+- `db/fase62_zona_tambah_edit_relawan.sql` (baru): `zona_detail_relawan(p_kode, p_nip)` dan `zona_simpan_relawan(...16 argumen...)`. Keduanya `SECURITY DEFINER`, memanggil ulang `zona_masuk(p_kode)`, `REVOKE FROM PUBLIC, anon, authenticated` lalu `GRANT` ke `anon, authenticated`. Edit hanya whitelist profil/foto; NIP, `status_relawan`, `status_pendaftaran`, `zona_asal`, dan penugasan lama tidak diubah. Tambah membuat NIP server-side, `status_relawan='tetap'`, `status_pendaftaran='tidak_terdaftar'`, `lokasi_tugas=label_zona(zona)`, satu baris `relawan_penugasan` aktif, dan masa kerja opsional. `p_foto_path` hanya boleh `^/foto/[A-Za-z0-9_.-]+$`; KTA duplikat diberi pesan ramah.
+- `deploy/foto-service/app.py` + `README.md`: `POST /foto/unggah` (multipart `kode` + `file`) memvalidasi kode lewat `POST {REST_URL}/rpc/zona_masuk` memakai `ANON_KEY`, menolak magic bytes selain JPG/PNG/WebP dan file > 12 MB, menyimpan nama acak ke `FOTO_DIR`, membalas `{path, zona}`; tidak ada tulis publik/service-role. Caddy `handle /foto/*` sudah ada.
+- `sw.js`: cache `relawansync-v42-self-host-cache` → `relawansync-v62-self-host-cache`, `zona.html` + `js/zona.js` masuk `PRECACHE_URLS`.
+- Test baru: `tests/fase62-zona-tambah-edit-sql.test.mjs`, `tests/fase62-zona-ui.test.mjs`, `tests/fase62-foto-unggah.test.mjs`; `tests/fase53-zona-foto-masa-kerja.test.mjs` dan dua kontrak versi di `tests/hardening.test.mjs` disesuaikan (`v=3`, cache v62).
+
+**Verifikasi:** `npm test` **225/225 lulus**; `node --check` seluruh JS lolos lewat `tests/hardening.test.mjs`; `python3 -m py_compile deploy/foto-service/app.py` OK. Audit `pindai-halaman` 22 halaman 0 fatal, `pindai-rpc` 42 RPC dipanggil / 118 definisi / 0 tanpa definisi, `muat-halaman` 22 halaman 0 error. Probe REST preview `POST /rest/v1/rpc/zona_detail_relawan` dengan kode salah → HTTP `403` `28000 Kode akses tidak dikenali` (bukan `404`). Hash disk = served untuk `zona.html`, `js/zona.js`, dan test fase62; `zona.html` menyajikan `js/zona.js?v=3`.
+
+**DB bersama:** backup `/home/pustaka5/backup/pre-fase62-20261221-170746.dump.gz` (1.1M, `gzip -t` OK). Migrasi diuji dalam transaksi `ROLLBACK` (exit 0) lalu di-apply permanen (exit 0). Verifikasi grant `anon=t`, `authenticated=t` untuk kedua RPC; harness SQL satu transaksi `ROLLBACK` berhasil: Tambah → NIP `REL-MANUAL-9A6DDB908B`, status `aktif`, detail terbaca, Edit mengubah nama/KTA/foto tanpa mengubah masa kerja, `Kosongkan` menghapus masa kerja + foto, kode salah ditolak. Kode zona sementara yang dipakai harness dikembalikan oleh `ROLLBACK`.
+
+**Status rilis:** preview `:5600` sudah memakai frontend dan RPC baru. Produksi `absen.kaseban.my.id` belum berubah; branch belum di-push ke `main`. `sw.js` yang tersaji di preview adalah stub milik server preview, jadi bump cache baru berlaku saat aset produksi dirilis.
+
+**Batasan penting:** endpoint `/foto/unggah` ** belum aktif** sampai image `foto-service` di-build ulang/deploy (`docker compose up -d --build foto caddy`); probe preview `/foto/unggah` masih `405` karena server statis preview tidak meneruskan rute `/foto/*`. Verifikasi browser ber-auth belum dilakukan—perilaku dibuktikan lewat VM, kontrak SQL, harness transaksi, dan probe REST. Jangan mengklaim unggah foto sudah terlihat di browser atau produksi.
+
+## Catatan Sesi 2026-12-21 — Fase63 Filter Keaktifan Laporan Periode & Ikon Tab Zona
+
+**Permintaan pemilik:** laporan kehadiran relawan tetap untuk bulan berjalan / rentang tertentu memakai jumlah kemunculan hadir sebagai dasar barokahan; file yang dipakai adalah `laporan.html` / `js/laporan.js` ("Laporan Periode"), bukan `laporan-periode.html` yang tidak ada. Sekalian samakan ikon/logo tab `zona.html` dengan halaman lain.
+
+**Keputusan:** filter **Keaktifan Relawan** = `Semua` (default) / `Relawan Tetap` / `Temporer`. Klasifikasi: baris PJ memakai `kategori` dari `v_absen_pj_dashboard`; log/manual memakai `status_relawan` dari `v_personel_terpadu_v3`; tanpa NIP, master tidak bertanda tetap, atau temporer yang hanya sama nama dengan master tetap → **Temporer**. Filter masuk ke loop normalisasi `bangunLaporan` **sebelum** `slotSet`/dedupe dan agregasi, sehingga KPI, grafik, tabel, Excel/CSV, dan cetak konsisten; `gabungLogPjLaporan` juga menerima master + filter agar PJ tetap dengan duplikat log temporer tidak ikut terbuang. Badge `TETAP`/`TEMPORER` ditampilkan di tabel Per Personel dan modal detail log. `Total Sesi` + `Hari Hadir` tetap dipakai sebagai jumlah kehadiran. Tidak ada DDL/DML baru.
+
+**File yang berubah:** `laporan.html` (select `#lapKeaktifan`, grid 5 kolom, 2 kolom Keaktifan, bump `js/laporan.js?v=43`, teks info badge), `js/laporan.js` (query `status_relawan`, helper `normalisasiKeaktifanLaporan`/`statusKeaktifanDipilihLaporan`/`labelKeaktifanLaporan`/`statusKeaktifanBarisLaporan`/`badgeKeaktifanLaporan`, filter + `_keaktifan`/`keaktifan`, info/Excel/CSV/cetak, nama file mengikuti filter), `zona.html` (3 tag head: `theme-color`, `apple-touch-icon`, `favicon.png`), `sw.js` (`relawansync-v63-self-host-cache`), `tests/hardening.test.mjs` (2 kontrak cache), `tests/fase62-zona-ui.test.mjs` (kontrak ikon tab), test baru `tests/fase63-laporan-keaktifan.test.mjs` (3 tes: kontrak UI/VM, klasifikasi status, dedupe lintas sumber).
+
+**Verifikasi:** seluruh suite **228/228 lulus** (dijalankan dengan Node v24.22.3 dari biner Electron VS Code karena `node`/`npm` tidak ada di PATH; biner Node di `.local/share/nodejs/bin` adalah ELF Linux dan tidak bisa dieksekusi di host ini). `node --check js/laporan.js` OK; `pindai-halaman` 22 halaman 0 fatal; `pindai-rpc` 42 RPC dipanggil / 118 definisi / 0 tanpa definisi; `muat-halaman` 22 halaman 0 error. Preview `http://100.73.11.44:5600/laporan.html` HTTP 200, menyajikan `js/laporan.js?v=43` + `id="lapKeaktifan"`, hash disk = served untuk `js/laporan.js` dan `zona.html`.
+
+**Status rilis:** perubahan hanya lokal/preview. Produksi `absen.kaseban.my.id`, Pustaka5, dan push `main` **tidak disentuh**; menunggu instruksi deploy. Belum ada commit untuk unit ini (working tree masih membawa pekerjaan fase62 yang belum di-commit).
+
+## Catatan Sesi 2026-12-22 — Fase64 Export Laporan Absen PJ (PDF / JPG)
+
+**Permintaan:** tombol Export di `pj.html` untuk melaporkan jumlah relawan hadir hari ini atau rentang tertentu, dengan pilihan PDF / JPG (default PDF).
+
+**Keputusan & implementasi (tanpa DDL/DML):**
+- `pj.html`: tombol `#btnExportPj` + modal `#modalExportPj` — periode `Hari ini` (default, mengikuti `tanggalAktifPj()`) atau `Rentang waktu tertentu` (`#pjExportDari`/`#pjExportSampai`, maks. 93 hari sesuai `pj_riwayat`); kategori `Campuran` (default) / `Relawan Tetap saja` / `Temporer saja`; format `PDF` (default, checked) / `JPG`; bump `js/pj.js?v=21`.
+- `js/pj.js`: `pjPeriodeExport` (validasi), `pjAmbilDataExport` (paralel `pj_riwayat` +/atau `pj_temporer_riwayat` via `Promise.allSettled`), `pjRingkasanExport` (hadir **unik** per orang per hari vs total sesi, Tetap/Temporer, Pagi/Malam, rekap harian, rata-rata/hari, pantauan belum absen khusus laporan hari ini), `pjBangunHtmlLaporan` (kalimat `Atas Berkat Rochmat Alloh Yang Maha Kuasa` tengah/bold/hitam di paling atas, kop, rekap harian, rincian, **Ringkasan Garis Besar di akhir** + tanda tangan), lazy-load `jspdf@2.5.2` + `html2canvas@1.4.1` dari jsDelivr (`pjMuatPustakaExport`), `pjRenderLaporanKeCanvas` (memetakan CSS `body{}` → `#pjCetakExport{}`, batas potong halaman dari `[data-pj-jaga]`), `pjUnduhPdf` (langsung unduh `.pdf` multipage A4 tanpa dialog cetak, potong mengikuti batas baris), `pjUnduhJpg`, `pjJalankanExport`.
+- `sw.js`: cache `relawansync-v64-self-host-cache`; 9 test lama versi `pj.js?v=19` → `v=21`, 2 kontrak cache di `tests/hardening.test.mjs`; test baru `tests/fase64-export-pj.test.mjs` (7 tes kontrak + VM validasi, ringkasan, escaping, PDF multipage, JPG, kegagalan RPC/CDN).
+
+**Verifikasi:** `node --test tests/*.test.mjs` **235/235 lulus** (Node v24.22.3 via `ELECTRON_RUN_AS_NODE=1 "/Applications/Visual Studio Code.app/Contents/MacOS/Code"`); `node --check js/pj.js` OK; `pindai-halaman` 22 halaman 0 fatal, `pindai-rpc` 42 RPC dipanggil / 118 definisi / 0 tanpa definisi, `muat-halaman` 22 halaman 0 error. Preview `http://100.73.11.44:5600` hash disk = served untuk `pj.html` & `js/pj.js`, menyajikan `pj.js?v=21`.
+
+**Status rilis & batas:** perubahan lokal/preview saja; Pustaka5, DB, dan produksi `absen.kaseban.my.id` tidak disentuh (menunggu instruksi deploy). Render nyata `jsPDF`/`html2canvas` di browser ber-auth belum diuji; alur dibuktikan lewat VM stub + kontrak.

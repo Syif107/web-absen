@@ -25,7 +25,7 @@ test('zona.html punya modal foto dan tombol kosongkan masa kerja', () => {
     for (const id of ['modalFoto', 'fotoModalImg', 'fotoModalNama']) {
         assert.match(html, new RegExp(`id="${id}"`));
     }
-    assert.match(html, /js\/zona\.js\?v=2/);
+    assert.match(html, /js\/zona\.js\?v=3/);
     assert.match(js, /'zona_hapus_masa_kerja'/);
     for (const fn of ['zonaAvatarHtml', 'zonaBukaFoto', 'zonaTutupFoto', 'zonaKosongkanMasaKerja', 'labelSisaMasaKerja']) {
         assert.match(js, new RegExp(`function ${fn}\\(`));

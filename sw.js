@@ -1,4 +1,4 @@
-const CACHE_NAME = "relawansync-v42-self-host-cache";
+const CACHE_NAME = "relawansync-v64-self-host-cache";
 const PRECACHE_URLS = [
     "./",
     "index.html",
@@ -30,6 +30,8 @@ const PRECACHE_URLS = [
     "js/laporan.js",
     "js/statistik.js",
     "js/master.js",
+    "zona.html",
+    "js/zona.js",
     "js/peringkat.js",
     "js/seragam.js"
 ];

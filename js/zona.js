@@ -2,17 +2,28 @@
 // HALAMAN MASA KERJA RELAWAN — KETUA ZONA
 // Halaman berdiri sendiri: tanpa sidebar, tanpa app.js, tanpa login admin.
 // Semua data lewat RPC berkode akses zona (zona_masuk, zona_daftar_relawan,
-// zona_simpan_masa_kerja). Halaman ini tidak pernah membaca tabel langsung.
+// zona_simpan_masa_kerja, zona_detail_relawan, zona_simpan_relawan). Foto
+// diunggah ke /foto/unggah yang memvalidasi kode zona yang sama di server.
+// Halaman ini tidak pernah membaca tabel langsung.
 // ==============================================
 
 const ZONA_LS_KEY = 'zonaAkses_v1';
+const ZONA_FOTO_MAKS = 12 * 1024 * 1024;
+const ZONA_FOTO_JENIS = ['image/jpeg', 'image/png', 'image/webp'];
 
 const stateZona = {
     kode: '',
     zona: '',
     label: '',
     tanggal: '',
-    daftar: []
+    daftar: [],
+    modeRelawan: 'tambah',
+    fotoPath: '',
+    fotoUrl: '',
+    fotoBaru: null,
+    fotoPreview: '',
+    hapusFoto: false,
+    sedangMenyimpan: false
 };
 
 const $z = (id) => document.getElementById(id);
@@ -39,10 +50,17 @@ function zonaFotoBesar(fotoUrl, fotoPath = '') {
     return thumb.replace(/(drive\.google\.com\/thumbnail\?id=[^&]+)&sz=w\d+/, '$1&sz=w1200');
 }
 
+function zonaInisial(nama) {
+    const kata = String(nama || '').trim().split(/\s+/).filter(Boolean);
+    if (!kata.length) return '<i class="fa-regular fa-user"></i>';
+    return zEsc((kata[0][0] + (kata[1] ? kata[1][0] : '')).toUpperCase());
+}
+
 function zonaAvatarHtml(fotoUrl, nama, ukuran = 'w-16 h-16', fotoPath = '') {
     const thumb = zonaUrlFoto(fotoPath || fotoUrl);
     const alt = zEsc(nama || 'Relawan');
-    const fallback = `<div class="${ukuran} shrink-0 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-2xl"><i class="fa-regular fa-user"></i></div>`;
+    const isiFallback = `<div class="${ukuran} shrink-0 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-lg font-bold">${zonaInisial(nama)}</div>`;
+    const fallback = `<button type="button" data-foto-besar="" data-foto-nama="${alt}" onclick="zonaBukaFoto(this)" title="Lihat foto ${alt}" class="${ukuran} shrink-0 rounded-full border-0 bg-transparent block cursor-zoom-in p-0">${isiFallback}</button>`;
     if (!thumb) return fallback;
     const besar = zEsc(zonaFotoBesar(fotoUrl, fotoPath));
     return `<button type="button" data-foto-besar="${besar}" data-foto-nama="${alt}" onclick="zonaBukaFoto(this)" title="Lihat foto ${alt}" class="${ukuran} shrink-0 rounded-full overflow-hidden bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 block cursor-zoom-in p-0">
@@ -56,7 +74,6 @@ function zonaBukaFoto(button) {
     const nama = $z('fotoModalNama');
     if (!modal || !img) return;
     const besar = button?.dataset?.fotoBesar || '';
-    if (!besar) return;
     img.src = besar;
     img.alt = button.dataset.fotoNama || 'Foto relawan';
     if (nama) nama.textContent = button.dataset.fotoNama || '';
@@ -225,6 +242,10 @@ function renderDaftar() {
                         class="flex-1 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold">
                     Simpan masa kerja
                 </button>
+                <button type="button" data-edit-relawan="${zEsc(r.nip)}" onclick="zonaBukaModalEdit('${zEsc(r.nip)}')"
+                        class="py-2 px-3 rounded-xl bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-300 text-xs font-bold">
+                    <i class="fa-solid fa-pen mr-1"></i>Edit
+                </button>
                 <button type="button" data-kosongkan-masa-kerja onclick="zonaKosongkanMasaKerja('${zEsc(r.nip)}')"
                         class="${r.status_masa_kerja === 'belum' ? 'hidden ' : ''}py-2 px-3 rounded-xl border border-red-200 text-red-600 text-xs font-bold">
                     <i class="fa-solid fa-eraser mr-1"></i>Kosongkan
@@ -323,6 +344,363 @@ async function zonaKosongkanMasaKerja(nip) {
     }
 }
 
+// --------------------------------------------------------------
+// TAMBAH / EDIT RELAWAN ZONA — satu modal, dua mode
+// --------------------------------------------------------------
+
+function zonaNilai(id) {
+    const el = $z(id);
+    return el ? String(el.value || '').trim() : '';
+}
+
+function zonaTampilkanModalRelawan() {
+    const modal = $z('modalRelawanZona');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+}
+
+function zonaTutupModalRelawan() {
+    const modal = $z('modalRelawanZona');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+    stateZona.sedangMenyimpan = false;
+}
+
+function zonaKlikLatarRelawan(event) {
+    if (event && event.target === $z('modalRelawanZona')) zonaTutupModalRelawan();
+}
+
+function zonaAturJudul(mode) {
+    const judul = $z('judulModalRelawan');
+    const tombol = $z('btnSimpanRelawanZona');
+    if (judul) judul.textContent = mode === 'edit' ? 'Edit Data Relawan' : 'Tambah Data Relawan';
+    if (tombol) tombol.textContent = mode === 'edit' ? 'Simpan Perubahan' : 'Simpan Relawan';
+}
+
+function zonaKunciZonaSelect() {
+    const select = $z('relawanZona');
+    if (!select) return;
+    Array.from(select.options || []).forEach((opsi) => {
+        opsi.disabled = opsi.value !== stateZona.zona;
+    });
+    select.value = stateZona.zona;
+}
+
+function zonaTampilkanFotoPreview() {
+    const kotak = $z('relawanFotoPreview');
+    if (!kotak) return;
+    if (stateZona.fotoPreview) {
+        const gambar = zEsc(stateZona.fotoPreview);
+        kotak.innerHTML = `<button type="button" onclick="zonaBukaFoto(this)" data-foto-besar="${gambar}" data-foto-nama="Pratinjau foto"
+            class="w-16 h-16 shrink-0 rounded-full overflow-hidden border border-slate-200 dark:border-slate-600 block cursor-zoom-in p-0 bg-slate-100">
+            <img src="${gambar}" alt="Pratinjau foto" class="w-full h-full object-cover"></button>`;
+        return;
+    }
+    kotak.innerHTML = zonaAvatarHtml(stateZona.fotoUrl, zonaNilai('relawanNama'), 'w-16 h-16', stateZona.fotoPath);
+}
+
+function zonaPerbaruiInfoMasaKerja() {
+    const info = $z('relawanMasaInfo');
+    if (!info) return;
+    const mulai = zonaNilai('relawanMasaMulai');
+    const selesai = zonaNilai('relawanMasaSelesai');
+    if (!mulai || !selesai) {
+        info.textContent = 'Masa kerja belum diisi';
+        return;
+    }
+    if (selesai < mulai) {
+        info.textContent = 'Tanggal selesai sebelum tanggal mulai';
+        return;
+    }
+    const hariIni = stateZona.tanggal || new Date().toISOString().slice(0, 10);
+    if (hariIni < mulai) {
+        info.textContent = `Belum mulai (${mulai})`;
+        return;
+    }
+    if (hariIni > selesai) {
+        info.textContent = 'Masa kerja sudah berakhir';
+        return;
+    }
+    const sisa = Math.round((Date.parse(`${selesai}T00:00:00Z`) - Date.parse(`${hariIni}T00:00:00Z`)) / 86400000);
+    info.textContent = sisa <= 0 ? 'Berakhir hari ini' : `Sisa ${sisa} hari lagi`;
+}
+
+function zonaIsiFormDariDetail(detail) {
+    if (!detail) return;
+    const pasang = (id, nilai) => {
+        const el = $z(id);
+        if (el) el.value = nilai == null ? '' : String(nilai);
+    };
+    pasang('relawanNip', detail.nip);
+    pasang('relawanNama', detail.nama);
+    pasang('relawanJabatan', detail.jabatan);
+    pasang('relawanOrg', detail.asal_organisasi);
+    pasang('relawanDaerah', detail.asal_daerah || detail.kabupaten_normalisasi);
+    pasang('relawanNoHp', detail.no_hp);
+    pasang('relawanNoKta', detail.no_kta);
+    pasang('relawanAlamat', detail.alamat);
+    pasang('relawanKeterampilan', detail.keterampilan);
+    pasang('relawanMasaMulai', detail.tgl_mulai);
+    pasang('relawanMasaSelesai', detail.tgl_selesai);
+    stateZona.fotoUrl = detail.foto_url || '';
+    stateZona.fotoPath = detail.foto_path || '';
+    stateZona.fotoBaru = null;
+    stateZona.fotoPreview = '';
+    stateZona.hapusFoto = false;
+    const infoFoto = $z('fotoRelawanInfo');
+    if (infoFoto) infoFoto.textContent = 'JPG / PNG / WebP, maks. 12 MB. Foto dikompresi otomatis sebelum disimpan.';
+    const inputFoto = $z('inputFotoRelawan');
+    if (inputFoto) inputFoto.value = '';
+    const hapusMasa = $z('relawanHapusMasa');
+    if (hapusMasa) hapusMasa.checked = false;
+    zonaKunciZonaSelect();
+    zonaTampilkanFotoPreview();
+    zonaPerbaruiInfoMasaKerja();
+}
+
+function zonaBukaModalTambah() {
+    stateZona.modeRelawan = 'tambah';
+    stateZona.fotoPath = '';
+    stateZona.fotoUrl = '';
+    stateZona.fotoBaru = null;
+    stateZona.fotoPreview = '';
+    stateZona.hapusFoto = false;
+    const form = $z('formRelawanZona');
+    if (form && typeof form.reset === 'function') form.reset();
+    zonaIsiFormDariDetail({ zona: stateZona.zona });
+    const pilih = $z('blokPilihRelawan');
+    if (pilih) pilih.classList.add('hidden');
+    const blokHapus = $z('blokHapusMasa');
+    if (blokHapus) blokHapus.classList.add('hidden');
+    const infoFoto = $z('fotoRelawanInfo');
+    if (infoFoto) infoFoto.textContent = 'JPG / PNG / WebP, maks. 12 MB. Foto dikompresi otomatis sebelum disimpan.';
+    zonaAturJudul('tambah');
+    zonaTampilkanModalRelawan();
+}
+
+async function zonaMuatDetailRelawan(nip) {
+    const bersih = String(nip || '').trim();
+    if (!bersih) return;
+    try {
+        const detail = await zonaRpc('zona_detail_relawan', {
+            p_kode: stateZona.kode,
+            p_nip: bersih
+        });
+        zonaIsiFormDariDetail(detail);
+        const pilih = $z('pilihRelawanZona');
+        if (pilih) pilih.value = bersih;
+    } catch (e) {
+        zToast(e.message, 'error');
+    }
+}
+
+async function zonaBukaModalEdit(nip) {
+    const daftar = stateZona.daftar || [];
+    if (!daftar.length) {
+        zToast('Belum ada relawan di zona ini. Tambah relawan terlebih dahulu.', 'error');
+        return;
+    }
+    const pilih = $z('pilihRelawanZona');
+    if (pilih) {
+        pilih.innerHTML = daftar.map((r) =>
+            `<option value="${zEsc(r.nip)}">${zEsc(r.nama)} — ${zEsc(r.nip)}</option>`).join('');
+    }
+    const blokPilih = $z('blokPilihRelawan');
+    if (blokPilih) blokPilih.classList.remove('hidden');
+    const blokHapus = $z('blokHapusMasa');
+    if (blokHapus) blokHapus.classList.remove('hidden');
+    stateZona.modeRelawan = 'edit';
+    zonaAturJudul('edit');
+    zonaTampilkanModalRelawan();
+
+    const target = String(nip || '').trim() || String(daftar[0].nip || '');
+    const baris = daftar.find((r) => String(r.nip) === target);
+    if (baris) {
+        zonaIsiFormDariDetail({
+            nip: baris.nip,
+            nama: baris.nama,
+            foto_url: baris.foto_url,
+            foto_path: baris.foto_path,
+            tgl_mulai: baris.tgl_mulai,
+            tgl_selesai: baris.tgl_selesai
+        });
+    }
+    if (pilih) pilih.value = target;
+    await zonaMuatDetailRelawan(target);
+}
+
+function zonaBukaDialogFoto() {
+    const input = $z('inputFotoRelawan');
+    if (input && typeof input.click === 'function') input.click();
+}
+
+function zonaKompresFoto(file) {
+    return new Promise((resolve, reject) => {
+        const pembaca = new FileReader();
+        pembaca.onerror = () => reject(new Error('Gagal membaca foto'));
+        pembaca.onload = () => {
+            const gambar = new Image();
+            gambar.onerror = () => reject(new Error('Foto tidak dapat dibuka'));
+            gambar.onload = () => {
+                const maks = 800;
+                const sisi = Math.max(gambar.width || maks, gambar.height || maks);
+                const skala = Math.min(1, maks / sisi);
+                const lebar = Math.max(1, Math.round((gambar.width || maks) * skala));
+                const tinggi = Math.max(1, Math.round((gambar.height || maks) * skala));
+                const kanvas = document.createElement('canvas');
+                kanvas.width = lebar;
+                kanvas.height = tinggi;
+                const konteks = kanvas.getContext('2d');
+                konteks.drawImage(gambar, 0, 0, lebar, tinggi);
+                const jenis = 'image/jpeg';
+                kanvas.toBlob((blob) => {
+                    if (!blob) {
+                        reject(new Error('Gagal mengompresi foto'));
+                        return;
+                    }
+                    resolve({ blob, dataUrl: kanvas.toDataURL(jenis, 0.82) });
+                }, jenis, 0.82);
+            };
+            gambar.src = pembaca.result;
+        };
+        pembaca.readAsDataURL(file);
+    });
+}
+
+async function zonaPilihFotoRelawan(event) {
+    const input = event && event.target ? event.target : $z('inputFotoRelawan');
+    const file = input && input.files ? input.files[0] : null;
+    if (!file) return;
+    const info = $z('fotoRelawanInfo');
+    const jenis = String(file.type || '').toLowerCase();
+    if (!ZONA_FOTO_JENIS.includes(jenis)) {
+        zToast('Foto harus JPG, PNG, atau WebP', 'error');
+        input.value = '';
+        return;
+    }
+    if (file.size > ZONA_FOTO_MAKS) {
+        zToast('Ukuran foto maksimal 12 MB', 'error');
+        input.value = '';
+        return;
+    }
+    if (info) info.textContent = 'Mengompresi foto...';
+    try {
+        const hasil = await zonaKompresFoto(file);
+        stateZona.fotoBaru = hasil.blob;
+        stateZona.fotoPreview = hasil.dataUrl;
+        stateZona.hapusFoto = false;
+        zonaTampilkanFotoPreview();
+        if (info) info.textContent = `Foto siap disimpan (${Math.round(hasil.blob.size / 1024)} KB).`;
+    } catch (e) {
+        if (info) info.textContent = 'Gagal memproses foto';
+        zToast(e.message, 'error');
+    }
+}
+
+function zonaHapusFotoRelawan() {
+    stateZona.fotoBaru = null;
+    stateZona.fotoPreview = '';
+    stateZona.fotoPath = '';
+    stateZona.fotoUrl = '';
+    stateZona.hapusFoto = true;
+    const input = $z('inputFotoRelawan');
+    if (input) input.value = '';
+    const info = $z('fotoRelawanInfo');
+    if (info) info.textContent = 'Foto akan dihapus saat perubahan disimpan.';
+    zonaTampilkanFotoPreview();
+}
+
+async function zonaUnggahFotoRelawan() {
+    if (!stateZona.fotoBaru) return '';
+    const data = new FormData();
+    data.append('kode', stateZona.kode);
+    data.append('file', stateZona.fotoBaru, 'foto.jpg');
+    const respons = await fetch(`${SUPABASE_URL}/foto/unggah`, { method: 'POST', body: data });
+    const hasil = await respons.json().catch(() => ({}));
+    if (!respons.ok) throw new Error(hasil.message || 'Gagal mengunggah foto');
+    const path = String(hasil.path || '');
+    if (!/^\/foto\/[A-Za-z0-9_.-]+$/.test(path)) throw new Error('Path foto tidak dikenali');
+    return path;
+}
+
+function zonaKumpulkanPayload(fotoPath) {
+    const cekHapusMasa = $z('relawanHapusMasa');
+    return {
+        p_kode: stateZona.kode,
+        p_nip: stateZona.modeRelawan === 'edit' ? zonaNilai('relawanNip') || null : null,
+        p_nama: zonaNilai('relawanNama'),
+        p_jabatan: zonaNilai('relawanJabatan'),
+        p_asal_organisasi: zonaNilai('relawanOrg'),
+        p_asal_daerah: zonaNilai('relawanDaerah'),
+        p_zona_asal: stateZona.zona,
+        p_no_hp: zonaNilai('relawanNoHp'),
+        p_alamat: zonaNilai('relawanAlamat'),
+        p_no_kta: zonaNilai('relawanNoKta'),
+        p_keterampilan: zonaNilai('relawanKeterampilan'),
+        p_foto_path: fotoPath || null,
+        p_hapus_foto: Boolean(stateZona.hapusFoto && !fotoPath),
+        p_tgl_mulai: zonaNilai('relawanMasaMulai') || null,
+        p_tgl_selesai: zonaNilai('relawanMasaSelesai') || null,
+        p_hapus_masa_kerja: stateZona.modeRelawan === 'edit' && Boolean(cekHapusMasa && cekHapusMasa.checked)
+    };
+}
+
+async function zonaSimpanRelawan(event) {
+    if (event) event.preventDefault();
+    if (stateZona.sedangMenyimpan) return;
+
+    const nama = zonaNilai('relawanNama');
+    const mulai = zonaNilai('relawanMasaMulai');
+    const selesai = zonaNilai('relawanMasaSelesai');
+    if (!nama) {
+        zToast('Nama lengkap wajib diisi', 'error');
+        return;
+    }
+    if ((mulai && !selesai) || (!mulai && selesai)) {
+        zToast('Isi tanggal mulai dan selesai berdua', 'error');
+        return;
+    }
+    if (mulai && selesai < mulai) {
+        zToast('Tanggal selesai tidak boleh sebelum tanggal mulai', 'error');
+        return;
+    }
+
+    const tombol = $z('btnSimpanRelawanZona');
+    const tekananAwal = stateZona.modeRelawan === 'edit' ? 'Simpan Perubahan' : 'Simpan Relawan';
+    stateZona.sedangMenyimpan = true;
+    if (tombol) {
+        tombol.disabled = true;
+        tombol.textContent = stateZona.fotoBaru ? 'Mengunggah foto...' : 'Menyimpan...';
+    }
+    try {
+        let pathFoto = '';
+        if (stateZona.fotoBaru) {
+            pathFoto = await zonaUnggahFotoRelawan();
+            if (tombol) tombol.textContent = 'Menyimpan...';
+        }
+        const hasil = await zonaRpc('zona_simpan_relawan', zonaKumpulkanPayload(pathFoto));
+        stateZona.sedangMenyimpan = false;
+        if (tombol) {
+            tombol.disabled = false;
+            tombol.textContent = tekananAwal;
+        }
+        zonaTutupModalRelawan();
+        zToast(`${hasil.nama || nama}: ${stateZona.modeRelawan === 'edit' ? 'perubahan disimpan' : 'relawan ditambahkan'}`, 'sukses');
+        const cari = $z('cariZona');
+        await muatDaftar(cari ? cari.value : '');
+    } catch (e) {
+        stateZona.sedangMenyimpan = false;
+        if (tombol) {
+            tombol.disabled = false;
+            tombol.textContent = tekananAwal;
+        }
+        zToast(e.message, 'error');
+    }
+}
+
 let timerCariZona = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -347,6 +725,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         clearTimeout(timerCariZona);
         const nilai = e.target.value;
         timerCariZona = setTimeout(() => muatDaftar(nilai), 250);
+    });
+
+    ['relawanMasaMulai', 'relawanMasaSelesai'].forEach((id) => {
+        const input = $z(id);
+        if (input) input.addEventListener('change', zonaPerbaruiInfoMasaKerja);
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            zonaTutupModalRelawan();
+            zonaTutupFoto();
+        }
     });
 
     const tersimpan = bacaAksesZona();

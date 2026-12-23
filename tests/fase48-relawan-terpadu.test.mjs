@@ -164,7 +164,7 @@ test('riwayat admin terpadu memuat tiga sumber dan memecah rentang RPC tetap per
 test('riwayat PJ sendiri memuat tetap dan temporer dalam satu daftar', () => {
   const html = read('pj.html');
   assert.match(html, /<option value="semua" selected>Semua \(Tetap \+ Temporer\)<\/option>/);
-  assert.match(html, /js\/pj\.js\?v=19/);
+  assert.match(html, /js\/pj\.js\?v=21/);
   const js = read('js/pj.js');
   assert.match(js, /pjRpc\('pj_riwayat'/);
   assert.match(js, /pjRpc\('pj_temporer_riwayat'/);

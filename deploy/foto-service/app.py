@@ -1,8 +1,9 @@
-"""Layanan kecil untuk mengunduh foto daftar ulang ke volume server.
+"""Layanan kecil untuk mengelola foto relawan di volume server.
 
-Akses unduh hanya untuk admin yang sudah login. File disajikan kembali lewat
-Caddy pada /foto/<nama>. Kredensial GoogleDrive dibaca dari file service
-account yang di-mount, bukan dari repo.
+Akses unduh hanya untuk admin yang sudah login. Unggah dari halaman zona
+memakai kode akses zona yang divalidasi ulang lewat RPC zona_masuk. File
+disajikan kembali lewat Caddy pada /foto/<nama>. Kredensial GoogleDrive
+dibaca dari file service account yang di-mount, bukan dari repo.
 """
 import os
 import re
@@ -27,6 +28,7 @@ HOST_DIIZINKAN = {
     "lh3.googleusercontent.com",
 }
 NAMA_AMAN = re.compile(r"^[A-Za-z0-9_.-]+$")
+FOTO_UNGGAH_MAKS = 12 * 1024 * 1024
 
 app = Flask(__name__)
 FOTO_DIR.mkdir(parents=True, exist_ok=True)
@@ -105,6 +107,42 @@ def ekstensi(data):
     return ".jpg"
 
 
+def jenis_gambar(data):
+    """Ketat: kembalikan ekstensi hanya jika magic bytes dikenal."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return ".png"
+    if data[:3] == b"\xff\xd8\xff":
+        return ".jpg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp"
+    return ""
+
+
+def zona_sah(kode):
+    """Validasi kode zona lewat RPC; tidak pernah mempercayai input browser."""
+    if not kode or not REST_URL or not ANON_KEY:
+        return None
+    try:
+        respons = requests.post(
+            f"{REST_URL}/rpc/zona_masuk",
+            headers={
+                "apikey": ANON_KEY,
+                "Authorization": f"Bearer {ANON_KEY}",
+                "Content-Type": "application/json",
+            },
+            json={"p_kode": kode},
+            timeout=10,
+        )
+        if not respons.ok:
+            return None
+        nilai = respons.json()
+    except Exception:
+        return None
+    if isinstance(nilai, dict) and nilai.get("ok") is True:
+        return nilai
+    return None
+
+
 @app.get("/health")
 def health():
     return jsonify({"ok": True})
@@ -132,6 +170,31 @@ def foto_unduh():
     nama = uuid.uuid4().hex[:16] + ekstensi(data)
     (FOTO_DIR / nama).write_bytes(data)
     return jsonify({"path": "/foto/" + nama})
+
+
+@app.post("/foto/unggah")
+def foto_unggah():
+    """Unggah foto dari ketua zona; kode zona diverifikasi server-side."""
+    kode = str(request.form.get("kode") or "").strip()
+    hasil_zona = zona_sah(kode)
+    if not hasil_zona:
+        return jsonify({"message": "Kode akses zona tidak dikenali"}), 403
+
+    berkas = request.files.get("file")
+    if berkas is None or not berkas.filename:
+        return jsonify({"message": "Foto wajib dipilih"}), 400
+
+    data = berkas.read(FOTO_UNGGAH_MAKS + 1)
+    if not data or len(data) > FOTO_UNGGAH_MAKS:
+        return jsonify({"message": "Ukuran foto maksimal 12 MB"}), 400
+
+    ekst = jenis_gambar(data)
+    if not ekst:
+        return jsonify({"message": "Format foto harus JPG, PNG, atau WebP"}), 400
+
+    nama = uuid.uuid4().hex[:16] + ekst
+    (FOTO_DIR / nama).write_bytes(data)
+    return jsonify({"path": "/foto/" + nama, "zona": hasil_zona.get("zona")})
 
 
 @app.get("/foto/<nama>")

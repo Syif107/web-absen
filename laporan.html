@@ -100,7 +100,7 @@
                 <!-- FILTER PERIODE -->
                 <div class="bg-white dark:bg-slate-800 p-4 md:p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/50 fade-in no-print">
                     <div class="flex flex-col xl:flex-row xl:items-end gap-4">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 flex-1">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 flex-1">
                             <div>
                                 <label for="lapTanggalAwal" class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1.5">Tanggal Awal</label>
                                 <input type="date" id="lapTanggalAwal" onchange="perbaruiInfoFilterLaporan()" class="w-full bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-3 py-2.5 outline-none font-semibold text-slate-800 dark:text-slate-100 focus:border-primary focus:ring-1 focus:ring-primary">
@@ -113,6 +113,14 @@
                                 <label for="lapLokasi" class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1.5">Lokasi Proyek</label>
                                 <select id="lapLokasi" onchange="perbaruiInfoFilterLaporan()" class="w-full bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-3 py-2.5 outline-none font-semibold text-slate-800 dark:text-slate-100 focus:border-primary focus:ring-1 focus:ring-primary cursor-pointer">
                                     <option value="Semua">Semua Lokasi</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="lapKeaktifan" class="text-[10px] font-bold text-slate-400 uppercase tracking-wide block mb-1.5">Keaktifan Relawan</label>
+                                <select id="lapKeaktifan" onchange="perbaruiInfoFilterLaporan()" class="w-full bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-3 py-2.5 outline-none font-semibold text-slate-800 dark:text-slate-100 focus:border-primary focus:ring-1 focus:ring-primary cursor-pointer">
+                                    <option value="semua" selected>Semua Keaktifan</option>
+                                    <option value="tetap">Relawan Tetap</option>
+                                    <option value="temporer">Temporer</option>
                                 </select>
                             </div>
                             <div class="flex items-end">
@@ -142,7 +150,7 @@
                         <p id="lapFilterInfo" class="text-xs font-bold text-slate-500 dark:text-slate-400"></p>
                         <p class="text-[10px] font-semibold text-slate-400">
                             <i class="fa-solid fa-circle-info mr-1 text-blue-400"></i>
-                            Ini laporan aktivitas kehadiran, bukan kewajiban harian. Tidak ada status alfa/izin/sakit.
+                            Ini laporan aktivitas kehadiran, bukan kewajiban harian. Tidak ada status alfa/izin/sakit. Badge keaktifan mengikuti master/PJ.
                         </p>
                     </div>
                 </div>
@@ -261,6 +269,7 @@
                                     <tr>
                                         <th class="px-4 py-3 text-center w-12 text-xs uppercase tracking-wide">No</th>
                                         <th class="px-4 py-3 text-xs uppercase tracking-wide">Nama Personel</th>
+                                        <th class="px-4 py-3 text-xs uppercase tracking-wide text-center">Keaktifan</th>
                                         <th class="px-4 py-3 text-xs uppercase tracking-wide">NIP / ID</th>
                                         <th class="px-4 py-3 text-xs uppercase tracking-wide">Organisasi</th>
                                         <th class="px-4 py-3 text-xs uppercase tracking-wide">Zona</th>
@@ -273,7 +282,7 @@
                                     </tr>
                                 </thead>
                                 <tbody id="lapPersonelBody" class="divide-y divide-slate-100 dark:divide-slate-700/50">
-                                    <tr><td colspan="11" class="text-center p-8 text-slate-400 font-medium"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Memuat laporan...</td></tr>
+                                    <tr><td colspan="12" class="text-center p-8 text-slate-400 font-medium"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Memuat laporan...</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -372,6 +381,7 @@
                                 <th class="px-4 py-3 w-12 text-center text-xs uppercase tracking-wide">No</th>
                                 <th class="px-4 py-3 text-xs uppercase tracking-wide">Sesi</th>
                                 <th class="px-4 py-3 text-xs uppercase tracking-wide">Nama</th>
+                                <th class="px-4 py-3 text-xs uppercase tracking-wide text-center">Keaktifan</th>
                                 <th class="px-4 py-3 text-xs uppercase tracking-wide">Organisasi</th>
                                 <th class="px-4 py-3 text-xs uppercase tracking-wide">Bidang</th>
                                 <th class="px-4 py-3 text-xs uppercase tracking-wide">Lokasi</th>
@@ -404,7 +414,7 @@
     <script src="js/domain.js"></script>
     <script src="js/app.js?v=46"></script>
     <script src="js/table-core.js"></script>
-    <script src="js/laporan.js?v=42"></script>
+    <script src="js/laporan.js?v=43"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </body>
 </html>

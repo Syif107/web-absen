@@ -3,6 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#4F46E5">
+    <link rel="apple-touch-icon" href="assets/icon.png">
+    <link rel="icon" type="image/png" href="assets/favicon.png">
     <title>Masa Kerja Relawan — RelawanSync</title>
     <link rel="manifest" href="manifest.json">
     <script src="js/theme.js"></script>
@@ -39,10 +42,18 @@
             <button id="btnKeluarZona" class="text-xs font-bold text-slate-500 px-2 py-1">Keluar</button>
         </header>
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             <input id="cariZona" type="search" placeholder="Cari nama atau NIP"
-                   class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                   class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm">
             <span id="zonaCounter" class="text-xs font-bold text-amber-700 whitespace-nowrap"></span>
+            <button type="button" id="btnTambahRelawanZona" onclick="zonaBukaModalTambah()"
+                    class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold whitespace-nowrap">
+                <i class="fa-solid fa-user-plus mr-1"></i>Tambah Relawan
+            </button>
+            <button type="button" id="btnEditRelawanZona" onclick="zonaBukaModalEdit()"
+                    class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-300 text-xs font-bold whitespace-nowrap">
+                <i class="fa-solid fa-pen mr-1"></i>Edit Relawan
+            </button>
         </div>
 
         <p id="zonaInfo" class="text-xs text-slate-500">
@@ -51,6 +62,141 @@
         </p>
 
         <div id="zonaDaftar" class="space-y-2"></div>
+    </div>
+
+    <!-- MODAL TAMBAH / EDIT RELAWAN ZONA (satu form untuk dua mode) -->
+    <div id="modalRelawanZona" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm p-4 items-center justify-center" onclick="zonaKlikLatarRelawan(event)">
+        <form id="formRelawanZona" class="w-full max-w-2xl bg-white dark:bg-slate-800 rounded-2xl shadow-xl max-h-[92vh] flex flex-col" onsubmit="zonaSimpanRelawan(event)">
+            <div class="flex items-start justify-between gap-2 px-5 pt-4 pb-2 flex-shrink-0">
+                <div>
+                    <h2 id="judulModalRelawan" class="text-sm font-bold text-slate-800 dark:text-slate-100">Tambah Data Relawan</h2>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Lengkapi profil relawan yang ditempatkan di zona ini.</p>
+                </div>
+                <button type="button" id="btnTutupRelawanZona" onclick="zonaTutupModalRelawan()" class="text-slate-400 hover:text-red-500" title="Tutup">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto px-5 pb-3 space-y-3">
+                <div id="blokPilihRelawan" class="hidden">
+                    <label class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Pilih relawan di zona ini</label>
+                    <select id="pilihRelawanZona" onchange="zonaMuatDetailRelawan(this.value)"
+                            class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5">
+                    </select>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/40 p-3">
+                    <div id="relawanFotoPreview"></div>
+                    <div class="min-w-0 flex-1 space-y-2">
+                        <p class="text-[10px] font-bold uppercase text-slate-400">Foto Profil</p>
+                        <input id="inputFotoRelawan" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="zonaPilihFotoRelawan(event)">
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" id="btnPilihFotoRelawan" onclick="zonaBukaDialogFoto()"
+                                    class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+                                <i class="fa-solid fa-camera mr-1"></i>Pilih / Ambil Foto
+                            </button>
+                            <button type="button" id="btnHapusFotoRelawan" onclick="zonaHapusFotoRelawan()"
+                                    class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 text-xs font-bold text-slate-600 dark:text-slate-300">
+                                <i class="fa-solid fa-trash mr-1"></i>Hapus Foto
+                            </button>
+                        </div>
+                        <p id="fotoRelawanInfo" class="text-[10px] text-slate-400">JPG / PNG / WebP, maks. 12 MB. Foto dikompresi otomatis sebelum disimpan.</p>
+                    </div>
+                </div>
+
+                <input type="hidden" id="relawanNip">
+                <div>
+                    <label for="relawanNama" class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Nama Lengkap <span class="text-red-600">*</span></label>
+                    <input id="relawanNama" type="text" required autocomplete="off"
+                           class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5 font-bold uppercase"
+                           oninput="this.value=this.value.toUpperCase()">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="relawanJabatan" class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Bidang / Jabatan</label>
+                        <input id="relawanJabatan" type="text" placeholder="Contoh: Logistik, PJ / Admin"
+                               class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5"
+                               oninput="this.value=this.value.toUpperCase()">
+                    </div>
+                    <div>
+                        <label for="relawanOrg" class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Asal DPD / Otonom</label>
+                        <input id="relawanOrg" type="text" placeholder="Contoh: DPD JOMBANG"
+                               class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5"
+                               oninput="this.value=this.value.toUpperCase()">
+                    </div>
+                    <div>
+                        <label for="relawanDaerah" class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Kabupaten / Kota Asal</label>
+                        <input id="relawanDaerah" type="text" placeholder="Contoh: JOMBANG"
+                               class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5"
+                               oninput="this.value=this.value.toUpperCase()">
+                    </div>
+                    <div>
+                        <label for="relawanZona" class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Zona Asal</label>
+                        <select id="relawanZona" class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5 font-semibold">
+                            <option value="zona_1">Zona 1 — Jawa Timur, Bali</option>
+                            <option value="zona_2">Zona 2 — Jawa Tengah, DIY</option>
+                            <option value="zona_3">Zona 3 — Jawa Barat, Jakarta, Banten</option>
+                            <option value="zona_4">Zona 4 — Sumatera, Kalimantan</option>
+                            <option value="zona_pusat_otonom">Zona Pusat / Otonom</option>
+                        </select>
+                        <p class="text-[10px] text-slate-400 mt-1">Terkunci ke zona kode akses yang sedang dibuka.</p>
+                    </div>
+                    <div>
+                        <label for="relawanNoHp" class="text-[10px] font-bold uppercase text-slate-400 block mb-1">No. HP</label>
+                        <input id="relawanNoHp" type="tel" placeholder="08xxxxxxxxxx"
+                               class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5">
+                    </div>
+                    <div>
+                        <label for="relawanNoKta" class="text-[10px] font-bold uppercase text-slate-400 block mb-1">No. KTA OPSHID / KTM</label>
+                        <input id="relawanNoKta" type="text" autocomplete="off" placeholder="Nomor KTA/KTM"
+                               class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5 font-mono"
+                               oninput="this.value=this.value.toUpperCase()">
+                    </div>
+                </div>
+                <div>
+                    <label for="relawanAlamat" class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Alamat</label>
+                    <textarea id="relawanAlamat" rows="2" placeholder="Alamat domisili"
+                              class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5"></textarea>
+                </div>
+                <div>
+                    <label for="relawanKeterampilan" class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Keterampilan</label>
+                    <input id="relawanKeterampilan" type="text" placeholder="Contoh: Medis, Logistik, Komunikasi"
+                           class="w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5">
+                </div>
+
+                <div class="rounded-xl border border-indigo-100 dark:border-indigo-900/40 bg-indigo-50/60 dark:bg-indigo-500/5 p-3 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-[10px] font-bold uppercase text-indigo-500">Masa Kerja</p>
+                        <span id="relawanMasaInfo" class="text-[11px] font-bold text-slate-500">Masa kerja belum diisi</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <label for="relawanMasaMulai" class="text-[10px] font-bold uppercase text-slate-400 block">
+                            Mulai
+                            <input id="relawanMasaMulai" type="date"
+                                   class="mt-1 w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5">
+                        </label>
+                        <label for="relawanMasaSelesai" class="text-[10px] font-bold uppercase text-slate-400 block">
+                            Selesai
+                            <input id="relawanMasaSelesai" type="date"
+                                   class="mt-1 w-full bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm rounded-xl px-4 py-2.5">
+                        </label>
+                    </div>
+                    <label id="blokHapusMasa" class="hidden items-center gap-2 text-[11px] font-bold text-red-600 cursor-pointer">
+                        <input id="relawanHapusMasa" type="checkbox" class="accent-red-600">Kosongkan masa kerja
+                    </label>
+                    <p class="text-[10px] text-slate-400">Penyesuaian dari halaman zona tidak mengubah status pendaftaran di Master Data. Tanggal selesai tidak boleh sebelum tanggal mulai.</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-end gap-2 px-5 py-3 border-t border-slate-100 dark:border-slate-700 flex-shrink-0 z-10">
+                <button type="button" id="btnBatalRelawanZona" onclick="zonaTutupModalRelawan()"
+                        class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 text-xs font-bold">Batal</button>
+                <button type="submit" id="btnSimpanRelawanZona"
+                        class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed">
+                    Simpan Relawan
+                </button>
+            </div>
+        </form>
     </div>
 
     <!-- MODAL FOTO PROFIL: pratinjau gambar, tidak membuka tautan Drive -->
@@ -67,6 +213,6 @@
     <div id="toastZona" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl text-white text-sm font-bold shadow-lg"></div>
 
     <script src="js/supabase-config.js?v=42"></script>
-    <script src="js/zona.js?v=2"></script>
+    <script src="js/zona.js?v=3"></script>
 </body>
 </html>

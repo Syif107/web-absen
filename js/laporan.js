@@ -8,11 +8,13 @@ const LAP_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
     'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const LAP_HARI = ['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const LAP_TABS = ['personel', 'harian', 'lokasi', 'instansi'];
+const LAP_KEAKTIFAN = ['semua', 'tetap', 'temporer'];
 
 const lapState = {
     loading: false,
     requestId: 0,
     tab: 'personel',
+    keaktifan: 'semua',
     personelPage: 1,
     personelPerPage: 50,
     personelUrutan: 'total_desc'
@@ -244,6 +246,44 @@ function validasiPeriodeLaporan(tampilkanToast = false) {
     return true;
 }
 
+function normalisasiKeaktifanLaporan(nilai) {
+    const teks = String(nilai || '').toLowerCase();
+    return LAP_KEAKTIFAN.includes(teks) ? teks : 'semua';
+}
+
+function statusKeaktifanDipilihLaporan() {
+    return normalisasiKeaktifanLaporan(document.getElementById('lapKeaktifan')?.value);
+}
+
+function labelKeaktifanLaporan(nilai) {
+    const status = normalisasiKeaktifanLaporan(nilai);
+    if (status === 'tetap') return 'Relawan Tetap';
+    if (status === 'temporer') return 'Temporer';
+    return 'Semua Keaktifan';
+}
+
+// Baris PJ sudah membawa kategori view (tetap/temporer). Log manual/Google Form
+// mengikuti status_relawan master. Tanpa NIP atau master tidak bertanda tetap
+// otomatis dianggap temporer, agar nama yang sama tidak salah dihitung tetap.
+function statusKeaktifanBarisLaporan(baris, master) {
+    if (baris && (baris._dariPj || baris._sumber === 'log_pj' ||
+        baris.kategori === 'tetap' || baris.kategori === 'temporer')) {
+        return baris.kategori === 'tetap' ? 'tetap' : 'temporer';
+    }
+    const nip = String(baris?.nip || '').trim();
+    return nip && String(master?.status_relawan || '').toLowerCase() === 'tetap'
+        ? 'tetap'
+        : 'temporer';
+}
+
+function badgeKeaktifanLaporan(status) {
+    const tetap = normalisasiKeaktifanLaporan(status) === 'tetap';
+    const kelas = tetap
+        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+        : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300';
+    return `<span class="inline-block px-2 py-0.5 rounded text-[10px] font-black ${kelas}">${tetap ? 'TETAP' : 'TEMPORER'}</span>`;
+}
+
 function perbaruiInfoFilterLaporan() {
     const info = document.getElementById('lapFilterInfo');
     if (!info) return false;
@@ -251,6 +291,7 @@ function perbaruiInfoFilterLaporan() {
     const awal = document.getElementById('lapTanggalAwal')?.value || '';
     const akhir = document.getElementById('lapTanggalAkhir')?.value || '';
     const lokasi = document.getElementById('lapLokasi')?.value || 'Semua';
+    const keaktifan = labelKeaktifanLaporan(statusKeaktifanDipilihLaporan());
 
     if (!parseTanggalLaporan(awal) || !parseTanggalLaporan(akhir)) {
         info.innerHTML = '<span class="text-red-500"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Lengkapi tanggal awal dan akhir.</span>';
@@ -261,7 +302,7 @@ function perbaruiInfoFilterLaporan() {
         return false;
     }
 
-    info.innerHTML = `<i class="fa-solid fa-calendar-days text-primary mr-1.5"></i>Periode <b>${escapeHTML(formatTanggalLaporan(awal))}</b> sampai <b>${escapeHTML(formatTanggalLaporan(akhir))}</b> &bull; ${escapeHTML(lokasi === 'Semua' ? 'Semua Lokasi' : lokasi)}`;
+    info.innerHTML = `<i class="fa-solid fa-calendar-days text-primary mr-1.5"></i>Periode <b>${escapeHTML(formatTanggalLaporan(awal))}</b> sampai <b>${escapeHTML(formatTanggalLaporan(akhir))}</b> &bull; ${escapeHTML(lokasi === 'Semua' ? 'Semua Lokasi' : lokasi)} &bull; ${escapeHTML(keaktifan)}`;
     return true;
 }
 
@@ -296,6 +337,7 @@ function resetLaporan() {
     const awalEl = document.getElementById('lapTanggalAwal');
     const akhirEl = document.getElementById('lapTanggalAkhir');
     const lokasiEl = document.getElementById('lapLokasi');
+    const keaktifanEl = document.getElementById('lapKeaktifan');
     const cariEl = document.getElementById('lapCariPersonel');
     const urutEl = document.getElementById('lapUrutPersonel');
     const limitEl = document.getElementById('lapLimitPersonel');
@@ -304,6 +346,7 @@ function resetLaporan() {
     if (awalEl) awalEl.value = awalBulanLaporan();
     if (akhirEl) akhirEl.value = tanggalHariIniLaporan();
     if (lokasiEl && !lokasiEl.disabled) lokasiEl.value = 'Semua';
+    if (keaktifanEl) keaktifanEl.value = 'semua';
     if (cariEl) cariEl.value = '';
     if (urutEl) urutEl.value = 'total_desc';
     if (limitEl) limitEl.value = '50';
@@ -312,6 +355,7 @@ function resetLaporan() {
     lapState.personelPage = 1;
     lapState.personelPerPage = 50;
     lapState.personelUrutan = 'total_desc';
+    lapState.keaktifan = 'semua';
 
     gantiTabLaporan('personel');
     perbaruiInfoFilterLaporan();
@@ -352,8 +396,9 @@ function renderInfoHasilLaporan() {
     if (lapHasil.duplikat > 0) {
         tambahan = ` &bull; <span class="text-amber-600 dark:text-amber-400">${lapHasil.duplikat} duplikat slot diabaikan</span>`;
     }
+    const keaktifan = labelKeaktifanLaporan(lapMeta.keaktifan);
 
-    info.innerHTML = `<i class="fa-solid fa-calendar-days text-primary mr-1.5"></i>Periode <b>${escapeHTML(formatTanggalLaporan(lapMeta.start))}</b> sampai <b>${escapeHTML(formatTanggalLaporan(lapMeta.end))}</b> &bull; ${escapeHTML(lapMeta.lokasi === 'Semua' ? 'Semua Lokasi' : lapMeta.lokasi)} &bull; <b>${lapHasil.totalSesi.toLocaleString('id-ID')}</b> sesi${tambahan}`;
+    info.innerHTML = `<i class="fa-solid fa-calendar-days text-primary mr-1.5"></i>Periode <b>${escapeHTML(formatTanggalLaporan(lapMeta.start))}</b> sampai <b>${escapeHTML(formatTanggalLaporan(lapMeta.end))}</b> &bull; ${escapeHTML(lapMeta.lokasi === 'Semua' ? 'Semua Lokasi' : lapMeta.lokasi)} &bull; ${escapeHTML(keaktifan)} &bull; <b>${lapHasil.totalSesi.toLocaleString('id-ID')}</b> sesi${tambahan}`;
 }
 
 async function muatLaporan() {
@@ -365,6 +410,8 @@ async function muatLaporan() {
     const awal = document.getElementById('lapTanggalAwal').value;
     const akhir = document.getElementById('lapTanggalAkhir').value;
     let lokasi = document.getElementById('lapLokasi')?.value || 'Semua';
+    const keaktifan = statusKeaktifanDipilihLaporan();
+    lapState.keaktifan = keaktifan;
 
     const requestId = ++lapState.requestId;
     lapState.loading = true;
@@ -399,7 +446,7 @@ async function muatLaporan() {
             urlPj += `&lokasi=eq.${encodeURIComponent(lokasi)}`;
         }
 
-        const urlMaster = 'v_personel_terpadu_v3?select=nip,nama,jabatan,asal_organisasi,kabupaten_normalisasi,asal_daerah,zona_asal,zona_label,kategori_personel,jenis_personel_label&kategori_personel=eq.reguler&order=nip.asc';
+        const urlMaster = 'v_personel_terpadu_v3?select=nip,nama,jabatan,asal_organisasi,kabupaten_normalisasi,asal_daerah,zona_asal,zona_label,kategori_personel,jenis_personel_label,status_relawan&kategori_personel=eq.reguler&order=nip.asc';
 
         const [logRes, masterRes, pjRes] = await Promise.all([
             supabaseFetchAll(urlLog),
@@ -416,10 +463,15 @@ async function muatLaporan() {
             console.warn('Laporan tidak bisa memuat absen PJ:', pjRes.message || 'error');
         }
 
-        const logsGabungan = gabungLogPjLaporan(logRes.data || [], pjRes.status === 'success' ? (pjRes.data || []) : []);
-        const hasil = bangunLaporan(logsGabungan, masterRes.data || [], awal, akhir, lokasi);
+        const logsGabungan = gabungLogPjLaporan(
+            logRes.data || [],
+            pjRes.status === 'success' ? (pjRes.data || []) : [],
+            masterRes.data || [],
+            keaktifan
+        );
+        const hasil = bangunLaporan(logsGabungan, masterRes.data || [], awal, akhir, lokasi, keaktifan);
         lapHasil = hasil;
-        lapMeta = { start: awal, end: akhir, lokasi };
+        lapMeta = { start: awal, end: akhir, lokasi, keaktifan };
 
         renderSemuaLaporan();
         renderInfoHasilLaporan();
@@ -532,7 +584,7 @@ function kunciBarisLaporan(row) {
     return [String(row.tanggal || '').slice(0, 10), sesi, String(row.lokasi || '').trim(), identitas].join('|');
 }
 
-function gabungLogPjLaporan(logRows, pjRows) {
+function gabungLogPjLaporan(logRows, pjRows, masters = [], filterKeaktifan = 'semua') {
     const reguler = (logRows || []).map(row => ({ ...row, _sumber: 'log' }));
     const pj = (pjRows || []).map(row => ({
         ...row,
@@ -540,14 +592,36 @@ function gabungLogPjLaporan(logRows, pjRows) {
         _dariPj: true,
         kategori: row.kategori || 'tetap'
     }));
-    const dilihat = new Set(reguler.map(kunciBarisLaporan));
-    const tambahan = pj.filter(row => !dilihat.has(kunciBarisLaporan(row)));
+    const keaktifan = normalisasiKeaktifanLaporan(filterKeaktifan);
+    const masterByNip = new Map();
+    (masters || []).forEach(master => {
+        const nip = String(master?.nip || '').trim();
+        if (nip) masterByNip.set(nip, master);
+    });
+
+    const logPerKunci = new Map();
+    reguler.forEach(row => logPerKunci.set(kunciBarisLaporan(row), row));
+    const tambahan = pj.filter(row => {
+        const kunci = kunciBarisLaporan(row);
+        const logSama = logPerKunci.get(kunci);
+        if (!logSama) return true;
+        if (keaktifan === 'semua') return false;
+
+        // Saat filter aktif, PJ duplikat hanya boleh dibuang jika lognya
+        // memang masuk ke kategori yang sama. Jika log ternyata temporer dan PJ
+        // tetap (atau sebaliknya), PJ tidak boleh ikut terbuang sebelum filter.
+        const nipLog = String(logSama.nip || '').trim();
+        const statusLog = statusKeaktifanBarisLaporan(logSama, masterByNip.get(nipLog));
+        const statusPj = statusKeaktifanBarisLaporan(row, null);
+        return statusLog !== keaktifan && statusPj === keaktifan;
+    });
     return [...reguler, ...tambahan];
 }
 
-function bangunLaporan(logs, masters, tglAwal, tglAkhir, lokasi) {
+function bangunLaporan(logs, masters, tglAwal, tglAkhir, lokasi, filterKeaktifan = 'semua') {
     const awal = normalisasiTanggalLaporan(tglAwal);
     const akhir = normalisasiTanggalLaporan(tglAkhir);
+    const keaktifan = normalisasiKeaktifanLaporan(filterKeaktifan);
     const masterByNip = new Map();
 
     (masters || []).forEach(master => {
@@ -578,6 +652,12 @@ function bangunLaporan(logs, masters, tglAwal, tglAkhir, lokasi) {
             return;
         }
 
+        // Klasifikasi sebelum slotSet agar baris yang difilter tidak
+        // menghabiskan slot milik kategori lain.
+        const master = nip ? masterByNip.get(nip) : null;
+        const status = statusKeaktifanBarisLaporan(logMentah, master);
+        if (keaktifan !== 'semua' && status !== keaktifan) return;
+
         const sesi = normalisasiSesiLaporan(logMentah.sesi);
         const identitas = nip ? `N:${nip}` : `X:${normalisasiNamaLaporan(logMentah.nama)}`;
         const slot = `${identitas}|${tanggal}|${sesi}|${lokasiLog}`;
@@ -593,12 +673,12 @@ function bangunLaporan(logs, masters, tglAwal, tglAkhir, lokasi) {
             sesi,
             lokasi: lokasiLog,
             nip,
-            _identitas: identitas
+            _identitas: identitas,
+            _keaktifan: status
         };
         logsBersih.push(log);
         hariAktifSet.add(tanggal);
 
-        const master = nip ? masterByNip.get(nip) : null;
         const nama = String(master?.nama || log.nama || '-').trim() || '-';
         const organisasi = String(master?.asal_organisasi || log.organisasi || '-').trim() || '-';
         const bidang = String(master?.jabatan || log.bidang || '-').trim() || '-';
@@ -617,6 +697,7 @@ function bangunLaporan(logs, masters, tglAwal, tglAkhir, lokasi) {
                 bidang,
                 zona: labelZonaLaporan(master),
                 jenis: String(master?.jenis_personel_label || jenisFallback).trim() || jenisFallback,
+                keaktifan: status,
                 pagi: 0,
                 malam: 0,
                 total: 0,
@@ -680,6 +761,7 @@ function bangunLaporan(logs, masters, tglAwal, tglAkhir, lokasi) {
         bidang: row.bidang || '-',
         zona: row.zona || 'Zona belum diisi',
         jenis: row.jenis || 'Reguler',
+        keaktifan: row.keaktifan || 'temporer',
         pagi: row.pagi,
         malam: row.malam,
         total: row.total,
@@ -738,6 +820,7 @@ function bangunLaporan(logs, masters, tglAwal, tglAkhir, lokasi) {
         rataRata: hariAktif > 0 ? Number((totalSesi / hariAktif).toFixed(1)) : 0,
         duplikat,
         diabaikan,
+        keaktifan,
         tren: buatSeriTrenLaporan(logsBersih, awal, akhir)
     };
 }
@@ -806,7 +889,7 @@ function terapkanKontrolPersonelLaporan() {
     const kataKunci = document.getElementById('lapCariPersonel')?.value || '';
     const rows = RelawanTable.filterRows(lapHasil.rows, {
         keyword: kataKunci,
-        fields: ['nama', 'nip', 'organisasi', 'zona']
+        fields: ['nama', 'nip', 'organisasi', 'zona', 'keaktifan']
     });
 
     lapFilteredPersonel = urutkanPersonelLaporan(rows);
@@ -824,11 +907,12 @@ function renderTabelPersonelLaporan() {
 
     const offset = pageState.start;
     tbody.innerHTML = RelawanTable.renderRows(dataHalaman, {
-        colspan: 11,
+        colspan: 12,
         emptyMessage: 'Tidak ada personel yang sesuai filter.',
         columns: [
             { className: 'px-4 py-3 text-center text-slate-500 text-xs', render: (row, indeks) => offset + indeks + 1 },
             { className: 'px-4 py-3 font-bold text-slate-800 dark:text-slate-100', render: row => escapeHTML(row.nama) },
+            { className: 'px-4 py-3 text-center', render: row => badgeKeaktifanLaporan(row.keaktifan) },
             { className: 'px-4 py-3 font-mono text-xs text-slate-500', render: row => escapeHTML(row.nip || '-') },
             { className: 'px-4 py-3 text-slate-600 dark:text-slate-400 text-xs font-semibold uppercase', render: row => escapeHTML(row.organisasi) },
             { className: 'px-4 py-3 text-slate-600 dark:text-slate-400 text-xs font-semibold', render: row => escapeHTML(row.zona) },
@@ -1015,7 +1099,7 @@ function bukaDetailTanggalLaporan(tanggal) {
 
     if (body) {
         body.innerHTML = RelawanTable.renderRows(daftar, {
-            colspan: 6,
+            colspan: 7,
             emptyMessage: 'Tidak ada catatan pada tanggal ini.',
             columns: [
                 { className: 'px-4 py-3 text-center text-slate-500 text-xs', render: (row, indeks) => indeks + 1 },
@@ -1024,6 +1108,7 @@ function bukaDetailTanggalLaporan(tanggal) {
                     render: row => `<span class="text-xs font-bold px-2 py-1 rounded ${row.sesi === 'Pagi' ? 'bg-orange-100 text-orange-700 dark:bg-orange-500/10 dark:text-orange-400' : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-400'}">${escapeHTML(row.sesi)}</span>`
                 },
                 { className: 'px-4 py-3 font-bold text-primary', render: row => escapeHTML(row.nama) },
+                { className: 'px-4 py-3 text-center', render: row => badgeKeaktifanLaporan(row._keaktifan) },
                 { className: 'px-4 py-3 text-slate-600 dark:text-slate-400 text-xs font-semibold uppercase', render: row => escapeHTML(row.organisasi) },
                 { className: 'px-4 py-3 text-slate-600 dark:text-slate-400 text-xs', render: row => escapeHTML(row.bidang) },
                 { className: 'px-4 py-3 text-slate-600 dark:text-slate-400 text-xs', render: row => escapeHTML(row.lokasi) }
@@ -1263,7 +1348,8 @@ function namaFileLaporan(ekstensi) {
     const awal = lapMeta?.start || 'awal';
     const akhir = lapMeta?.end || 'akhir';
     const lokasi = String(lapMeta?.lokasi || 'Semua').replace(/[^A-Za-z0-9_\-]+/g, '_');
-    return `Laporan_Kehadiran_${lokasi}_${awal}_sd_${akhir}.${ekstensi}`;
+    const keaktifan = normalisasiKeaktifanLaporan(lapMeta?.keaktifan);
+    return `Laporan_Kehadiran_${keaktifan}_${lokasi}_${awal}_sd_${akhir}.${ekstensi}`;
 }
 
 function tambahSheetLaporan(workbook, nama, aoa, lebarKolom, jumlahKolomJudul) {
@@ -1285,6 +1371,7 @@ function susunWorkbookLaporan(hasil, meta, sertakanDetail) {
         [],
         ['Periode', periode],
         ['Lokasi Proyek', meta.lokasi],
+        ['Keaktifan', labelKeaktifanLaporan(meta.keaktifan)],
         ['Total Sesi', hasil.totalSesi],
         ['Sesi Pagi', hasil.totalPagi],
         ['Sesi Malam', hasil.totalMalam],
@@ -1299,10 +1386,11 @@ function susunWorkbookLaporan(hasil, meta, sertakanDetail) {
     ], [30, 76], 2);
 
     const aoaPersonel = [
-        ['No', 'Nama Personel', 'NIP / ID', 'Organisasi', 'Zona', 'Pagi', 'Malam', 'Total Sesi', 'Hari Hadir', 'Rasio Hari Aktif (%)', 'Terakhir Hadir'],
+        ['No', 'Nama Personel', 'Keaktifan', 'NIP / ID', 'Organisasi', 'Zona', 'Pagi', 'Malam', 'Total Sesi', 'Hari Hadir', 'Rasio Hari Aktif (%)', 'Terakhir Hadir'],
         ...hasil.rows.map((row, indeks) => [
             indeks + 1,
             row.nama,
+            labelKeaktifanLaporan(row.keaktifan),
             row.nip || '-',
             row.organisasi,
             row.zona,
@@ -1314,7 +1402,7 @@ function susunWorkbookLaporan(hasil, meta, sertakanDetail) {
             row.terakhir ? formatTanggalLaporan(row.terakhir) : '-'
         ])
     ];
-    tambahSheetLaporan(workbook, 'Per Personel', aoaPersonel, [5, 32, 18, 28, 30, 9, 9, 12, 12, 18, 18], 0);
+    tambahSheetLaporan(workbook, 'Per Personel', aoaPersonel, [5, 32, 18, 18, 28, 30, 9, 9, 12, 12, 18, 18], 0);
 
     const aoaHarian = [
         ['No', 'Tanggal', 'Hari', 'Pagi', 'Malam', 'Total Sesi', 'Personel Unik', 'Lokasi'],
@@ -1345,19 +1433,20 @@ function susunWorkbookLaporan(hasil, meta, sertakanDetail) {
 
     if (sertakanDetail) {
         const aoaDetail = [
-            ['No', 'Tanggal', 'Sesi', 'NIP / ID', 'Nama', 'Organisasi', 'Bidang', 'Lokasi'],
+            ['No', 'Tanggal', 'Sesi', 'NIP / ID', 'Nama', 'Keaktifan', 'Organisasi', 'Bidang', 'Lokasi'],
             ...hasil.logs.map((row, indeks) => [
                 indeks + 1,
                 formatTanggalLaporan(row.tanggal),
                 row.sesi,
                 row.nip || '-',
                 row.nama || '-',
+                labelKeaktifanLaporan(row._keaktifan),
                 row.organisasi || '-',
                 row.bidang || '-',
                 row.lokasi || '-'
             ])
         ];
-        tambahSheetLaporan(workbook, 'Detail Log', aoaDetail, [5, 18, 10, 18, 30, 28, 26, 40], 0);
+        tambahSheetLaporan(workbook, 'Detail Log', aoaDetail, [5, 18, 10, 18, 30, 18, 28, 26, 40], 0);
     }
 
     return workbook;
@@ -1392,10 +1481,11 @@ function exportLaporanCSV() {
         return;
     }
 
-    const headers = ['No', 'Nama', 'NIP', 'Organisasi', 'Zona', 'Pagi', 'Malam', 'Total Sesi', 'Hari Hadir', 'Rasio Hari Aktif (%)', 'Terakhir Hadir'];
+    const headers = ['No', 'Nama', 'Keaktifan', 'NIP', 'Organisasi', 'Zona', 'Pagi', 'Malam', 'Total Sesi', 'Hari Hadir', 'Rasio Hari Aktif (%)', 'Terakhir Hadir'];
     const rows = lapFilteredPersonel.map((row, indeks) => [
         indeks + 1,
         row.nama,
+        labelKeaktifanLaporan(row.keaktifan),
         row.nip || '-',
         row.organisasi,
         row.zona,
@@ -1429,6 +1519,7 @@ function cetakLaporan() {
         <tr>
             <td class="center">${indeks + 1}</td>
             <td>${escapeHTML(row.nama)}</td>
+            <td class="center">${escapeHTML(labelKeaktifanLaporan(row.keaktifan))}</td>
             <td>${escapeHTML(row.nip || '-')}</td>
             <td>${escapeHTML(row.organisasi)}</td>
             <td>${escapeHTML(row.zona)}</td>
@@ -1507,6 +1598,7 @@ function cetakLaporan() {
     <div class="meta">
         <div><b>Periode:</b> ${escapeHTML(periode)}</div>
         <div><b>Lokasi:</b> ${escapeHTML(lapMeta.lokasi === 'Semua' ? 'Semua Lokasi' : lapMeta.lokasi)}</div>
+        <div><b>Keaktifan:</b> ${escapeHTML(labelKeaktifanLaporan(lapMeta.keaktifan))}</div>
         <div><b>Dicetak:</b> ${escapeHTML(new Date().toLocaleString('id-ID'))}</div>
     </div>
     <div class="cards">
@@ -1517,7 +1609,7 @@ function cetakLaporan() {
     </div>
 
     <h2>Rekap Per Personel</h2>
-    ${barisTabelCetakLaporan(['No', 'Nama', 'NIP / ID', 'Organisasi', 'Zona', 'Pagi', 'Malam', 'Total', 'Hari Hadir', 'Rasio', 'Terakhir'], personelRows)}
+    ${barisTabelCetakLaporan(['No', 'Nama', 'Keaktifan', 'NIP / ID', 'Organisasi', 'Zona', 'Pagi', 'Malam', 'Total', 'Hari Hadir', 'Rasio', 'Terakhir'], personelRows)}
 
     <h2>Rekap Per Hari</h2>
     ${barisTabelCetakLaporan(['No', 'Tanggal', 'Hari', 'Pagi', 'Malam', 'Total', 'Personel Unik', 'Lokasi'], harianRows)}
