@@ -395,7 +395,7 @@ function susunWorkbookRekap(hasil, meta) {
         ['Hari Operasional', hasil.hariOperasional],
         ['Total Sesi Kehadiran', hasil.totalKehadiran],
         ['Total Personel', hasil.rows.length],
-        ['Tanggal Cetak', new Date().toLocaleString('id-ID')],
+        ['Tanggal Cetak', typeof formatTanggalWaktuDMY === 'function' ? formatTanggalWaktuDMY(new Date()) : new Date().toLocaleString('id-ID')],
         [],
         ['No', 'Nama Personel', 'Asal Organisasi', 'Bidang Utama', 'Kabupaten/Kota', 'Zona', 'Jenis', 'Total Sesi', 'Hari Hadir', '% Hari Hadir']
     ];

@@ -8,7 +8,7 @@ const read = (path) => readFileSync(join(root, path), 'utf8');
 
 test('fase52 avatar daftar pantauan dan tambah anggota memakai w-16 h-16', () => {
     const js = read('js/pj.js');
-    assert.match(js, /pjAvatarHtml\(row\.foto_url, row\.nama, 'w-16 h-16', row\.foto_path\)/);
+    assert.match(js, /pjAvatarHtml\(row\.foto_url, row\.nama, '(?:w-14 h-14 sm:)?w-16 (?:sm:)?h-16', row\.foto_path\)/);
     assert.match(js, /pjAvatarHtml\(r\.foto_url, r\.nama, 'w-16 h-16', r\.foto_path\)/);
     assert.doesNotMatch(js, /pjAvatarHtml\([^\n]*'w-(10|12) h-(10|12)'/);
     assert.match(js, /items-center justify-center text-2xl/);

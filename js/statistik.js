@@ -159,6 +159,15 @@ function renderSummaryCards() {
     document.getElementById('stat-rata-rata').innerText = rataRata;
 }
 
+function statistikFormatTanggal(nilai, fallback = '-') {
+    if (typeof formatTanggalDMY === 'function') return formatTanggalDMY(nilai, fallback);
+    if (nilai === null || nilai === undefined || nilai === '' || nilai === '-') return fallback;
+    const raw = String(nilai).trim();
+    const cocok = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/);
+    if (cocok) return `${cocok[3]}/${cocok[2]}/${cocok[1]}`;
+    return raw || fallback;
+}
+
 // ==========================================
 // 4. PER-VOLUNTEER STATISTICS
 // ==========================================
@@ -269,7 +278,7 @@ function renderVolunteerTable() {
             { className: 'px-4 py-3 text-slate-600 dark:text-slate-400 text-xs font-semibold', render: row => escapeHTML(row.zona) },
             { className: 'px-4 py-3 text-center', render: row => `<span class="bg-indigo-100 dark:bg-indigo-500/10 text-primary font-black px-3 py-1 rounded-lg text-xs border border-indigo-200 dark:border-indigo-500/20">${row.totalHadir}</span>` },
             { className: 'px-4 py-3 text-center', render: row => `<span class="bg-emerald-100 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-black px-3 py-1 rounded-lg text-xs border border-emerald-200 dark:border-emerald-500/20">${row.hariAktif}</span>` },
-            { className: 'px-4 py-3 text-slate-500 dark:text-slate-400 text-xs font-semibold', render: row => escapeHTML(row.sesiTerakhir) }
+            { className: 'px-4 py-3 text-slate-500 dark:text-slate-400 text-xs font-semibold', render: row => escapeHTML(row.sesiTerakhir && row.sesiTerakhir !== '-' ? statistikFormatTanggal(row.sesiTerakhir) : '-') }
         ]
     });
 

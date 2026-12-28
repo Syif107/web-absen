@@ -222,9 +222,9 @@ test('fase59 UI: muatProyeksiTenaga mode bulan', async () => {
     assert.strictEqual(elems.proyeksiZona3.textContent, '0');
     assert.strictEqual(elems.proyeksiZona4.textContent, '1');
     assert.strictEqual(elems.proyeksiZonaOtonom.textContent, '4');
-    assert.strictEqual(elems.proyeksiTanggalRef.textContent, 'Aktif per 2026-12-20');
+    assert.strictEqual(elems.proyeksiTanggalRef.textContent, 'Aktif per 20/12/2026');
     assert.ok(elems.proyeksiKonteks.textContent.includes('Semua Lokasi'));
-    assert.ok(elems.proyeksiKonteks.textContent.includes('2026-12-01 s.d. 2026-12-02'));
+    assert.ok(elems.proyeksiKonteks.textContent.includes('01/12/2026 s.d. 02/12/2026'));
     assert.strictEqual(ctx.Chart.dibuat.type, 'bar');
     jsonSama(ctx.Chart.dibuat.data.labels, ['01', '02']);
     jsonSama(ctx.Chart.dibuat.data.datasets[0].data, [5, 7]);

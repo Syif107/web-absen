@@ -53,7 +53,7 @@ test('label sisa masa kerja, avatar zona, dan popup foto bekerja', () => {
     assert.equal(api.labelSisaMasaKerja({ status_masa_kerja: 'belum' }), 'Masa kerja belum diisi');
     assert.equal(api.labelSisaMasaKerja({ status_masa_kerja: 'aktif', sisa_hari: 12 }), 'Sisa 12 hari lagi');
     assert.equal(api.labelSisaMasaKerja({ status_masa_kerja: 'aktif', sisa_hari: 0 }), 'Berakhir hari ini');
-    assert.equal(api.labelSisaMasaKerja({ status_masa_kerja: 'akan_datang', tgl_mulai: '2026-12-20' }), 'Belum mulai (jadwal 2026-12-20)');
+    assert.equal(api.labelSisaMasaKerja({ status_masa_kerja: 'akan_datang', tgl_mulai: '2026-12-20' }), 'Belum mulai (jadwal 20/12/2026)');
     assert.equal(api.labelSisaMasaKerja({ status_masa_kerja: 'berakhir', sisa_hari: -3 }), 'Masa kerja sudah berakhir');
 
     const html = api.zonaAvatarHtml('https://drive.google.com/open?id=1AbCdEfGhIjKlMnOpQrStUv', 'Budi', 'w-16 h-16');

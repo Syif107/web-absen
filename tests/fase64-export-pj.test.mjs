@@ -173,7 +173,7 @@ function buatLingkungan({ rpc = async () => [], format = 'pdf', TinggiCanvas = 5
 }
 
 test('fase64 UI modal export PJ lengkap denganPDF sebagai default', () => {
-    assert.match(pjHtml, /js\/pj\.js\?v=21/);
+    assert.match(pjHtml, /js\/pj\.js\?v=22/);
     assert.match(pjHtml, /id="btnExportPj"/);
     assert.match(pjHtml, /id="modalExportPj"/);
     assert.match(pjHtml, /id="pjExportPeriode"[\s\S]*?<option value="hari" selected>Hari ini<\/option>/);

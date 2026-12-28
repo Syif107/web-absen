@@ -48,8 +48,7 @@ function rttFormatTanggal(iso) {
     const teks = String(iso || '').slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(teks)) return '-';
     const [tahun, bulan, hari] = teks.split('-');
-    const namaBulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-    return `${Number(hari)} ${namaBulan[Number(bulan) - 1]} ${tahun}`;
+    return `${hari}/${bulan}/${tahun}`;
 }
 
 function rttFormatJam(nilai) {
@@ -246,7 +245,7 @@ function unduhCsvRiwayatTetap() {
     const header = ['Tanggal', 'NIP', 'Nama', 'Zona', 'Lokasi Tugas', 'Sesi', 'Status', 'Jam Masuk', 'Jam Keluar'];
 
     const baris = rttState.rows.map((row) => [
-        String(row.tanggal || '').slice(0, 10),
+        row.tanggal ? rttFormatTanggal(row.tanggal) : '',
         row.nip || '',
         row.nama || '',
         rttLabelZona(row.zona),

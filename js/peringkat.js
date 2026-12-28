@@ -208,8 +208,13 @@ function resetKontrolPeringkat() {
 
 function formatTanggal(value) {
     if (!value) return '-';
-    const date = new Date(`${String(value).slice(0, 10)}T00:00:00`);
-    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    if (typeof formatTanggalDMY === 'function') return formatTanggalDMY(value, '-');
+    const raw = String(value).trim();
+    const cocok = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/);
+    if (cocok) return `${cocok[3]}/${cocok[2]}/${cocok[1]}`;
+    const date = new Date(raw);
+    if (Number.isNaN(date.getTime())) return raw;
+    return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`;
 }
 
 function bukaDetailPeringkatDariTombol(button) {

@@ -85,7 +85,67 @@
         return `${y}-${m}-${d}`;
     }
 
+    /**
+     * Format tanggal ke DD/MM/YYYY (standar Indonesia) tanpa menggeser zona waktu
+     * untuk input ISO YYYY-MM-DD.
+     */
+    function formatTanggalDMY(nilai, fallback = '-') {
+        if (nilai === null || nilai === undefined || nilai === '') return fallback;
+        if (nilai instanceof Date) {
+            if (Number.isNaN(nilai.getTime())) return fallback;
+            const d = String(nilai.getDate()).padStart(2, '0');
+            const m = String(nilai.getMonth() + 1).padStart(2, '0');
+            const y = nilai.getFullYear();
+            return `${d}/${m}/${y}`;
+        }
+        const raw = String(nilai).trim();
+        if (!raw) return fallback;
+        const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/);
+        if (isoMatch) return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+        const dmyMatch = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s.*)?$/);
+        if (dmyMatch) return `${dmyMatch[1]}/${dmyMatch[2]}/${dmyMatch[3]}`;
+        const parsed = new Date(raw);
+        if (Number.isNaN(parsed.getTime())) return raw;
+        const d = String(parsed.getDate()).padStart(2, '0');
+        const m = String(parsed.getMonth() + 1).padStart(2, '0');
+        const y = parsed.getFullYear();
+        return `${d}/${m}/${y}`;
+    }
+
+    /**
+     * Format timestamp ke DD/MM/YYYY HH:mm (24 jam, default Asia/Jakarta).
+     */
+    function formatTanggalWaktuDMY(nilai, options = {}) {
+        const fallback = options.fallback !== undefined ? options.fallback : '-';
+        if (nilai === null || nilai === undefined || nilai === '') return fallback;
+        const date = nilai instanceof Date ? nilai : new Date(nilai);
+        if (Number.isNaN(date.getTime())) return String(nilai);
+        try {
+            const parts = new Intl.DateTimeFormat('en-GB', {
+                timeZone: options.timeZone || 'Asia/Jakarta',
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false
+            }).formatToParts(date);
+            const get = (t) => (parts.find(p => p.type === t) || {}).value || '';
+            const jam = get('hour') === '24' ? '00' : get('hour');
+            return `${get('day')}/${get('month')}/${get('year')} ${jam}:${get('minute')}`;
+        } catch (e) {
+            const d = String(date.getDate()).padStart(2, '0');
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const y = date.getFullYear();
+            const hh = String(date.getHours()).padStart(2, '0');
+            const mm = String(date.getMinutes()).padStart(2, '0');
+            return `${d}/${m}/${y} ${hh}:${mm}`;
+        }
+    }
+
     global.tanggalLokalHariIni = tanggalLokalHariIni;
+    global.formatTanggalDMY = formatTanggalDMY;
+    global.formatTanggalWaktuDMY = formatTanggalWaktuDMY;
 
     function personelReguler(row) {
         return String(row?.kategori_personel || 'reguler').toLowerCase() !== 'khusus';
@@ -151,6 +211,8 @@
         labelZona,
         personelReguler,
         urutkanUkuranSeragam,
+        formatTanggalDMY,
+        formatTanggalWaktuDMY,
         SUMBER_PERSONEL: 'v_personel_terpadu_v3',
         SUMBER_SERAGAM: 'v_status_seragam_set_v2'
     });

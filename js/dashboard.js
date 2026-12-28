@@ -22,6 +22,15 @@ let currentTodayStr = "";
 let selectedYear = "";
 let selectedMonth = "";
 
+function dashboardFormatTanggal(nilai, fallback = '-') {
+    if (typeof formatTanggalDMY === 'function') return formatTanggalDMY(nilai, fallback);
+    if (nilai === null || nilai === undefined || nilai === '') return fallback;
+    const raw = String(nilai).trim();
+    const cocok = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/);
+    if (cocok) return `${cocok[3]}/${cocok[2]}/${cocok[1]}`;
+    return raw || fallback;
+}
+
 Chart.defaults.font.family = "'Inter', sans-serif";
 Chart.defaults.color = '#94a3b8'; 
 Chart.defaults.scale.grid.color = '#f1f5f9'; 
@@ -335,7 +344,7 @@ function terapkanFilterDashboard() {
     const filterPrefix = `${selectedYear}-${selectedMonth}`; 
 
     const namaBulan = document.getElementById('filterBulan').options[document.getElementById('filterBulan').selectedIndex].text;
-    document.getElementById('headerDateText').innerText = `DATA UPDATE TERAKHIR: ${currentTodayStr} | TAMPILAN: ${namaBulan.toUpperCase()} ${selectedYear}`;
+    document.getElementById('headerDateText').innerText = `DATA UPDATE TERAKHIR: ${dashboardFormatTanggal(currentTodayStr)} | TAMPILAN: ${namaBulan.toUpperCase()} ${selectedYear}`;
 
     logsThisMonth = filterLogKeaktifan(globalLogData.filter(r => r.tanggal && r.tanggal.startsWith(filterPrefix)));
     const logsToday = filterLogKeaktifan(globalTodayLogs);
@@ -503,13 +512,21 @@ function renderTrendChart(logsThisMonth) {
             }]
         },
         options: {
-            responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+            responsive: true, maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        title: (items) => (items && items.length ? dashboardFormatTanggal(chartLabels[items[0].dataIndex]) : '')
+                    }
+                }
+            },
             scales: { x: { grid: { display: false } }, y: { beginAtZero: true, border: { display: false } } },
             onClick: (event, elements, chart) => {
                 if (elements.length > 0) {
                     const index = elements[0].index;
                     const tanggalPenuh = chart.config.data.fullDates[index];
-                    bukaModalRincian('tanggal', `Kehadiran Tanggal: ${tanggalPenuh}`, 'Rincian relawan yang hadir pada hari tersebut.', tanggalPenuh);
+                    bukaModalRincian('tanggal', `Kehadiran Tanggal: ${dashboardFormatTanggal(tanggalPenuh)}`, 'Rincian relawan yang hadir pada hari tersebut.', tanggalPenuh);
                 }
             }
         }
@@ -652,7 +669,7 @@ function bukaModalRincian(tipe, judul, sub, parameter = null) {
             { className: 'px-4 py-2 text-center text-slate-500', render: (row, index) => index + 1 },
             {
                 className: 'px-4 py-2 text-sm',
-                render: row => `<span class="font-bold text-slate-700">${escapeHTML(row.tanggal)}</span> <span class="text-xs bg-slate-100 border border-slate-200 px-1 rounded ml-1">${escapeHTML(row.sesi === 'Siang' ? 'Pagi' : row.sesi)}</span>`
+                render: row => `<span class="font-bold text-slate-700">${escapeHTML(dashboardFormatTanggal(row.tanggal))}</span> <span class="text-xs bg-slate-100 border border-slate-200 px-1 rounded ml-1">${escapeHTML(row.sesi === 'Siang' ? 'Pagi' : row.sesi)}</span>`
             },
             { className: 'px-4 py-2 font-bold text-primary', render: row => `${escapeHTML(row.nama)}${badgeStatusKeaktifan(row)}` },
             { className: 'px-4 py-2 text-slate-600', render: row => escapeHTML(row.organisasi) },
@@ -736,15 +753,10 @@ async function generateRekapHarian() {
 
 function formatHariTanggalID(dateStr) {
     const hari = ['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    const bulan = {
-        '01': 'Januari', '02': 'Februari', '03': 'Maret', '04': 'April',
-        '05': 'Mei', '06': 'Juni', '07': 'Juli', '08': 'Agustus',
-        '09': 'September', '10': 'Oktober', '11': 'November', '12': 'Desember'
-    };
     const [y, m, d] = String(dateStr).split('-');
-    if (!y || !m || !d) return dateStr;
+    if (!y || !m || !d) return dashboardFormatTanggal(dateStr);
     const tglObj = new Date(y, m - 1, d);
-    return `${hari[tglObj.getDay()]}, ${parseInt(d, 10)} ${bulan[m] || m} ${y}`;
+    return `${hari[tglObj.getDay()]}, ${dashboardFormatTanggal(dateStr)}`;
 }
 
 function urutSesi(sesi) {
@@ -1052,9 +1064,9 @@ function renderProyeksiTenaga(data) {
         const id = idKartuZona[baris && baris.zona];
         if (id) isi(id, Number(baris.jumlah) || 0);
     });
-    isi('proyeksiTanggalRef', d.tanggal_referensi ? `Aktif per ${d.tanggal_referensi}` : '-');
+    isi('proyeksiTanggalRef', d.tanggal_referensi ? `Aktif per ${dashboardFormatTanggal(d.tanggal_referensi)}` : '-');
     const konteks = [d.lokasi ? `Lokasi: ${d.lokasi}` : 'Semua Lokasi'];
-    if (d.dari && d.sampai) konteks.push(`${d.dari} s.d. ${d.sampai}`);
+    if (d.dari && d.sampai) konteks.push(`${dashboardFormatTanggal(d.dari)} s.d. ${dashboardFormatTanggal(d.sampai)}`);
     isi('proyeksiKonteks', konteks.join(' • '));
 
     if (typeof Chart === 'undefined') return;
@@ -1065,7 +1077,7 @@ function renderProyeksiTenaga(data) {
     const tanggal = titik.map((t) => String((t && t.tanggal) || ''));
     const nilai = titik.map((t) => Number(t && t.jumlah) || 0);
     const satuBulan = tanggal.length > 0 && tanggal.every((t) => t.slice(0, 7) === tanggal[0].slice(0, 7));
-    const labels = tanggal.map((t) => (satuBulan ? t.slice(8, 10) : t.slice(5)));
+    const labels = tanggal.map((t) => (satuBulan ? t.slice(8, 10) : `${t.slice(8, 10)}/${t.slice(5, 7)}`));
 
     chartProyeksiTenagaInst = new Chart(canvas.getContext('2d'), {
         type: 'bar',
@@ -1086,7 +1098,7 @@ function renderProyeksiTenaga(data) {
                 title: { display: true, text: 'Proyeksi Tenaga Relawan Tetap per Tanggal' },
                 tooltip: {
                     callbacks: {
-                        title: (items) => (items && items.length ? tanggal[items[0].dataIndex] : '')
+                        title: (items) => (items && items.length ? dashboardFormatTanggal(tanggal[items[0].dataIndex]) : '')
                     }
                 }
             },
@@ -1114,7 +1126,7 @@ async function bukaProyeksiTanggal(tanggal) {
     const modal = document.getElementById('modalProyeksiTanggal');
     const lokasi = stateProyeksiTenaga.lokasi || '';
 
-    if (judul) judul.textContent = `Relawan Aktif pada ${tanggal}`;
+    if (judul) judul.textContent = `Relawan Aktif pada ${dashboardFormatTanggal(tanggal)}`;
     if (sub) sub.textContent = lokasi ? `Lokasi: ${lokasi}` : 'Semua lokasi proyek';
     if (thead) thead.innerHTML = '<tr><th class="px-4 py-3 w-12 text-center">No</th><th class="px-4 py-3">NIP</th><th class="px-4 py-3">Nama</th><th class="px-4 py-3">Zona</th><th class="px-4 py-3">Masa Kerja</th><th class="px-4 py-3">Lokasi Proyek</th></tr>';
     if (tbody) tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Memuat data...</td></tr>';
@@ -1139,7 +1151,7 @@ async function bukaProyeksiTanggal(tanggal) {
                 <td class="px-4 py-2 font-mono text-xs text-slate-500">${escapeHTML(r.nip || '')}</td>
                 <td class="px-4 py-2 font-bold text-slate-700 dark:text-slate-100">${escapeHTML(r.nama || '')}</td>
                 <td class="px-4 py-2 text-slate-600 dark:text-slate-300">${escapeHTML(labelZonaProyeksi(r.zona))}</td>
-                <td class="px-4 py-2 text-xs text-slate-600 dark:text-slate-300">${escapeHTML(r.masa_mulai || '-')} s.d. ${escapeHTML(r.masa_selesai || '-')}</td>
+                <td class="px-4 py-2 text-xs text-slate-600 dark:text-slate-300">${escapeHTML(r.masa_mulai ? dashboardFormatTanggal(r.masa_mulai) : '-')} s.d. ${escapeHTML(r.masa_selesai ? dashboardFormatTanggal(r.masa_selesai) : '-')}</td>
                 <td class="px-4 py-2 text-slate-600 dark:text-slate-300">${escapeHTML(r.lokasi_proyek || '-')}</td>
             </tr>`).join('');
     }

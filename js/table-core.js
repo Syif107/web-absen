@@ -318,10 +318,11 @@
 
         values.forEach(value => {
             const checked = selected.length === 0 || selected.includes(value) ? 'checked' : '';
+            const label = typeof options.formatLabel === 'function' ? options.formatLabel(value) : value;
             html += `
                 <label class="table-filter-item flex items-center gap-2 p-1 hover:bg-white dark:hover:bg-slate-600 rounded cursor-pointer text-xs">
                     <input type="checkbox" value="${escapeAttribute(value)}" class="table-filter-chk w-3.5 h-3.5 accent-primary rounded shrink-0" ${checked}>
-                    <span class="truncate text-slate-700 dark:text-slate-200 font-medium">${escapeHTML(value)}</span>
+                    <span class="truncate text-slate-700 dark:text-slate-200 font-medium">${escapeHTML(label)}</span>
                 </label>
             `;
         });

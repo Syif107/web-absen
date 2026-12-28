@@ -34,6 +34,23 @@ function zEsc(teks) {
     }[c]));
 }
 
+function zonaFormatTanggal(nilai, fallback = '-') {
+    if (nilai === null || nilai === undefined || nilai === '') return fallback;
+    if (nilai instanceof Date) {
+        if (Number.isNaN(nilai.getTime())) return fallback;
+        return `${String(nilai.getDate()).padStart(2, '0')}/${String(nilai.getMonth() + 1).padStart(2, '0')}/${nilai.getFullYear()}`;
+    }
+    const raw = String(nilai).trim();
+    if (!raw) return fallback;
+    const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/);
+    if (isoMatch) return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+    const dmyMatch = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s.*)?$/);
+    if (dmyMatch) return `${dmyMatch[1]}/${dmyMatch[2]}/${dmyMatch[3]}`;
+    const parsed = new Date(raw);
+    if (Number.isNaN(parsed.getTime())) return raw;
+    return `${String(parsed.getDate()).padStart(2, '0')}/${String(parsed.getMonth() + 1).padStart(2, '0')}/${parsed.getFullYear()}`;
+}
+
 function zonaUrlFoto(url) {
     const raw = String(url || '').trim();
     if (!raw) return '';
@@ -167,7 +184,7 @@ async function bukaAplikasi() {
     $z('zonaLock').classList.add('hidden');
     $z('zonaApp').classList.remove('hidden');
     $z('zonaLabel').textContent = stateZona.label;
-    $z('zonaTanggal').textContent = `Hari ini: ${stateZona.tanggal} WIB`;
+    $z('zonaTanggal').textContent = `Hari ini: ${zonaFormatTanggal(stateZona.tanggal)} WIB`;
     await muatDaftar('');
 }
 
@@ -200,7 +217,7 @@ function badgeMasaKerja(status) {
 
 function labelSisaMasaKerja(r) {
     if (!r || r.status_masa_kerja === 'belum') return 'Masa kerja belum diisi';
-    if (r.status_masa_kerja === 'akan_datang') return `Belum mulai (jadwal ${r.tgl_mulai})`;
+    if (r.status_masa_kerja === 'akan_datang') return `Belum mulai (jadwal ${zonaFormatTanggal(r.tgl_mulai)})`;
     if (r.status_masa_kerja === 'berakhir') return 'Masa kerja sudah berakhir';
     if (r.sisa_hari == null) return 'Masa kerja belum diisi';
     if (Number(r.sisa_hari) <= 0) return 'Berakhir hari ini';
@@ -311,7 +328,7 @@ async function simpanMasaKerja(nip) {
         }
         perbaruiKartu(nip, hasil);
         perbaruiPenghitung();
-        zToast(`${hasil.nama}: ${hasil.tgl_mulai} s.d. ${hasil.tgl_selesai}`, 'sukses');
+        zToast(`${hasil.nama}: ${zonaFormatTanggal(hasil.tgl_mulai)} s.d. ${zonaFormatTanggal(hasil.tgl_selesai)}`, 'sukses');
     } catch (e) {
         zToast(e.message, 'error');
     }
@@ -417,7 +434,7 @@ function zonaPerbaruiInfoMasaKerja() {
     }
     const hariIni = stateZona.tanggal || new Date().toISOString().slice(0, 10);
     if (hariIni < mulai) {
-        info.textContent = `Belum mulai (${mulai})`;
+        info.textContent = `Belum mulai (${zonaFormatTanggal(mulai)})`;
         return;
     }
     if (hariIni > selesai) {

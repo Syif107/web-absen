@@ -123,13 +123,20 @@ function daftarTanggalRentangLaporan(tglAwal, tglAkhir) {
 function formatTanggalLaporan(nilai) {
     const tanggal = parseTanggalLaporan(nilai);
     if (!tanggal) return '-';
-    return `${tanggal.hari} ${LAP_BULAN[tanggal.bulan - 1].slice(0, 3)} ${tanggal.tahun}`;
+    return `${duaAngkaLaporan(tanggal.hari)}/${duaAngkaLaporan(tanggal.bulan)}/${tanggal.tahun}`;
 }
 
 function formatTanggalPanjangLaporan(nilai) {
     const tanggal = parseTanggalLaporan(nilai);
     if (!tanggal) return '-';
-    return `${LAP_HARI[new Date(tanggal.ms).getUTCDay()]}, ${tanggal.hari} ${LAP_BULAN[tanggal.bulan - 1]} ${tanggal.tahun}`;
+    return `${LAP_HARI[new Date(tanggal.ms).getUTCDay()]}, ${formatTanggalLaporan(nilai)}`;
+}
+
+function formatTanggalWaktuLaporan(nilai = new Date()) {
+    if (typeof formatTanggalWaktuDMY === 'function') return formatTanggalWaktuDMY(nilai);
+    const d = nilai instanceof Date ? nilai : new Date(nilai);
+    if (Number.isNaN(d.getTime())) return '-';
+    return `${duaAngkaLaporan(d.getDate())}/${duaAngkaLaporan(d.getMonth() + 1)}/${d.getFullYear()} ${duaAngkaLaporan(d.getHours())}:${duaAngkaLaporan(d.getMinutes())}`;
 }
 
 function formatHariLaporan(nilai) {
@@ -1378,7 +1385,7 @@ function susunWorkbookLaporan(hasil, meta, sertakanDetail) {
         ['Personel Hadir', hasil.personelHadir],
         ['Hari Aktif', hasil.hariAktif],
         ['Rata-Rata Sesi per Hari Aktif', hasil.rataRata],
-        ['Tanggal Cetak', new Date().toLocaleString('id-ID')],
+        ['Tanggal Cetak', formatTanggalWaktuLaporan(new Date())],
         [],
         ['Catatan', 'Laporan ini merekap aktivitas kehadiran relawan. Tidak ada status alfa, izin, atau sakit. Personel tanpa catatan tidak ditampilkan.'],
         ['Duplikat Slot Diabaikan', hasil.duplikat],
@@ -1599,7 +1606,7 @@ function cetakLaporan() {
         <div><b>Periode:</b> ${escapeHTML(periode)}</div>
         <div><b>Lokasi:</b> ${escapeHTML(lapMeta.lokasi === 'Semua' ? 'Semua Lokasi' : lapMeta.lokasi)}</div>
         <div><b>Keaktifan:</b> ${escapeHTML(labelKeaktifanLaporan(lapMeta.keaktifan))}</div>
-        <div><b>Dicetak:</b> ${escapeHTML(new Date().toLocaleString('id-ID'))}</div>
+        <div><b>Dicetak:</b> ${escapeHTML(formatTanggalWaktuLaporan(new Date()))}</div>
     </div>
     <div class="cards">
         <div class="card"><span>Total Sesi</span><strong>${lapHasil.totalSesi}</strong></div>

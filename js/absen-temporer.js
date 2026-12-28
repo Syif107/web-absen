@@ -130,10 +130,11 @@ function segarkanTabelAbsenTemporer() {
                           status === 'sakit' ? 'bg-rose-100 text-rose-700' :
                           status === 'alpha' ? 'bg-violet-100 text-violet-700' : 'bg-slate-500';
 
+        const tglTampil = typeof formatTanggalDMY === 'function' ? formatTanggalDMY(row.tanggal) : row.tanggal;
         return `<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors">
             <td class="px-6 py-3 text-slate-600 dark:text-slate-300 font-medium">${row.nip}</td>
             <td class="px-6 py-3 text-slate-800 dark:text-slate-100 font-medium">${escapeHtml(row.nama)}</td>
-            <td class="px-6 py-3 text-center text-slate-600 dark:text-slate-300">${row.tanggal}</td>
+            <td class="px-6 py-3 text-center text-slate-600 dark:text-slate-300">${escapeHtml(tglTampil)}</td>
             <td class="px-6 py-3 text-center">
                 <span class="inline-flex px-2 py-1 rounded-md text-xs font-bold border border-slate-200 ${statusClass}">${status.toUpperCase()}</span>
             </td>

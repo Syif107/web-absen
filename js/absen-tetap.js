@@ -147,11 +147,13 @@ function segarkanTabelAbsenTetap() {
     if (!tbody) return;
 
     if (stateTetap.penugasan.length === 0) {
+        const tglTampil = typeof formatTanggalDMY === 'function' ? formatTanggalDMY(stateTetap.tanggal) : stateTetap.tanggal;
         tbody.innerHTML = `<tr><td colspan="8" class="px-6 py-8 text-center text-slate-400">
-            Tidak ada relawan tetap yang ditugaskan pada ${escapeHtml(stateTetap.tanggal)}${stateTetap.lokasi ? ' di ' + escapeHtml(stateTetap.lokasi) : ''}.</td></tr>`;
+            Tidak ada relawan tetap yang ditugaskan pada ${escapeHtml(tglTampil)}${stateTetap.lokasi ? ' di ' + escapeHtml(stateTetap.lokasi) : ''}.</td></tr>`;
         return;
     }
 
+    const tglBaris = typeof formatTanggalDMY === 'function' ? formatTanggalDMY(stateTetap.tanggal) : stateTetap.tanggal;
     tbody.innerHTML = stateTetap.penugasan.map(row => {
         const kunci = kunciAbsen(row.nip, SESI_TETAP);
         const nilai = nilaiAbsenBerjalan(row);
@@ -162,7 +164,7 @@ function segarkanTabelAbsenTetap() {
                 <td class="px-6 py-3 text-slate-600 dark:text-slate-300 font-medium">${escapeHtml(row.nip)}</td>
                 <td class="px-6 py-3 text-slate-800 dark:text-slate-100 font-medium">${escapeHtml(row.nama)}</td>
                 <td class="px-6 py-3 text-slate-600 dark:text-slate-300">${escapeHtml(row.lokasi_tugas)}</td>
-                <td class="px-6 py-3 text-center text-slate-600 dark:text-slate-300">${escapeHtml(stateTetap.tanggal)}</td>
+                <td class="px-6 py-3 text-center text-slate-600 dark:text-slate-300">${escapeHtml(tglBaris)}</td>
                 <td class="px-6 py-3 text-center">
                     <select onchange="ubahBarisAbsen('${escapeHtml(row.nip)}','status',this.value)"
                         class="text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-2 py-1">

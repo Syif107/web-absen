@@ -307,8 +307,21 @@ function resetKontrolSeragam() {
 }
 function formatTanggalSeragam(value) {
     if (!value) return '-';
-    const d = new Date(`${String(value).slice(0,10)}T00:00:00`);
-    return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'});
+    if (typeof formatTanggalDMY === 'function') return formatTanggalDMY(value, '-');
+    const raw = String(value).trim();
+    const cocok = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/);
+    if (cocok) return `${cocok[3]}/${cocok[2]}/${cocok[1]}`;
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return raw;
+    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+}
+
+function formatTanggalWaktuSeragam(value) {
+    if (!value) return '-';
+    if (typeof formatTanggalWaktuDMY === 'function') return formatTanggalWaktuDMY(value);
+    const d = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(d.getTime())) return String(value);
+    return `${formatTanggalSeragam(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 function bukaKelolaSeragamDariTombol(button) { bukaKelolaSeragam(button.dataset.nip || ''); }
@@ -494,7 +507,7 @@ function renderMutasiStok() {
     tbody.innerHTML = rows.length ? rows.map(row => {
         const status = row.status_transaksi || 'diterapkan';
         const statusClass = status === 'diterapkan' ? 'text-emerald-600' : status === 'terjadwal' ? 'text-blue-600' : 'text-rose-600';
-        return `<tr class="border-t border-slate-100 dark:border-slate-700"><td class="p-2 whitespace-nowrap">${new Date(row.tanggal_efektif || row.dibuat_pada).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })}</td><td class="p-2 font-bold">${row.jenis === 'bawahan' ? 'Bawahan' : 'Atasan'} ${escapeHTML(row.ukuran)}</td><td class="p-2">${escapeHTML(labelTipeMutasi(row.tipe))}</td><td class="p-2 text-right font-black ${Number(row.perubahan) >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${Number(row.perubahan) >= 0 ? '+' : ''}${Number(row.perubahan || 0)}</td><td class="p-2 text-right font-black">${Number(row.saldo_setelah || 0)}</td><td class="p-2 font-black ${statusClass}">${escapeHTML(status)}</td><td class="p-2 text-slate-500">${escapeHTML(row.catatan || '-')}</td><td class="p-2"><div class="flex justify-center gap-1"><button type="button" onclick="editTanggalMutasiStok(${Number(row.id)})" class="w-8 h-8 rounded-lg bg-blue-100 text-blue-700" title="Edit tanggal"><i class="fa-solid fa-pen-to-square"></i></button><button type="button" onclick="hapusMutasiStok(${Number(row.id)})" class="w-8 h-8 rounded-lg bg-red-100 text-red-700" title="Hapus permanen"><i class="fa-solid fa-trash"></i></button></div></td></tr>`;
+        return `<tr class="border-t border-slate-100 dark:border-slate-700"><td class="p-2 whitespace-nowrap">${escapeHTML(formatTanggalWaktuSeragam(row.tanggal_efektif || row.dibuat_pada))}</td><td class="p-2 font-bold">${row.jenis === 'bawahan' ? 'Bawahan' : 'Atasan'} ${escapeHTML(row.ukuran)}</td><td class="p-2">${escapeHTML(labelTipeMutasi(row.tipe))}</td><td class="p-2 text-right font-black ${Number(row.perubahan) >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${Number(row.perubahan) >= 0 ? '+' : ''}${Number(row.perubahan || 0)}</td><td class="p-2 text-right font-black">${Number(row.saldo_setelah || 0)}</td><td class="p-2 font-black ${statusClass}">${escapeHTML(status)}</td><td class="p-2 text-slate-500">${escapeHTML(row.catatan || '-')}</td><td class="p-2"><div class="flex justify-center gap-1"><button type="button" onclick="editTanggalMutasiStok(${Number(row.id)})" class="w-8 h-8 rounded-lg bg-blue-100 text-blue-700" title="Edit tanggal"><i class="fa-solid fa-pen-to-square"></i></button><button type="button" onclick="hapusMutasiStok(${Number(row.id)})" class="w-8 h-8 rounded-lg bg-red-100 text-red-700" title="Hapus permanen"><i class="fa-solid fa-trash"></i></button></div></td></tr>`;
     }).join('') : RelawanTable.emptyRow(8, 'Belum ada riwayat mutasi.');
 }
 
@@ -588,12 +601,22 @@ function datetimeLocalKeIso(value) {
     return date.toISOString();
 }
 
+function parseTanggalWaktuPromptSeragam(input) {
+    const teks = String(input || '').trim();
+    const dmy = teks.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:[\sT]+(\d{2}):(\d{2}))?$/);
+    if (dmy) {
+        const iso = `${dmy[3]}-${dmy[2]}-${dmy[1]}T${dmy[4] || '00'}:${dmy[5] || '00'}`;
+        return new Date(iso);
+    }
+    return new Date(teks);
+}
+
 async function editTanggalMutasiStok(id) {
     const row = dataMutasiStokSeragam.find(item => Number(item.id) === Number(id));
     if (!row) return;
-    const tanggal = prompt('Tanggal & waktu efektif baru (format YYYY-MM-DDTHH:mm):', formatDatetimeLocal(row.tanggal_efektif || row.dibuat_pada));
+    const tanggal = prompt('Tanggal & waktu efektif baru (format DD/MM/YYYY HH:mm):', formatTanggalWaktuSeragam(row.tanggal_efektif || row.dibuat_pada));
     if (tanggal === null) return;
-    const parsed = new Date(tanggal);
+    const parsed = parseTanggalWaktuPromptSeragam(tanggal);
     if (Number.isNaN(parsed.getTime())) { showToast('Format tanggal tidak valid.', 'error'); return; }
     const alasan = prompt('Alasan perubahan tanggal (wajib):', 'Koreksi tanggal transaksi');
     if (alasan === null) return;
@@ -676,8 +699,8 @@ async function exportSeragamExcel() {
         Keberadaan: LABEL_PENGUASAAN[row.status_penguasaan] || row.status_penguasaan,
         'Ukuran Atasan': row.ukuran_atasan || row.ukuran_dibutuhkan || '',
         'Ukuran Bawahan': row.ukuran_bawahan || '',
-        'Tanggal Diserahkan': row.tanggal_diserahkan || '',
-        'Tanggal Efektif': row.tanggal_efektif_status || '', Catatan: row.catatan || ''
+        'Tanggal Diserahkan': row.tanggal_diserahkan ? formatTanggalSeragam(row.tanggal_diserahkan) : '',
+        'Tanggal Efektif': row.tanggal_efektif_status ? formatTanggalWaktuSeragam(row.tanggal_efektif_status) : '', Catatan: row.catatan || ''
     }));
     XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(penerima), 'Seluruh Penerima Terfilter');
     XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(dataStokSeragam), 'Saldo Stok');
@@ -688,7 +711,7 @@ async function exportSeragamExcel() {
 
 function cetakSeragamHtml(judul, subjudul, isi) {
     const dibuka = RelawanTable.openPrintWindow(judul, isi, {
-        subtitle: `${subjudul} • Dibuat ${new Date().toLocaleString('id-ID')}`,
+        subtitle: `${subjudul} • Dibuat ${formatTanggalWaktuSeragam(new Date())}`,
         landscape: true,
         styles: 'th{background:#fff7ed}'
     });

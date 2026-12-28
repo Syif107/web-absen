@@ -846,7 +846,8 @@ async function ulangBatchKemarin() {
     try {
         const res = await supabaseFetch(await terapkanFilterLokasi(`log_absensi?select=nama&tanggal=eq.${tglKemarin}&sesi=eq.${sesi}&order=nama.asc`), 'GET');
         if (res.status !== "success" || !Array.isArray(res.data) || res.data.length === 0) {
-            showToast(`Tidak ada data absensi kemarin (${tglKemarin}, sesi ${sesi}).`, "error");
+            const tglTampil = typeof formatTanggalDMY === 'function' ? formatTanggalDMY(tglKemarin) : `${dd}/${mm}/${yyyy}`;
+            showToast(`Tidak ada data absensi kemarin (${tglTampil}, sesi ${sesi}).`, "error");
             return;
         }
 

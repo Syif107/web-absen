@@ -30,6 +30,44 @@ function pjEscape(teks) {
     }[c]));
 }
 
+function pjFormatTanggal(nilai, fallback = '-') {
+    if (nilai === null || nilai === undefined || nilai === '') return fallback;
+    if (nilai instanceof Date) {
+        if (Number.isNaN(nilai.getTime())) return fallback;
+        return `${String(nilai.getDate()).padStart(2, '0')}/${String(nilai.getMonth() + 1).padStart(2, '0')}/${nilai.getFullYear()}`;
+    }
+    const raw = String(nilai).trim();
+    if (!raw) return fallback;
+    const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/);
+    if (isoMatch) return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+    const dmyMatch = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s.*)?$/);
+    if (dmyMatch) return `${dmyMatch[1]}/${dmyMatch[2]}/${dmyMatch[3]}`;
+    const parsed = new Date(raw);
+    if (Number.isNaN(parsed.getTime())) return raw;
+    return `${String(parsed.getDate()).padStart(2, '0')}/${String(parsed.getMonth() + 1).padStart(2, '0')}/${parsed.getFullYear()}`;
+}
+
+function pjFormatTanggalWaktu(nilai = new Date()) {
+    const date = nilai instanceof Date ? nilai : new Date(nilai);
+    if (Number.isNaN(date.getTime())) return '-';
+    try {
+        const parts = new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Asia/Jakarta',
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+        }).formatToParts(date);
+        const get = (t) => (parts.find((p) => p.type === t) || {}).value || '';
+        const jam = get('hour') === '24' ? '00' : get('hour');
+        return `${get('day')}/${get('month')}/${get('year')} ${jam}:${get('minute')}`;
+    } catch (e) {
+        return `${pjFormatTanggal(date)} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+    }
+}
+
 // Anon key saja: halaman ini tidak memakai sesi login admin, sehingga token
 // admin yang kedaluwarsa di browser yang sama tidak mengganggu.
 async function pjRpc(nama, params = {}) {
@@ -77,6 +115,43 @@ function badgeMasaKerja(status) {
     return `<span class="text-xs font-bold bg-amber-100 text-amber-700 px-2 py-1 rounded-full">${pjEscape(teks)}</span>`;
 }
 
+function renderMasaKerjaCard(row) {
+    const status = row && row.status_masa_kerja ? row.status_masa_kerja : 'belum';
+    const mulai = row && (row.masa_kerja_mulai || row.tgl_mulai_masa_kerja || '');
+    const selesai = row && (row.masa_kerja_selesai || row.tgl_selesai || '');
+    const rentang = mulai && selesai
+        ? ` (${pjFormatTanggal(mulai)} – ${pjFormatTanggal(selesai)})`
+        : (selesai ? ` (s.d. ${pjFormatTanggal(selesai)})` : '');
+
+    if (status === 'aktif') {
+        const sisa = row.sisa_hari != null ? Number(row.sisa_hari) : sisaHariDari(selesai);
+        const hampirHabis = sisa != null && sisa <= 3;
+        const warna = hampirHabis
+            ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30'
+            : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30';
+        return `<div class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-bold ${warna}">
+            <i class="fa-regular fa-calendar-check"></i>
+            <span>Masa Kerja: ${pjEscape(labelSisaMasaKerja(row))}${pjEscape(rentang)}</span>
+        </div>`;
+    }
+    if (status === 'akan_datang') {
+        return `<div class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-500/30 text-xs font-bold">
+            <i class="fa-regular fa-clock"></i>
+            <span>Masa Kerja: ${pjEscape(labelSisaMasaKerja(row))}${pjEscape(rentang)}</span>
+        </div>`;
+    }
+    if (status === 'berakhir') {
+        return `<div class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300 border-red-200 dark:border-red-500/30 text-xs font-bold">
+            <i class="fa-regular fa-calendar-xmark"></i>
+            <span>Masa Kerja: Sudah berakhir${pjEscape(rentang)}</span>
+        </div>`;
+    }
+    return `<div class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30 text-xs font-bold">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <span>Masa Kerja: Belum diisi</span>
+    </div>`;
+}
+
 
 function sisaHariDari(tanggal) {
     const teks = String(tanggal || "").slice(0, 10);
@@ -94,9 +169,10 @@ function labelSisaMasaKerja(r) {
     if (r.status_masa_kerja === "akan_datang") {
         const mulai = r.masa_kerja_mulai || r.tgl_mulai || "";
         const n = sisaHariDari(mulai);
+        const mulaiTampil = pjFormatTanggal(mulai, "-");
         return n != null && n > 0
-            ? `Mulai dalam ${n} hari (${mulai})`
-            : `Belum mulai (jadwal ${mulai || "-"})`;
+            ? `Mulai dalam ${n} hari (${mulaiTampil})`
+            : `Belum mulai (jadwal ${mulaiTampil})`;
     }
     const sisa = r.sisa_hari != null
         ? Number(r.sisa_hari)
@@ -263,24 +339,24 @@ function tombolSesi(row, sesi, status, jam, lokasi) {
     const lokasiTercatat = String(lokasi || '').trim();
     const lokasiLain = sudah && lokasiTercatat && lokasiTercatat !== String(statePj.lokasi || '').trim();
     if (lokasiLain) {
-        return `<span class="text-xs font-bold px-3 py-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 min-w-[150px] text-center">
+        return `<span class="w-full text-xs font-bold px-3 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 text-center">
             ${sesi} tercatat di
-            <span class="block text-[10px] font-normal">${pjEscape(lokasiTercatat)}</span>
+            <span class="block text-[10px] font-normal truncate">${pjEscape(lokasiTercatat)}</span>
         </span>`;
     }
     if (sudah) {
         return `<button onclick="pjBatalkanAbsen('${pjEscape(row.nip)}','${sesi}')"
-            class="text-sm font-black px-5 py-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 min-w-[150px] shadow-sm">
+            class="w-full text-xs sm:text-sm font-black px-3 py-2.5 sm:py-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 shadow-sm text-center">
             <i class="fa-solid fa-check mr-1"></i>${sesi} ${pjEscape(jam || '')}
             <span class="block text-[10px] font-normal">klik untuk batalkan</span>
         </button>`;
     }
     if (status) {
-        return `<span class="text-xs font-bold px-3 py-3 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-500 min-w-[150px] text-center">
+        return `<span class="w-full text-xs font-bold px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-500 text-center">
             ${pjEscape(status)}</span>`;
     }
     return `<button onclick="pjAbsen('${pjEscape(row.nip)}','${sesi}')"
-        class="text-sm font-black px-5 py-3 rounded-xl ${sesi === 'Pagi' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-indigo-600 hover:bg-indigo-700'} text-white min-w-[150px] shadow-md">
+        class="w-full text-xs sm:text-sm font-black px-3 py-2.5 sm:py-3 rounded-xl ${sesi === 'Pagi' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-indigo-600 hover:bg-indigo-700'} text-white shadow-md text-center">
         <i class="fa-solid ${sesi === 'Pagi' ? 'fa-check' : 'fa-arrow-right-to-bracket'} mr-1"></i>Masuk ${sesi}
     </button>`;
 }
@@ -381,40 +457,56 @@ function renderDaftarRelawan() {
         if (!elTgl.value) elTgl.value = statePj.tanggal || hariIniJakarta();
     }
 
-    box.innerHTML = tampil.map((row) => `
-        <article class="flex flex-col lg:flex-row lg:items-center gap-4 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm">
-            <div class="flex items-center gap-3 flex-1 min-w-0">
-                ${pjAvatarHtml(row.foto_url, row.nama, 'w-16 h-16', row.foto_path)}
-                <div class="min-w-0">
-                    <p class="text-base font-black truncate">${pjEscape(row.nama)}</p>
-                    <p class="text-xs font-bold text-slate-500">RELAWAN TETAP</p>
-                    <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">Asal DPD: ${pjEscape(row.asal_organisasi || 'belum diisi')} • Zona: ${pjEscape(row.zona || 'zona belum diisi')}</p>
-                    <p class="text-xs font-mono text-slate-400">NIP: ${pjEscape(row.nip)}</p>
-                    ${badgeMasaKerja(row.status_masa_kerja)}
-                    ${row.status_masa_kerja === 'aktif'
-                        ? `<p class="text-[11px] font-bold text-slate-600 dark:text-slate-300">${pjEscape(labelSisaMasaKerja(row))}</p>`
-                        : ''}
+    box.innerHTML = tampil.map((row) => {
+        const bidang = String(row.jabatan || row.keterampilan || row.bidang || '').trim();
+        const kelasBidang = bidang
+            ? 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/30'
+            : 'bg-slate-50 dark:bg-slate-700/50 text-slate-400 border-slate-200 dark:border-slate-700';
+        return `
+        <article class="flex flex-col lg:flex-row lg:items-center gap-3 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm hover:border-indigo-200 dark:hover:border-indigo-500/40 transition-colors">
+            <div class="flex items-start gap-3 flex-1 min-w-0">
+                ${pjAvatarHtml(row.foto_url, row.nama, 'w-14 h-14 sm:w-16 sm:h-16', row.foto_path)}
+                <div class="min-w-0 flex-1 space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-base font-black text-slate-900 dark:text-white leading-tight">${pjEscape(row.nama)}</p>
+                            <span class="text-[11px] font-mono text-slate-400">NIP: ${pjEscape(row.nip)}</span>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button onclick="bukaModalEditRelawan('${pjEscape(row.nip)}')" title="Edit data relawan"
+                                class="flex items-center gap-1 text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/10 hover:bg-indigo-100 border border-indigo-200 dark:border-indigo-500/30 px-2 py-1 rounded-lg text-[11px] font-bold transition-colors">
+                                <i class="fa-solid fa-pen"></i><span>Edit</span>
+                            </button>
+                            <button data-pj-lepas-nip="${pjEscape(row.nip)}" data-pj-lepas-nama="${pjEscape(row.nama)}"
+                                onclick="pjLepas(this)" title="Lepas relawan dari lokasi ini"
+                                class="flex items-center gap-1 text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10 hover:bg-red-100 border border-red-200 dark:border-red-500/30 px-2 py-1 rounded-lg text-[11px] font-bold transition-colors">
+                                <i class="fa-solid fa-user-minus"></i><span class="hidden sm:inline">Lepas</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-1">
+                        <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold">
+                            <i class="fa-solid fa-building-flag text-slate-400 text-[11px]"></i>Asal DPD: ${pjEscape(row.asal_organisasi || 'belum diisi')}
+                        </span>
+                        <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 text-xs font-semibold">
+                            <i class="fa-solid fa-map-location-dot text-blue-500 text-[11px]"></i>Zona: ${pjEscape(row.zona || 'belum diisi')}
+                        </span>
+                        <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-semibold ${kelasBidang}">
+                            <i class="fa-solid fa-helmet-safety text-[11px]"></i>Bidang: ${pjEscape(bidang || 'belum diisi')}
+                        </span>
+                    </div>
+                    <div>
+                        ${renderMasaKerjaCard(row)}
+                    </div>
                 </div>
             </div>
-            <div class="hidden xl:block text-right px-3">
-                <p class="text-xs text-slate-400">Dalam pantauan</p>
-                <p class="text-sm font-black text-slate-600 dark:text-slate-300">${pjEscape(statePj.lokasi)}</p>
-            </div>
-            <div class="flex flex-col sm:flex-row gap-2">
+            <div class="grid grid-cols-2 gap-2 lg:w-80 shrink-0">
                 ${tombolSesi(row, 'Pagi', row.status_pagi, row.jam_masuk_pagi, row.lokasi_pagi)}
                 ${tombolSesi(row, 'Malam', row.status_malam, row.jam_masuk_malam, row.lokasi_malam)}
-                <button onclick="bukaModalEditRelawan('${pjEscape(row.nip)}')" title="Edit data relawan"
-                    class="flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800/50 px-3 py-2 rounded-xl text-xs font-bold transition-colors">
-                    <i class="fa-solid fa-pen"></i> Edit
-                </button>
-                <button data-pj-lepas-nip="${pjEscape(row.nip)}" data-pj-lepas-nama="${pjEscape(row.nama)}"
-                    onclick="pjLepas(this)" title="Lepas relawan dari lokasi ini"
-                    class="flex items-center gap-1 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 border border-red-200 dark:border-red-800/50 px-3 py-2 rounded-xl text-xs font-bold transition-colors">
-                    <i class="fa-solid fa-user-minus"></i> Lepas
-                </button>
             </div>
         </article>
-    `).join('');
+    `;
+    }).join('');
 
     renderBannerMenyusul(rows);
 }
@@ -460,7 +552,7 @@ function renderGrafik(ring) {
         const tp = Math.round((Number(h.pagi || 0) / maks) * 80);
         const tm = Math.round((Number(h.malam || 0) / maks) * 80);
         const label = String(h.tanggal || '').slice(8, 10);
-        return `<div class="flex-1 flex flex-col items-center gap-1" title="${pjEscape(h.tanggal)}: pagi ${h.pagi}, malam ${h.malam}">
+        return `<div class="flex-1 flex flex-col items-center gap-1" title="${pjEscape(pjFormatTanggal(h.tanggal))}: pagi ${h.pagi}, malam ${h.malam}">
             <div class="w-full flex items-end justify-center gap-0.5 h-20">
                 <div class="w-1/2 bg-emerald-500 rounded-t" style="height:${Math.max(tp, 2)}px"></div>
                 <div class="w-1/2 bg-indigo-500 rounded-t" style="height:${Math.max(tm, 2)}px"></div>
@@ -490,7 +582,7 @@ async function pjAbsen(nip, sesi) {
             p_tanggal: tgl, p_catatan: catatan
         });
         pjToast(tgl < hariIni
-            ? `Susulan kertas tercatat untuk ${tgl}`
+            ? `Susulan kertas tercatat untuk ${pjFormatTanggal(tgl)}`
             : `Tercatat ${sesi} jam ${hasil.jam_masuk || '-'}`, 'sukses');
         await muatSemua();
         await muatRiwayat();
@@ -504,7 +596,7 @@ async function pjAbsen(nip, sesi) {
 
 async function pjBatalkanAbsen(nip, sesi) {
     const tgl = tanggalAktifPj();
-    if (!confirm(`Batalkan absen ${sesi}${tgl !== hariIniJakarta() ? ' tanggal ' + tgl : ''} untuk relawan ini?`)) return;
+    if (!confirm(`Batalkan absen ${sesi}${tgl !== hariIniJakarta() ? ' tanggal ' + pjFormatTanggal(tgl) : ''} untuk relawan ini?`)) return;
     try {
         const hasil = await pjRpc('pj_hapus_absen', {
             p_lokasi: statePj.slug, p_kode: statePj.kode, p_nip: nip, p_sesi: sesi,
@@ -662,7 +754,7 @@ function pjSetDefaultTemporer() {
         if (!tgl.value) tgl.value = statePj.tanggal || hariIniJakarta();
     }
     const label = $pj('pjTemporerTanggalLabel');
-    if (label) label.textContent = (tgl?.value || statePj.tanggal || hariIniJakarta());
+    if (label) label.textContent = pjFormatTanggal(tgl?.value || statePj.tanggal || hariIniJakarta());
 }
 
 // ======================================================================
@@ -1193,7 +1285,7 @@ function renderTemporer() {
     const ringkas = $pj('pjTemporerRingkas');
     if (count) count.textContent = String(rows.length);
     const tgl = $pj('pjTemporerTanggal')?.value || statePj.tanggal || hariIniJakarta();
-    if (ringkas) ringkas.textContent = tgl + ' • ' + rows.length + ' nama';
+    if (ringkas) ringkas.textContent = pjFormatTanggal(tgl) + ' • ' + rows.length + ' nama';
     if (kosong) kosong.classList.toggle('hidden', rows.length > 0);
     if (!body) return;
     body.innerHTML = rows.map((r) => {
@@ -1662,7 +1754,18 @@ function badgeJenisRiwayatPj(jenis) {
 async function muatRiwayat() {
     const pilihan = $pj('pjPeriodeRiwayat').value || 'bulan';
     const jenis = $pj('pjJenisRiwayat')?.value || 'semua';
-    const { dari, sampai } = rentangPeriode(pilihan);
+    const elTgl = $pj('pjTanggalRiwayat');
+    if (elTgl) {
+        const pakaiTanggal = pilihan === 'tanggal';
+        elTgl.classList.toggle('hidden', !pakaiTanggal);
+        if (pakaiTanggal && !elTgl.value) elTgl.value = hariIniJakarta();
+    }
+    const { dari, sampai } = pilihan === 'tanggal'
+        ? (() => {
+            const tgl = elTgl?.value || hariIniJakarta();
+            return { dari: tgl, sampai: tgl };
+        })()
+        : rentangPeriode(pilihan);
     try {
         const ambilTetap = jenis !== 'temporer';
         const ambilTemporer = jenis !== 'tetap';
@@ -1687,6 +1790,9 @@ async function muatRiwayat() {
             String(b.tanggal || '').localeCompare(String(a.tanggal || '')) ||
             String(a.sesi || '').localeCompare(String(b.sesi || ''))
         );
+        $pj('pjRiwayatKosong').textContent = pilihan === 'tanggal'
+            ? `Belum ada absen pada tanggal ${pjFormatTanggal(dari)}.`
+            : 'Belum ada absen pada periode ini.';
         $pj('pjRiwayatKosong').classList.toggle('hidden', daftar.length > 0);
         $pj('pjTabelRiwayat').innerHTML = daftar.map((r) => {
             const isTemporer = r._jenis === 'temporer';
@@ -1695,7 +1801,7 @@ async function muatRiwayat() {
                 : '';
             return `
                 <tr>
-                    <td class="px-3 py-2 font-mono text-[11px]">${pjEscape(String(r.tanggal || '').slice(0, 10))}</td>
+                    <td class="px-3 py-2 font-mono text-[11px]">${pjEscape(pjFormatTanggal(r.tanggal))}</td>
                     <td class="px-3 py-2 font-bold">${pjEscape(r.nama || '-')}${badgeJenisRiwayatPj(r._jenis)}${detail ? ' <span class="block text-[10px] text-slate-400 font-normal">' + detail + '</span>' : ''}</td>
                     <td class="px-3 py-2">${pjEscape(r.sesi || '-')}</td>
                     <td class="px-3 py-2">${isTemporer ? '<span class="text-slate-400">-</span>' : pjEscape(String(r.jam_masuk || '').slice(0, 5))}</td>
@@ -1753,14 +1859,8 @@ function pjLabelKategoriExport(kategori) {
     return 'Campuran (Tetap + Temporer)';
 }
 
-const PJ_NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-
 function pjTanggalPanjang(iso) {
-    const s = String(iso || '').slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '-';
-    const [y, m, d] = s.split('-').map(Number);
-    return `${d} ${PJ_NAMA_BULAN[m - 1] || m} ${y}`;
+    return pjFormatTanggal(iso, '-');
 }
 
 function pjPeriodeExport() {
@@ -1924,7 +2024,7 @@ function pjBangunHtmlLaporan(ring, rows, info) {
         return `
         <tr data-pj-jaga="1">
             <td class="num">${i + 1}</td>
-            <td>${tt(String(r.tanggal || '').slice(0, 10))}</td>
+            <td>${tt(pjFormatTanggal(r.tanggal))}</td>
             <td><b>${tt(r.nama || '-')}</b></td>
             <td>${temporer ? 'Temporer' : tt(r.nip || '-')}</td>
             <td>${tt(r.sesi || '-')}</td>
@@ -2122,7 +2222,7 @@ async function pjJalankanExport() {
             pjNama: statePj.pjNama || $pj('pjNamaPj')?.textContent || '-',
             kategori: pjLabelKategoriExport(kategori),
             periode: periode.label,
-            dicetak: new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }),
+            dicetak: pjFormatTanggalWaktu(new Date()),
             format
         };
         await pjMuatPustakaExport();
@@ -2180,6 +2280,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     $pj('tutupTransfer').addEventListener('click', tutupModalTransfer);
     $pj('btnMuatRiwayat').addEventListener('click', muatRiwayat);
     $pj('pjPeriodeRiwayat').addEventListener('change', muatRiwayat);
+    $pj('pjTanggalRiwayat')?.addEventListener('change', muatRiwayat);
     $pj('pjJenisRiwayat')?.addEventListener('change', muatRiwayat);
     $pj('pjTemporerTanggal')?.addEventListener('change', pjMuatTemporer);
     $pj('cariPantauan').addEventListener('input', (e) => {

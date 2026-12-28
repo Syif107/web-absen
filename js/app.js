@@ -354,6 +354,9 @@ function bukaExcelFilter(columnKey, event) {
         rows: riwayatData,
         selected: activeExcelFilters[columnKey] || [],
         placeholder: 'Cari nama/data...',
+        formatLabel: columnKey === 'tanggal'
+            ? (val => (val === '-' ? '-' : (typeof formatTanggalDMY === 'function' ? formatTanggalDMY(val) : val)))
+            : undefined,
         onApply: (selected, key) => {
             activeExcelFilters[key] = selected;
             jalankanFilterDanSortRiwayat();

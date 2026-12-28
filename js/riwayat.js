@@ -317,14 +317,16 @@ function tutupModalIdentitas() {
 }
 
 function formatTanggalID(dateStr) {
-    const bulan = {
-        '01': 'Januari', '02': 'Februari', '03': 'Maret', '04': 'April',
-        '05': 'Mei', '06': 'Juni', '07': 'Juli', '08': 'Agustus',
-        '09': 'September', '10': 'Oktober', '11': 'November', '12': 'Desember'
-    };
-    if (!dateStr) return dateStr;
-    const [y, m, d] = dateStr.split('-');
-    return `${parseInt(d, 10)} ${bulan[m] || m} ${y}`;
+    if (typeof formatTanggalDMY === 'function') return formatTanggalDMY(dateStr, dateStr || '-');
+    if (dateStr === null || dateStr === undefined || dateStr === '') return dateStr;
+    if (dateStr instanceof Date) {
+        if (Number.isNaN(dateStr.getTime())) return '-';
+        return `${String(dateStr.getDate()).padStart(2, '0')}/${String(dateStr.getMonth() + 1).padStart(2, '0')}/${dateStr.getFullYear()}`;
+    }
+    const teks = String(dateStr).trim();
+    const cocok = teks.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/);
+    if (cocok) return `${cocok[3]}/${cocok[2]}/${cocok[1]}`;
+    return teks;
 }
 
 // ==========================================
@@ -841,7 +843,7 @@ function renderTabelRiwayat(data, tampilkanSemua = false) {
         const isTetapPj = r._sumber === 'tetap_pj';
         const isPj = isTemporerPj || isTetapPj;
         const belumTerhubung = !isPj && !riwayatMasterNips.has(String(r.nip || ''));
-        const tanggalTampil = escapeHTML(r.tanggal);
+        const tanggalTampil = escapeHTML(formatTanggalID(r.tanggal));
         const sesiTampil = escapeHTML(sesiNormal);
         const namaTampil = escapeHTML(r.nama);
         const lokasiTampil = escapeHTML(r.lokasi);
@@ -1044,7 +1046,8 @@ async function hapusBarisPjDariTombol(button) {
     const sesi = button.dataset.sesi || '';
     const lokasi = button.dataset.lokasi || '-';
     const label = sumber === 'temporer_pj' ? 'Temporer PJ / Kerja Bakti' : 'PJ Relawan Tetap';
-    if (!confirm(`Hapus absen ${label}\n${nama}\n${tanggal} • ${sesi} • ${lokasi}?\n\nAbsen ini dihapus permanen. Riwayat lain dan penugasan tidak ikut terhapus.`)) return;
+    const tanggalTampil = formatTanggalID(tanggal);
+    if (!confirm(`Hapus absen ${label}\n${nama}\n${tanggalTampil} • ${sesi} • ${lokasi}?\n\nAbsen ini dihapus permanen. Riwayat lain dan penugasan tidak ikut terhapus.`)) return;
 
     let loading = showToast("Menghapus absen PJ...", "loading");
     try {
@@ -1059,7 +1062,7 @@ async function hapusBarisPjDariTombol(button) {
             throw new Error(res?.message || 'Database menolak penghapusan');
         }
         loading.remove();
-        showToast(`Absen ${nama} (${tanggal} ${sesi}) berhasil dihapus.`, "success");
+        showToast(`Absen ${nama} (${tanggalTampil} ${sesi}) berhasil dihapus.`, "success");
         await loadRiwayatData();
     } catch (err) {
         loading.remove();
@@ -1103,7 +1106,7 @@ function exportToCSV() {
     }
     const rows = riwayatFilteredData.map((row, index) => [
         index + 1,
-        row.tanggal || '',
+        row.tanggal ? formatTanggalID(row.tanggal) : '',
         row.nama || '',
         row.sesi === 'Siang' ? 'Pagi' : (row.sesi || ''),
         row.lokasi || '',
@@ -1134,7 +1137,7 @@ function exportToXLSX() {
     riwayatFilteredData.forEach((row, index) => {
         aoa.push([
             index + 1,
-            row.tanggal || '',
+            row.tanggal ? formatTanggalID(row.tanggal) : '',
             row.nama || '',
             row.sesi === 'Siang' ? 'Pagi' : (row.sesi || ''),
             row.lokasi || '',
@@ -1197,7 +1200,7 @@ function isiElemenLaporan() {
     if (ttdNama) ttdNama.textContent = '(_______________)';
 
     const tglCetak = new Date();
-    const tglCetakStr = tglCetak.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    const tglCetakStr = formatTanggalID(tglCetak);
     setText('ttdRightTanggal', tglCetakStr, tglCetakStr);
 
     // Meta laporan berdasarkan filter

@@ -295,7 +295,7 @@ function bukaModalDetail(day) {
     const dayName = dateObj.toLocaleDateString('id-ID', { weekday: 'long' });
 
     document.getElementById('modalDetailJudul').textContent =
-        `${dayName}, ${day} ${MONTH_NAMES_ID[currentMonth]} ${currentYear}`;
+        `${dayName}, ${dayStr}/${monthStr}/${currentYear}`;
     document.getElementById('modalDetailSub').textContent =
         `${filteredLogs.length} catatan kehadiran pada hari ini.`;
 

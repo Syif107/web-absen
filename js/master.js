@@ -459,8 +459,21 @@ function renderTabelMaster(data) {
 
 function formatTanggalMaster(value) {
     if (!value) return '-';
-    const date = new Date(`${String(value).slice(0, 10)}T00:00:00`);
-    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    if (typeof formatTanggalDMY === 'function') return formatTanggalDMY(value, '-');
+    const raw = String(value).trim();
+    const cocok = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/);
+    if (cocok) return `${cocok[3]}/${cocok[2]}/${cocok[1]}`;
+    const date = new Date(raw);
+    if (Number.isNaN(date.getTime())) return raw;
+    return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`;
+}
+
+function formatTanggalWaktuMaster(value) {
+    if (!value) return '-';
+    if (typeof formatTanggalWaktuDMY === 'function') return formatTanggalWaktuDMY(value);
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return `${formatTanggalMaster(date)} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
 function skorProfilMaster(row) {
@@ -2077,7 +2090,7 @@ function renderDetailPersonel() {
         rowClass: '',
         emptyMessage: 'Belum ada riwayat seragam.',
         columns: [
-            { className: 'px-3 py-2', render: row => new Date(row.dibuat_pada).toLocaleString('id-ID') },
+            { className: 'px-3 py-2', render: row => formatTanggalWaktuMaster(row.dibuat_pada) },
             { className: 'px-3 py-2', render: row => escapeHTML(row.status_proses || '-') },
             { className: 'px-3 py-2', render: row => escapeHTML(row.status_penguasaan || '-') },
             { className: 'px-3 py-2', render: row => escapeHTML(`${row.ukuran_atasan || row.ukuran || '-'} / ${row.ukuran_bawahan || '-'}`) },
@@ -2107,14 +2120,14 @@ function dataExportMaster() {
         Zona: LABEL_ZONA_MASTER[zonaAsalEfektif(r)] || 'Belum diisi',
         'Total Hari': Number(r.total_hari || 0), 'Total Sesi': Number(r.total_sesi || 0),
         'Jumlah Proyek': Number(r.jumlah_proyek || 0), 'Persentase Hari': Number(r.persentase_hari || 0),
-        'Pertama Hadir': r.hadir_pertama || '', 'Terakhir Hadir': r.hadir_terakhir || '',
+        'Pertama Hadir': r.hadir_pertama ? formatTanggalMaster(r.hadir_pertama) : '', 'Terakhir Hadir': r.hadir_terakhir ? formatTanggalMaster(r.hadir_terakhir) : '',
         'Ukuran Atasan': r.ukuran_atasan_efektif || r.ukuran_seragam || '',
         'Ukuran Bawahan': r.ukuran_bawahan_efektif || r.ukuran_bawahan_seragam || '',
         'Status Seragam': r.status_seragam || '',
         Catatan: r.catatan_seragam || r.alasan_khusus || '',
         'Status Relawan': labelStatusRelawan(r),
         NIK: r.nik || '', 'No. HP': r.no_hp || '',
-        'Tgl Lahir': r.tgl_lahir || '', 'Jenis Kelamin': r.jenis_kelamin || '',
+        'Tgl Lahir': r.tgl_lahir ? formatTanggalMaster(r.tgl_lahir) : '', 'Jenis Kelamin': r.jenis_kelamin || '',
         Pendidikan: r.pendidikan || '', Alamat: r.alamat || '',
         Keterampilan: r.keterampilan || '',
         'Lokasi Tugas': lokasiTugasEfektif(r),
@@ -2141,7 +2154,7 @@ function exportMasterExcel() {
 
 function cetakLaporanHtml(judul, subjudul, isi) {
     const dibuka = RelawanTable.openPrintWindow(judul, isi, {
-        subtitle: `${subjudul} • Dibuat ${new Date().toLocaleString('id-ID')}`,
+        subtitle: `${subjudul} • Dibuat ${formatTanggalWaktuMaster(new Date())}`,
         landscape: true,
         styles: 'th,td{vertical-align:top}th{background:#eef2ff}h2{font-size:14px;margin-top:22px}'
     });
@@ -2161,10 +2174,23 @@ function exportDetailPersonelExcel() {
     if (!currentDetailPersonel || !window.XLSX) { showToast('Detail atau pustaka Excel belum tersedia.', 'error'); return; }
     const p = currentDetailPersonel.profile || {};
     const book = XLSX.utils.book_new();
+    const projects = (currentDetailPersonel.projects || []).map(r => ({
+        ...r,
+        hadir_pertama_proyek: r.hadir_pertama_proyek ? formatTanggalMaster(r.hadir_pertama_proyek) : '',
+        hadir_terakhir_proyek: r.hadir_terakhir_proyek ? formatTanggalMaster(r.hadir_terakhir_proyek) : ''
+    }));
+    const attendance = (currentDetailPersonel.attendance || []).map(r => ({
+        ...r,
+        tanggal: r.tanggal ? formatTanggalMaster(r.tanggal) : ''
+    }));
+    const uniform = (currentDetailPersonel.uniform_history || []).map(r => ({
+        ...r,
+        dibuat_pada: r.dibuat_pada ? formatTanggalWaktuMaster(r.dibuat_pada) : ''
+    }));
     XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet([dataExportMaster().find(r => r.ID === p.nip) || p]), 'Profil');
-    XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(currentDetailPersonel.projects || []), 'Lokasi Proyek');
-    XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(currentDetailPersonel.attendance || []), 'Riwayat Kehadiran');
-    XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(currentDetailPersonel.uniform_history || []), 'Riwayat Seragam');
+    XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(projects), 'Lokasi Proyek');
+    XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(attendance), 'Riwayat Kehadiran');
+    XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(uniform), 'Riwayat Seragam');
     XLSX.writeFile(book, `detail-${String(p.nama || p.nip || 'personel').replace(/[^A-Za-z0-9]+/g,'-')}.xlsx`);
 }
 
